@@ -1,0 +1,46 @@
+/*
+  FRAME DESIGN: the space around the game frame (the bars you see when the window isn't 16:9) looks like a
+  carved wooden screen (a mashrabiya) with warm light behind it. The light shows through the star-shaped
+  holes, with a hint of stained-glass color, and soft beams of sunlight fall across it.
+  Everything is drawn in code, no image files.
+  TO GO BACK TO PLAIN BLACK BARS: delete the line that links this file in index.html.
+*/
+
+body {
+	/* One tile of the screen: dark wood with an eight-point star hole and small diamond holes at the corners
+	   (the light behind shows through the holes). The thin lighter line is the carved edge of each hole. */
+	--screen: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><path fill-rule='evenodd' fill='%23190d05' d='M0 0H40V40H0Z M34.14 20L30 24.14V30H24.14L20 34.14L15.86 30H10V24.14L5.86 20L10 15.86V10H15.86L20 5.86L24.14 10H30V15.86Z M0 -4.5L4.5 0L0 4.5L-4.5 0Z M40 -4.5L44.5 0L40 4.5L35.5 0Z M0 35.5L4.5 40L0 44.5L-4.5 40Z M40 35.5L44.5 40L40 44.5L35.5 40Z'/><path fill='none' stroke='%234a2c16' stroke-width='1.2' stroke-linejoin='round' d='M34.14 20L30 24.14V30H24.14L20 34.14L15.86 30H10V24.14L5.86 20L10 15.86V10H15.86L20 5.86L24.14 10H30V15.86Z M0 -4.5L4.5 0L0 4.5L-4.5 0Z M40 -4.5L44.5 0L40 4.5L35.5 0Z M0 35.5L4.5 40L0 44.5L-4.5 40Z M40 35.5L44.5 40L40 44.5L35.5 40Z'/></svg>");
+
+	/* Sizes of the bars, from the game frame's size. A bar that isn't there is 0, and so is its light. */
+	--frame-height: calc(var(--frame-width) * 9 / 16);
+	--side-bar: calc((100vw - var(--frame-width)) / 2); /* width of the bar left and right of the game */
+	--top-bar: calc((100vh - var(--frame-height)) / 2); /* height of the bar above and below the game */
+
+	/* Layers, top first:
+	   a dark edge around the screen, faint diagonal sunbeams, the carved screen, then the light behind it:
+	   a warm glow in the middle of each bar, and soft hints of colored glass (rose and teal). */
+	background-color: #0f0804;
+	background-image:
+		radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.6)),
+		repeating-linear-gradient(115deg, rgba(255, 210, 150, 0) 0, rgba(255, 210, 150, 0.06) 90px, rgba(255, 210, 150, 0) 180px, rgba(255, 210, 150, 0) 420px),
+		var(--screen),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.9) 60vh at calc(var(--side-bar) / 2) 50%, rgba(255, 190, 110, 0.8), rgba(190, 100, 40, 0.3) 55%, transparent),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.9) 60vh at calc(100vw - var(--side-bar) / 2) 50%, rgba(255, 190, 110, 0.8), rgba(190, 100, 40, 0.3) 55%, transparent),
+		radial-gradient(ellipse 55vw calc(var(--top-bar) * 0.9) at 50% calc(var(--top-bar) / 2), rgba(255, 190, 110, 0.8), rgba(190, 100, 40, 0.3) 55%, transparent),
+		radial-gradient(ellipse 55vw calc(var(--top-bar) * 0.9) at 50% calc(100vh - var(--top-bar) / 2), rgba(255, 190, 110, 0.8), rgba(190, 100, 40, 0.3) 55%, transparent),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.8) 22vh at calc(var(--side-bar) / 2) 22%, rgba(214, 80, 110, 0.5), transparent),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.8) 22vh at calc(var(--side-bar) / 2) 78%, rgba(40, 150, 160, 0.45), transparent),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.8) 22vh at calc(100vw - var(--side-bar) / 2) 22%, rgba(40, 150, 160, 0.45), transparent),
+		radial-gradient(ellipse calc(var(--side-bar) * 0.8) 22vh at calc(100vw - var(--side-bar) / 2) 78%, rgba(214, 80, 110, 0.5), transparent);
+	background-repeat: no-repeat, no-repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+	background-size: 100% 100%, 100% 100%, 40px 40px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+	background-position: center;
+}
+
+/* Around the game: a thin gold line and a deep shadow, so the board sits in front of the lit screen. */
+#game {
+	box-shadow:
+		0 0 0 1px rgba(201, 164, 92, 0.8),
+		0 0 0 3px #0b0603,
+		0 0 40px 12px rgba(0, 0, 0, 0.85);
+}

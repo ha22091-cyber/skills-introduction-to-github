@@ -1,0 +1,22 @@
+// VS Code workspace: opens the game AND the reference side by side in one window.
+// Open it with: File -> Open Workspace from File... -> pick this file.
+{
+	"folders": [
+		// Your game. Everything you write goes here.
+		{ "name": "Age of Mythology", "path": "." },
+		// The reference project, for looking only. VS Code makes it read-only (see settings below).
+		{ "name": "Reference (read only)", "path": "../Age of Mythology - Reference" }
+	],
+	"settings": {
+		// With two folders, Live Server would ask which one to serve. This tells it: the game.
+		"liveServer.settings.multiRootWorkspaceName": "Age of Mythology",
+		// Stops accidental edits to the reference.
+		"files.readonlyInclude": {
+			"**/Age of Mythology - Reference/**": true
+		}
+	},
+	"extensions": {
+		// VS Code will offer to install Live Server.
+		"recommendations": ["ritwickdey.LiveServer"]
+	}
+}

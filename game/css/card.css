@@ -1,0 +1,195 @@
+/*
+  CARD (made by js/card-factory/card-factory.js)
+  One fixed size on the board: 85 x 122, the reference's size (the same shape as its card pictures, about 7:10).
+  Everything inside a card is measured in --u, 1% of the card's width. So the big card in the card view (.big) is the same
+  design, just bigger.
+*/
+.card {
+	--card-w: 85;
+	--card-h: 122;
+	--u: calc(var(--card-w) * var(--px) / 100);
+	--faction: #7c828c; /* ribbon color, see "Faction colors" below */
+	position: relative;
+	width: calc(var(--card-w) * var(--px));
+	height: calc(var(--card-h) * var(--px));
+	overflow: hidden;
+	border: calc(1.5 * var(--u)) solid #c9a45c;
+	border-radius: calc(5 * var(--u));
+	/* The card's picture (the card factory sets it). Until a card has one: a dark gradient. */
+	background-image:
+		radial-gradient(circle at 60% 35%, rgba(255, 255, 255, 0.12), transparent 60%),
+		linear-gradient(160deg, #4a3b28, #140d07 80%);
+	background-size: cover;
+	background-position: center;
+	box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.7);
+	color: var(--color-sand);
+}
+
+/* Leader cards fill their slot (a bit bigger than other cards) and have a brighter gold border. */
+.card.leader {
+	--card-w: 94;
+	--card-h: 134;
+	border-color: #f0c96a;
+}
+
+/* The card in the card view: the same design, bigger. It comes after .leader so it wins for leaders too. */
+.card.big {
+	--card-w: 280;
+	--card-h: 400;
+}
+
+/* Faction colors. Add a line for each faction, e.g.  .card[data-faction="jinn"] { --faction: #7a1f2b; }
+   Later you can use a picture instead:  .card[data-faction="jinn"] .card-ribbon { background: url(...); } */
+.card[data-faction="neutral"] {
+	--faction: #7c828c;
+}
+
+/* The faction ribbon down the left side. It holds power, row and ability, top to bottom. */
+.card-ribbon {
+	position: absolute;
+	top: 0;
+	left: calc(5 * var(--u));
+	width: calc(32 * var(--u));
+	height: calc(100 * var(--u));
+	padding-top: calc(2 * var(--u));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(3 * var(--u));
+	/* darker edges make it look like cloth */
+	background:
+		linear-gradient(to right, rgba(0, 0, 0, 0.4), transparent 30%, transparent 70%, rgba(0, 0, 0, 0.4)),
+		var(--faction);
+	/* the swallowtail cut at the bottom */
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%);
+}
+
+/* Power: the round badge at the top. Your power icon goes here later:
+   background: url("../assets/icons/power.png") center / contain no-repeat; */
+.power-badge {
+	width: calc(30 * var(--u));
+	height: calc(30 * var(--u));
+	flex: none;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #fff3d6, var(--color-sand) 65%);
+	box-shadow: inset 0 0 0 calc(1.5 * var(--u)) #6b4b1f;
+	color: #1a120a;
+	font-weight: bold;
+	font-size: calc(17 * var(--u));
+}
+
+/* Row and ability badges. Without an icon file they show a placeholder symbol on a dark circle. */
+.row-badge,
+.ability-badge {
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+	flex: none;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.45);
+	font-size: calc(13 * var(--u));
+}
+
+/* With an icon file (icons.js), the icon is the whole badge: no dark circle behind it. */
+.row-badge.has-icon,
+.ability-badge.has-icon {
+	background-color: transparent;
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat;
+}
+
+/* Name and quote, at the bottom over a dark fade. Small cards show only the name. */
+.card-text {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: calc(14 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u));
+	background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.85) 40%);
+	text-align: center;
+}
+
+.card-name {
+	font-weight: bold;
+	font-size: calc(12.5 * var(--u));
+	line-height: 1.1;
+}
+
+.card-quote {
+	display: none;
+	margin-top: calc(2 * var(--u));
+	font-style: italic;
+	font-size: calc(6 * var(--u));
+	line-height: 1.3;
+	color: #e8dcc0;
+}
+
+.card.big .card-name {
+	font-size: calc(9 * var(--u));
+}
+
+.card.big .card-quote {
+	display: block;
+}
+
+/* CARD VIEW: right-click a card to see it big in the empty middle of the board's right side, with what its
+   ability does under it. A click anywhere, a right-click away from the cards, or Esc closes it.
+   (Other screens, like the deck builder, can place it somewhere else later.) */
+#card-view {
+	position: absolute;
+	inset: 0;
+	z-index: 100;
+	pointer-events: none; /* clicks go through to the board underneath */
+}
+
+#view-card {
+	position: absolute;
+	left: calc(1550 * var(--px));
+	top: calc(232 * var(--px));
+	animation: slide-in 0.2s ease-out;
+}
+
+#view-card .card {
+	box-shadow: 0 calc(6 * var(--px)) calc(24 * var(--px)) rgba(0, 0, 0, 0.85);
+}
+
+#view-info {
+	position: absolute;
+	left: calc(1540 * var(--px));
+	top: calc(644 * var(--px));
+	width: calc(300 * var(--px));
+	padding: calc(12 * var(--px)) calc(14 * var(--px));
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(8 * var(--px));
+	background: rgba(10, 8, 6, 0.92);
+	box-shadow: 0 calc(4 * var(--px)) calc(16 * var(--px)) rgba(0, 0, 0, 0.7);
+	font-size: calc(16 * var(--px));
+	line-height: 1.35;
+	animation: slide-in 0.2s ease-out;
+}
+
+#view-info h3 {
+	margin: 0 0 calc(4 * var(--px));
+	font-size: calc(22 * var(--px));
+}
+
+#view-info p {
+	margin: 0;
+}
+
+#view-info .view-meta {
+	margin-bottom: calc(10 * var(--px));
+	color: #e8dcc0;
+}
+
+/* The card view slides in from the right. */
+@keyframes slide-in {
+	from {
+		transform: translateX(calc(60 * var(--px)));
+		opacity: 0;
+	}
+}

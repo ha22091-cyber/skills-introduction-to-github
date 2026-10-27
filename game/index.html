@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Age of Mythology</title>
+	<link rel="stylesheet" href="css/style.css">
+	<!-- Design around the game frame (css/frame-design.css). Delete this one line to get plain black bars back. -->
+	<link rel="stylesheet" href="css/frame-design.css">
+	<link rel="stylesheet" href="css/board.css">
+	<link rel="stylesheet" href="css/card.css">
+	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
+	<script type="module" src="js/main.js"></script>
+</head>
+<body>
+   <nav id="top-nav">
+      <a href="how-to-play.html">how to play</a>
+      <a href="codex.html"> codex </a>
+   </nav>
+	<!-- The game frame: always 16:9, scaled to fit the window (see style.css). Every screen and the board go inside it. -->
+	<main id="game">
+
+		<!-- BOARD SCREEN: the match. The board picture is the background, and each "zone" sits on one of its slots
+		     (positions in css/board.css). "op" = the opponent (top half), "me" = you (bottom half). -->
+		<section id="board-screen" class="screen">
+
+			<!-- Opponent -->
+			<div class="zone" id="op-leader"></div>
+			<div class="zone leader-crown" id="op-leader-crown">👑</div>
+			<div class="zone profile" id="op-profile">
+				<span class="profile-avatar" id="op-avatar"></span>
+				<span class="profile-name" id="op-name"></span>
+				<span class="profile-gems"><span class="gem"></span><span class="gem"></span></span>
+				<span class="profile-deck" id="op-deck-name"></span>
+				<span class="profile-hand">Hand: <b id="op-hand-count">0</b></span>
+			</div>
+			<div class="zone total-score" id="op-total"></div>
+			<div class="zone row-score" id="op-siege-score"></div>
+			<div class="zone row-special" id="op-siege-special"></div>
+			<div class="zone row-cards" id="op-siege"></div>
+			<div class="zone row-score" id="op-ranged-score"></div>
+			<div class="zone row-special" id="op-ranged-special"></div>
+			<div class="zone row-cards" id="op-ranged"></div>
+			<div class="zone row-score" id="op-close-score"></div>
+			<div class="zone row-special" id="op-close-special"></div>
+			<div class="zone row-cards" id="op-close"></div>
+			<div class="zone" id="op-discard"></div>
+			<div class="zone deck" id="op-deck"><span class="deck-count" id="op-deck-count">0</span></div>
+
+			<!-- Both players: the weather box (what goes here is TBD in docs/rules.md) -->
+			<div class="zone" id="weather"></div>
+
+			<!-- You -->
+			<div class="zone row-score" id="me-close-score"></div>
+			<div class="zone row-special" id="me-close-special"></div>
+			<div class="zone row-cards" id="me-close"></div>
+			<div class="zone row-score" id="me-ranged-score"></div>
+			<div class="zone row-special" id="me-ranged-special"></div>
+			<div class="zone row-cards" id="me-ranged"></div>
+			<div class="zone row-score" id="me-siege-score"></div>
+			<div class="zone row-special" id="me-siege-special"></div>
+			<div class="zone row-cards" id="me-siege"></div>
+			<div class="zone total-score" id="me-total"></div>
+			<div class="zone profile" id="me-profile">
+				<span class="profile-avatar" id="me-avatar"></span>
+				<span class="profile-name" id="me-name"></span>
+				<span class="profile-gems"><span class="gem"></span><span class="gem"></span></span>
+				<span class="profile-deck" id="me-deck-name"></span>
+				<span class="profile-hand">Hand: <b id="me-hand-count">0</b></span>
+			</div>
+			<div class="zone" id="me-leader"></div>
+			<div class="zone leader-crown" id="me-leader-crown">👑</div>
+			<!-- Your buttons, right of your leader. Only your side has them (online, each player sees their own). -->
+			<button class="zone board-button" id="pass-button">Pass</button>
+			<button class="zone board-button give-up" id="give-up-button">Give up</button>
+			<div class="zone" id="me-discard"></div>
+			<div class="zone deck" id="me-deck"><span class="deck-count" id="me-deck-count">0</span></div>
+			<div class="zone" id="me-hand"></div>
+
+		</section>
+
+		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does
+		     (js/card-factory/card-view.js, css/card.css). -->
+		<div id="card-view" hidden>
+			<div id="view-card"></div>
+			<div id="view-info"></div>
+		</div>
+
+	</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+// Turns a card id from cards.js into a real card for a match: a copy of its data, plus a uid that no other
+// card has. It also checks all of cards.js once when the game loads, and prints a clear message in the
+// Console (F12) for each mistake. Data only, no HTML, like everything in core/.
+import { CARDS } from "./cards.js";
+import { ABILITIES } from "./abilities.js";
+
+// Every card block in cards.js has exactly these fields, in this order.
+const FIELDS = ["name", "faction", "type", "row", "power", "ability", "group", "image", "count", "quote"];
+const TYPES = ["unit", "leader", "special"];
+const ROWS = ["close", "ranged", "siege"];
+
+let nextUid = 1;
+
+// Two "archer" cards in a deck are two separate objects with different uids, so the game can tell them apart.
+export function createCard(id) {
+	const data = CARDS[id];
+	if (!data) throw new Error(`There is no card "${id}" in cards.js`);
+	return { ...data, id: id, uid: nextUid++ };
+}
+
+// The check, once when the game loads.
+for (const [id, card] of Object.entries(CARDS)) {
+	const problem = (text) => console.error(`cards.js, card "${id}": ${text}`);
+
+	for (const field of FIELDS) {
+		if (!(field in card)) problem(`the field "${field}" is missing (write ${field}: "" if it's empty).`);
+	}
+	for (const field in card) {
+		if (!FIELDS.includes(field)) problem(`"${field}" is not a card field (a typo?). Fields: ${FIELDS.join(", ")}.`);
+	}
+
+	if (!card.name) problem("it needs a name.");
+	if (!TYPES.includes(card.type)) problem(`type must be "unit", "leader" or "special", not "${card.type}".`);
+	const ability = ABILITIES[card.ability];
+	if (card.ability && !ability) problem(`there is no ability "${card.ability}" in abilities.js.`);
+	if (card.ability === "summon" && !card.group) problem('Summon needs a group, like group: "ghouls".');
+	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
+
+	if (card.type !== "unit") continue; // leaders and specials have no row or power
+	if (!ROWS.includes(card.row)) problem(`row must be "close", "ranged" or "siege", not "${card.row}".`);
+	if (typeof card.power !== "number") problem("power must be a number, like power: 5.");
+}

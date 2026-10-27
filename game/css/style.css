@@ -1,0 +1,69 @@
+/* Theme colors in one place: change them here and the whole game follows. */
+:root {
+	--color-night: #0d1b2a;
+	--color-sand: #d4a75a;
+	--color-letterbox: #000;
+
+	/* The game frame's width: the full window width, unless that would make it too tall. */
+	--frame-width: min(100vw, 100vh * 16 / 9);
+	/* The game is designed at 1920 x 1080, the size of the board picture. This is one of those pixels at the frame's
+	   current size. Write sizes inside the game as calc(N * var(--px)) and they scale with the window. */
+	--px: calc(var(--frame-width) / 1920);
+}
+
+/* Small reset: widths include padding and borders. */
+*, *::before, *::after {
+	box-sizing: border-box;
+}
+
+/* The page fills the window exactly, with no margin and no scrollbars. */
+html, body {
+	height: 100%;
+	margin: 0;
+}
+
+/* Centers the game frame. The black background shows as bars around it. */
+body {
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	background-color: var(--color-letterbox);
+	color: var(--color-sand);
+}
+
+/* The 16:9 game frame (its height follows from the width). Nothing inside can spill into the black bars. */
+#game {
+	width: var(--frame-width);
+	aspect-ratio: 16 / 9;
+	position: relative;
+	overflow: hidden;
+	background-color: var(--color-night);
+	font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif; /* placeholder until we pick the game's font */
+	user-select: none; /* clicking around never highlights text, like in a game */
+}
+
+/* Every screen (title, menu, board, ...) fills the frame. Hide one with the HTML attribute "hidden". */
+.screen {
+	position: absolute;
+	inset: 0;
+}
+
+/* Makes "hidden" always win, even over a display rule written later. */
+[hidden] {
+	display: none !important;
+}
+
+/* Small links in the top corner (looks only for now; they'll switch screens later).
+   "fixed" takes them out of the page layout, so they don't push the game frame down. */
+#top-nav {
+	position: fixed;
+	top: 8px;
+	left: 12px;
+	z-index: 10;
+	display: flex;
+	gap: 16px;
+}
+
+#top-nav a {
+	color: var(--color-sand);
+}

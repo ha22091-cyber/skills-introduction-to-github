@@ -1,0 +1,243 @@
+/*
+  BOARD SCREEN
+  The board picture (assets/board/, set just below) is the background. Every slot on it (rows, hand, deck, ...)
+  has an HTML element on top: a "zone". A zone's position is its box on the picture, in pixels:
+  --x and --y (top-left corner), --w and --h (size).
+  New board picture? Make it 1920 x 1080 too, then re-measure the boxes (Paint shows the pixel under the mouse)
+  and open index.html?zones to see them.
+*/
+
+#board-screen {
+	background: url("../assets/board/boardvd.jpg") 0 0 / 100% 100% no-repeat;
+}
+
+.zone {
+	position: absolute;
+	left: calc(var(--x) * var(--px));
+	top: calc(var(--y) * var(--px));
+	width: calc(var(--w) * var(--px));
+	height: calc(var(--h) * var(--px));
+	/* What's inside (cards, a score) sits in the middle, side by side. Each card gets a column that is as wide
+	   as the card if there's room, and narrower if not: then the cards overlap instead of spilling out. */
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, max-content);
+	justify-content: center;
+	align-items: center;
+	column-gap: calc(2 * var(--px));
+	padding: calc(1 * var(--px)) calc(4 * var(--px));
+}
+
+/* When cards overlap, the last one lines up with the end of its column, so it doesn't poke out of the zone. */
+.zone > .card:last-child {
+	justify-self: end;
+}
+
+/* index.html?zones draws a dashed box around every zone. */
+.show-zones .zone {
+	outline: calc(2 * var(--px)) dashed magenta;
+}
+
+/* ---------- Where each zone goes ---------- */
+
+/* The 6 rows. Each row has a score gem, a special slot (horn icon) and the card area.
+   All rows share x and size (tall enough for a 122-high card); each row only sets its --y,
+   so the row's middle lines up with the middle of its score gem. */
+.row-score   { --x: 510; --w: 50;  --h: 124; }
+.row-special { --x: 574; --w: 128; --h: 124; }
+.row-cards   { --x: 708; --w: 808; --h: 124; }
+
+#op-siege-score,  #op-siege-special,  #op-siege  { --y: 12; }
+#op-ranged-score, #op-ranged-special, #op-ranged { --y: 143; }
+#op-close-score,  #op-close-special,  #op-close  { --y: 282; }
+#me-close-score,  #me-close-special,  #me-close  { --y: 430; }
+#me-ranged-score, #me-ranged-special, #me-ranged { --y: 563; }
+#me-siege-score,  #me-siege-special,  #me-siege  { --y: 701; }
+
+/* Left side */
+#op-leader  { --x: 136; --y: 74;  --w: 108; --h: 146; }
+#op-leader-crown { --x: 258; --y: 131; --w: 40; --h: 40; }
+#op-profile { --x: 0;   --y: 277; --w: 420; --h: 110; }
+#op-total   { --x: 428; --y: 307; --w: 50;  --h: 50; }
+#weather    { --x: 142; --y: 448; --w: 276; --h: 140; }
+#me-total   { --x: 429; --y: 709; --w: 50;  --h: 50; }
+#me-profile { --x: 0;   --y: 679; --w: 420; --h: 110; }
+#me-leader  { --x: 136; --y: 830; --w: 108; --h: 142; }
+#me-leader-crown { --x: 258; --y: 882; --w: 40; --h: 40; }
+#pass-button     { --x: 312; --y: 852; --w: 124; --h: 46; }
+#give-up-button  { --x: 312; --y: 906; --w: 124; --h: 46; }
+
+/* Right side: discard pile (skull icon) and deck */
+#op-discard { --x: 1544; --y: 70;  --w: 110; --h: 146; }
+#op-deck    { --x: 1727; --y: 70;  --w: 110; --h: 146; }
+#me-discard { --x: 1544; --y: 830; --w: 110; --h: 142; }
+#me-deck    { --x: 1727; --y: 830; --w: 110; --h: 142; }
+
+/* Your hand */
+#me-hand    { --x: 578; --y: 842; --w: 936; --h: 124; }
+
+/* ---------- What the zones look like ---------- */
+
+/* Scores, written on the round gems of the board picture (same text sizes as the reference). */
+.row-score,
+.total-score {
+	color: #000;
+	font-weight: bold;
+	font-size: calc(35 * var(--px));
+	text-shadow: 0 0 calc(5 * var(--px)) #fff;
+}
+
+.total-score {
+	font-size: calc(44 * var(--px));
+}
+
+/* Player info: avatar on the left; name and lives on top, deck name and cards in hand below. */
+.profile {
+	grid-auto-flow: row;
+	grid-template-columns: auto 1fr auto;
+	align-content: center;
+	column-gap: calc(16 * var(--px));
+	row-gap: calc(8 * var(--px));
+	padding: 0 calc(18 * var(--px));
+	border-radius: 0 calc(10 * var(--px)) calc(10 * var(--px)) 0;
+	background: linear-gradient(to right, rgba(0, 0, 0, 0.8), rgba(13, 27, 42, 0.7));
+	font-size: calc(18 * var(--px));
+}
+
+/* A round picture with the player's first letter, until accounts have real avatars. */
+.profile-avatar {
+	grid-row: span 2;
+	width: calc(76 * var(--px));
+	height: calc(76 * var(--px));
+	display: grid;
+	place-items: center;
+	border: calc(3 * var(--px)) solid var(--color-sand);
+	border-radius: 50%;
+	background: radial-gradient(circle at 40% 35%, #3a5a7a, var(--color-night));
+	font-size: calc(36 * var(--px));
+	font-weight: bold;
+}
+
+.profile-name {
+	font-size: calc(26 * var(--px));
+}
+
+.profile-gems,
+.profile-hand {
+	justify-self: end;
+}
+
+/* Lives: a lit gem for every round you can still lose. */
+.gem {
+	display: inline-block;
+	width: calc(20 * var(--px));
+	height: calc(20 * var(--px));
+	margin-left: calc(8 * var(--px));
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 35%, #ff9a9a, #b3121f 70%);
+	box-shadow: 0 0 calc(8 * var(--px)) #ff3b3b;
+}
+
+.gem.lost {
+	background: #2b2b2b;
+	box-shadow: none;
+}
+
+/* Leader crown, on the crown of the board picture: lit while the leader's ability can still be used,
+   dark once it has been used. (Your crown icon can replace the symbol later.) */
+.leader-crown {
+	border-radius: 50%;
+	font-size: calc(22 * var(--px));
+	filter: grayscale(1);
+	opacity: 0.3;
+	transition: opacity 0.3s, box-shadow 0.3s, filter 0.3s;
+}
+
+.leader-crown.ready {
+	filter: none;
+	opacity: 1;
+	background: radial-gradient(circle, rgba(255, 214, 120, 0.5), transparent 70%);
+	box-shadow: 0 0 calc(14 * var(--px)) rgba(255, 200, 80, 0.85);
+}
+
+/* Pass and Give up, right of your leader. Give up has a red edge: it ends the match. */
+.board-button {
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(8 * var(--px));
+	background: rgba(13, 27, 42, 0.85);
+	color: var(--color-sand);
+	font: inherit;
+	font-size: calc(22 * var(--px));
+	transition: box-shadow 0.15s, transform 0.1s;
+}
+
+.board-button:hover {
+	box-shadow: 0 0 calc(10 * var(--px)) rgba(212, 167, 90, 0.8);
+}
+
+.board-button:active {
+	transform: translateY(calc(2 * var(--px)));
+}
+
+.board-button.give-up {
+	border-color: #a8443a;
+}
+
+.board-button.give-up:hover {
+	box-shadow: 0 0 calc(10 * var(--px)) rgba(200, 70, 60, 0.8);
+}
+
+/* While held down: the countdown number, bigger, with a stronger glow. */
+.board-button.holding {
+	font-size: calc(30 * var(--px));
+	font-weight: bold;
+	box-shadow: 0 0 calc(18 * var(--px)) rgba(212, 167, 90, 1);
+}
+
+.board-button.give-up.holding {
+	box-shadow: 0 0 calc(18 * var(--px)) rgba(200, 70, 60, 1);
+}
+
+/* The engine will switch a button off when it can't be used (e.g. Pass after you've passed). */
+.board-button:disabled {
+	opacity: 0.4;
+	box-shadow: none;
+}
+
+/* Deck: a stack of face-down cards (card size), with the number of cards left.
+   Your card-back picture goes here later: background: url("../assets/...") center / cover; */
+.deck::before {
+	content: "";
+	width: calc(85 * var(--px));
+	height: calc(122 * var(--px));
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(4 * var(--px));
+	background: repeating-linear-gradient(45deg, #3b2a17 0 calc(6 * var(--px)), #24180c 0 calc(12 * var(--px)));
+	/* two more cards peeking out underneath */
+	box-shadow: calc(3 * var(--px)) calc(3 * var(--px)) 0 #2a1d10, calc(6 * var(--px)) calc(6 * var(--px)) 0 #140d07;
+}
+
+.deck.empty::before {
+	display: none;
+}
+
+.deck-count {
+	position: absolute;
+	left: 50%;
+	bottom: calc(10 * var(--px));
+	transform: translateX(-50%);
+	padding: 0 calc(10 * var(--px));
+	border-radius: calc(4 * var(--px));
+	background: rgba(0, 0, 0, 0.8);
+	font-size: calc(22 * var(--px));
+}
+
+/* Your hand: a card rises a little under the mouse, in front of the cards it overlaps. */
+#me-hand .card {
+	transition: transform 0.15s;
+}
+
+#me-hand .card:hover {
+	transform: translateY(calc(-10 * var(--px)));
+	z-index: 1;
+}

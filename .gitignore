@@ -1,0 +1,7 @@
+# Personal Claude Code settings (contains local paths)
+.claude/settings.local.json
+
+# OS junk files
+Thumbs.db
+desktop.ini
+.DS_Store
