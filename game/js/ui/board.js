@@ -1,10 +1,9 @@
 // Shows the match on the board: puts the card elements in their zones and writes the numbers.
 // It only reads the state, it never changes it. Call renderBoard(state) again after every move.
 // Also here: holdToConfirm, for the board's buttons (Pass, Give up).
-import { createCardElement } from "../card-factory/card-factory.js";
+import { createCardElement } from "./card-factory.js";
+import { ROWS } from "../core/cards.js";
 import { powerOf } from "../core/abilities.js";
-
-const ROWS = ["close", "ranged", "siege"];
 
 export function renderBoard(state) {
 	for (const side of ["me", "op"]) {
@@ -12,10 +11,12 @@ export function renderBoard(state) {
 
 		let total = 0;
 		for (const row of ROWS) {
-			const score = sumPower(state, player.rows[row]);
+			const score = sumPower(state, side, player.rows[row]);
 			total += score;
-			showCards(`${side}-${row}`, player.rows[row]);
+			showRow(state, side, row);
 			setText(`${side}-${row}-score`, score);
+			// The slot beside the row: the horn, if one was played there.
+			showCards(`${side}-${row}-special`, player.horns[row] ? [player.horns[row]] : []);
 		}
 		setText(`${side}-total`, total);
 
@@ -86,16 +87,23 @@ export function holdToConfirm(button, seconds, onDone) {
 
 // Replaces whatever is in a zone with these cards.
 function showCards(zoneId, cards) {
-	document.getElementById(zoneId).replaceChildren(...cards.map(createCardElement));
+	document.getElementById(zoneId).replaceChildren(...cards.map((card) => createCardElement(card)));
+}
+
+// A row's cards. Each one shows the power it counts with right now (weather and the horn change it).
+function showRow(state, side, row) {
+	const cards = state[side].rows[row];
+	const elements = cards.map((card) => createCardElement(card, powerOf(state, card, side)));
+	document.getElementById(`${side}-${row}`).replaceChildren(...elements);
 }
 
 function setText(id, text) {
 	document.getElementById(id).textContent = text;
 }
 
-// A row's score: the power each card counts with right now (weather can bring it down to 1), added up.
-function sumPower(state, cards) {
+// A row's score: the power each card counts with right now (weather, the horn), added up.
+function sumPower(state, side, cards) {
 	let sum = 0;
-	for (const card of cards) sum += powerOf(state, card);
+	for (const card of cards) sum += powerOf(state, card, side);
 	return sum;
 }

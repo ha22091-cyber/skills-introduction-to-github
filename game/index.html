@@ -79,10 +79,13 @@
 
 		</section>
 
-		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does
-		     (js/card-factory/card-view.js, css/card.css). -->
+		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does.
+		     The arrows (or ← →, or the mouse wheel) go through the cards in the same place
+		     (js/ui/card-view.js, css/card.css). -->
 		<div id="card-view" hidden>
+			<button class="view-arrow" id="view-prev">‹</button>
 			<div id="view-card"></div>
+			<button class="view-arrow" id="view-next">›</button>
 			<div id="view-info"></div>
 		</div>
 

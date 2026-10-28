@@ -1,13 +1,12 @@
 // Turns a card id from cards.js into a real card for a match: a copy of its data, plus a uid that no other
 // card has. It also checks all of cards.js once when the game loads, and prints a clear message in the
 // Console (F12) for each mistake. Data only, no HTML, like everything in core/.
-import { CARDS } from "./cards.js";
+import { CARDS, ROWS } from "./cards.js";
 import { ABILITIES } from "./abilities.js";
 
 // Every card block in cards.js has exactly these fields, in this order.
 const FIELDS = ["name", "faction", "type", "row", "power", "ability", "group", "image", "count", "quote"];
 const TYPES = ["unit", "leader", "special"];
-const ROWS = ["close", "ranged", "siege"];
 
 let nextUid = 1;
 
@@ -35,6 +34,7 @@ for (const [id, card] of Object.entries(CARDS)) {
 	if (card.ability && !ability) problem(`there is no ability "${card.ability}" in abilities.js.`);
 	if (card.ability === "summon" && !card.group) problem('Summon needs a group, like group: "ghouls".');
 	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
+	if (ability && ability.chooseRow && card.type !== "special") problem('the horn goes on special cards: type: "special".');
 
 	if (card.type !== "unit") continue; // leaders and specials have no row or power
 	if (!ROWS.includes(card.row)) problem(`row must be "close", "ranged" or "siege", not "${card.row}".`);

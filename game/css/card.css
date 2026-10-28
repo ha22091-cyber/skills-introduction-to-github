@@ -1,5 +1,5 @@
 /*
-  CARD (made by js/card-factory/card-factory.js)
+  CARD (made by js/ui/card-factory.js)
   One fixed size on the board: 85 x 122, the reference's size (the same shape as its card pictures, about 7:10).
   Everything inside a card is measured in --u, 1% of the card's width. So the big card in the card view (.big) is the same
   design, just bigger.
@@ -80,6 +80,15 @@
 	font-size: calc(17 * var(--u));
 }
 
+/* On a row: green when the card counts for more than its own power (a horn), red when less (weather). */
+.power-badge.up {
+	color: #0b6b1f;
+}
+
+.power-badge.down {
+	color: #b3121f;
+}
+
 /* Row and ability badges. Without an icon file they show a placeholder symbol on a dark circle. */
 .row-badge,
 .ability-badge {
@@ -93,7 +102,7 @@
 	font-size: calc(13 * var(--u));
 }
 
-/* With an icon file (icons.js), the icon is the whole badge: no dark circle behind it. */
+/* With an icon file (the ICONS tables in js/ui/card-factory.js), the icon is the whole badge: no dark circle behind it. */
 .row-badge.has-icon,
 .ability-badge.has-icon {
 	background-color: transparent;
@@ -137,7 +146,8 @@
 }
 
 /* CARD VIEW: right-click a card to see it big in the empty middle of the board's right side, with what its
-   ability does under it. A click anywhere, a right-click away from the cards, or Esc closes it.
+   ability does under it. The arrows (or ← →, or the wheel) go through the cards in the same place.
+   A click anywhere, a right-click away from the cards, or Esc closes it.
    (Other screens, like the deck builder, can place it somewhere else later.) */
 #card-view {
 	position: absolute;
@@ -184,6 +194,48 @@
 #view-info .view-meta {
 	margin-bottom: calc(10 * var(--px));
 	color: #e8dcc0;
+}
+
+/* "2 / 5": which card of the place you right-clicked this is. */
+#view-info .view-count {
+	float: right;
+	color: #e8dcc0;
+	font-size: calc(14 * var(--px));
+}
+
+/* The arrows beside the big card: the card before and after it in the same place. At the first or last card
+   that arrow disappears, but keeps its space so nothing jumps. */
+.view-arrow {
+	position: absolute;
+	top: calc(400 * var(--px));
+	width: calc(34 * var(--px));
+	height: calc(64 * var(--px));
+	padding: 0;
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(8 * var(--px));
+	background: rgba(10, 8, 6, 0.85);
+	color: var(--color-sand);
+	font: inherit;
+	font-size: calc(40 * var(--px));
+	line-height: 1;
+	pointer-events: auto; /* the rest of the view lets clicks through to the board; the arrows take them */
+	animation: slide-in 0.2s ease-out;
+}
+
+#view-prev {
+	left: calc(1512 * var(--px));
+}
+
+#view-next {
+	left: calc(1834 * var(--px));
+}
+
+.view-arrow:hover {
+	box-shadow: 0 0 calc(10 * var(--px)) rgba(212, 167, 90, 0.8);
+}
+
+.view-arrow:disabled {
+	visibility: hidden;
 }
 
 /* The card view slides in from the right. */

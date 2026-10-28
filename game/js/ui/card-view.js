@@ -1,38 +1,92 @@
-// THE CARD VIEW: right-click any card to see it big on the right side of the board, with its row, power and
-// what its ability does. Right-clicking another card switches to it. A click anywhere, a right-click away
-// from the cards, or Esc closes it. The look is in css/card.css.
+// THE CARD VIEW: right-click any card, yours or your opponent's, to see it big on the right side of the board,
+// with its row, power and what its ability does. Then ← and → (or the mouse wheel, or the arrows beside the
+// card) go through the other cards in the same place, left to right: the same row, your hand, ...
+// A click anywhere, a right-click away from the cards, or Esc closes it. The look is in css/card.css.
 import { createCardElement, getCardData } from "./card-factory.js";
 import { ABILITIES } from "../core/abilities.js";
 
 const ROW_NAMES = { close: "Close combat", ranged: "Ranged", siege: "Siege" };
 const view = document.getElementById("card-view");
+const prevButton = document.getElementById("view-prev");
+const nextButton = document.getElementById("view-next");
 
-// main.js calls this once: from then on, right-clicks, clicks and Esc open and close the view.
+let cards = []; // the cards you can go through: everything in the place you right-clicked, left to right
+let index = 0; // which of them is showing
+
+// main.js calls this once: from then on, right-clicks, clicks, keys and the wheel open, move and close the view.
 export function setupCardView() {
 	document.addEventListener("contextmenu", (event) => {
+		if (event.target.closest("#card-view")) return; // a right-click on the big card itself changes nothing
 		const el = event.target.closest(".card");
 		const card = el ? getCardData(el) : undefined;
-		if (card) showCardView(card);
-		else hideCardView();
+		if (!card) {
+			hideCardView();
+			return;
+		}
+		// Every card in the same zone, in the order they sit on the screen.
+		cards = [...el.parentElement.children].map(getCardData);
+		index = cards.indexOf(card);
+		showCurrent();
 	});
 	document.addEventListener("click", hideCardView);
 	document.addEventListener("keydown", (event) => {
+		if (view.hidden) return;
 		if (event.key === "Escape") hideCardView();
+		if (event.key === "ArrowLeft") step(-1);
+		if (event.key === "ArrowRight") step(1);
+	});
+
+	// The mouse wheel: down = the next card. A touchpad sends many wheel events at once, so after each step the
+	// wheel waits 150 ms (0.15 seconds) before it can step again.
+	let waiting = false;
+	document.addEventListener("wheel", (event) => {
+		if (view.hidden || waiting) return;
+		waiting = true;
+		setTimeout(() => (waiting = false), 150);
+		step(event.deltaY > 0 ? 1 : -1);
+	});
+
+	// The arrows beside the big card. stopPropagation: the click stops here and doesn't reach the document,
+	// whose click listener (above) would close the view.
+	prevButton.addEventListener("click", (event) => {
+		event.stopPropagation();
+		step(-1);
+	});
+	nextButton.addEventListener("click", (event) => {
+		event.stopPropagation();
+		step(1);
 	});
 }
 
-export function showCardView(card) {
+// One card to the left (-1) or right (+1). It stops at the first and last card.
+function step(direction) {
+	const next = index + direction;
+	if (next < 0 || next >= cards.length) return;
+	index = next;
+	showCurrent();
+}
+
+function showCurrent() {
+	const card = cards[index];
 	const big = createCardElement(card);
 	big.classList.add("big");
 	document.getElementById("view-card").replaceChildren(big);
 
+	let what = `${ROW_NAMES[card.row]} · Power ${card.power}`;
+	if (card.type === "leader") what = "Leader";
+	if (card.type === "special") what = "Special card";
 	const ability = ABILITIES[card.ability];
-	const what = card.type === "leader" ? "Leader" : `${ROW_NAMES[card.row]} · Power ${card.power}`;
-	document.getElementById("view-info").replaceChildren(
+	const info = [
 		line("p", "view-meta", what),
 		line("h3", "", ability ? ability.name : "No special ability"),
 		line("p", "", ability ? ability.description : ""),
-	);
+	];
+	if (cards.length > 1) info.unshift(line("span", "view-count", `${index + 1} / ${cards.length}`));
+	document.getElementById("view-info").replaceChildren(...info);
+
+	// No arrow where there's no card to go to.
+	prevButton.disabled = index === 0;
+	nextButton.disabled = index === cards.length - 1;
 	view.hidden = false;
 }
 

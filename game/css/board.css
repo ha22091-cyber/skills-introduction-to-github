@@ -241,3 +241,28 @@
 	transform: translateY(calc(-10 * var(--px)));
 	z-index: 1;
 }
+
+/* Playing a card (js/ui/play-card.js): the card you picked up stays raised and glows, and every place it can
+   go glows too. Click a glowing place to play it there. */
+#me-hand .card.picked {
+	transform: translateY(calc(-24 * var(--px)));
+	box-shadow: 0 0 calc(16 * var(--px)) rgba(255, 214, 120, 0.95);
+	z-index: 2;
+}
+
+.zone.target {
+	border-radius: calc(8 * var(--px));
+	box-shadow:
+		inset 0 0 0 calc(2 * var(--px)) rgba(255, 214, 120, 0.85),
+		0 0 calc(14 * var(--px)) rgba(255, 200, 80, 0.6);
+	animation: glow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes glow {
+	from {
+		background-color: rgba(255, 214, 120, 0.05);
+	}
+	to {
+		background-color: rgba(255, 214, 120, 0.22);
+	}
+}

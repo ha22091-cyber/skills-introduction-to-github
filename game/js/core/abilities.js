@@ -2,12 +2,19 @@
 // The code only changes the match state (where cards are, who sees what); the board redraws itself after.
 // DRAFT names and descriptions from your idea list in docs/rules.md: rename them to fit the theme.
 //
-// How the engine (next step) will use these. Nothing calls them yet:
-//   onPlay(match, card, side)      when a card is played, or a leader uses its ability.
-//                                  The engine has already taken the card out of the hand, and put a unit on its row.
-//                                  match = { me, op, weather, choice }, side = "me" or "op" (who played it)
+// How the engine (core/game.js) uses these:
+//   onPlay(match, card, side, row) when a card is played, or a leader uses its ability.
+//                                  The engine has already taken the card out of the hand, and put a unit on its row
+//                                  (a spy on the opponent's row). A special card is placed by its onPlay.
+//                                  match = { me, op, weather, choice }, side = "me" or "op" (who played it),
+//                                  row = the row the player chose (only for chooseRow: the horn)
 //   onChoose(match, chosen, side)  for abilities where the player picks a card: onPlay sets match.choice
 //                                  (the game waits), the player picks, then the engine calls onChoose.
+//                                  Not called yet: the choice window comes with the game loop.
+// Settings the engine and the board read:
+//   goesToOpponent: true           the unit goes on the opponent's row (the spy)
+//   chooseRow: true                the player picks one of their rows for it (the horn)
+//   weatherRow: "close"            the row a weather card hits
 export const ABILITIES = {
 	summon: {
 		name: "Summon",
@@ -38,9 +45,9 @@ export const ABILITIES = {
 	spy: {
 		name: "Spy",
 		description: "Goes to your opponent's side of the board and draws you 2 cards.",
+		goesToOpponent: true, // the engine puts it on their row: its power counts for them
 		onPlay(match, card, side) {
 			const player = match[side];
-			move(card, player.rows[card.row], match[other(side)].rows[card.row]); // its power now counts for them
 			player.hand.push(...player.deck.splice(0, 2)); // the top 2 cards of your deck
 		},
 	},
@@ -58,6 +65,17 @@ export const ABILITIES = {
 		description: "Takes the top card of your opponent's deck into your hand.",
 		onPlay(match, card, side) {
 			match[side].hand.push(...match[other(side)].deck.splice(0, 1));
+		},
+	},
+
+	// THE HORN: a special card. You choose one of your rows; it goes in the slot beside that row, and every unit
+	// in that row counts double (see powerOf below). One horn per row.
+	horn: {
+		name: "Horn",
+		description: "Choose one of your rows: every unit in it counts double. One horn per row.",
+		chooseRow: true,
+		onPlay(match, card, side, row) {
+			match[side].horns[row] = card;
 		},
 	},
 
@@ -84,14 +102,16 @@ function weather(match, card) {
 	match.weather.push(card);
 }
 
-// The power a card counts with right now: 1 if a weather card hits its row, otherwise its own power.
-export function powerOf(match, card) {
+// The power a card on a row counts with right now. side = whose row it's on.
+// Weather on its row: 1 instead of its own power. A horn on its row: double that (so with both: 2).
+export function powerOf(match, card, side) {
 	const hit = match.weather.some((w) => ABILITIES[w.ability].weatherRow === card.row);
-	return hit ? 1 : card.power;
+	const power = hit ? 1 : card.power;
+	return match[side].horns[card.row] ? power * 2 : power;
 }
 
 // The other side: "me" for "op", "op" for "me".
-function other(side) {
+export function other(side) {
 	return side === "me" ? "op" : "me";
 }
 

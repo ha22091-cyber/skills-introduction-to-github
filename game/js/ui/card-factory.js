@@ -1,9 +1,31 @@
 // THE CARD FACTORY: puts a card together from three things:
 //   its data     core/cards.js (name, power, row, ability, picture file name, quote)
 //   its picture  assets/sm/
-//   its icons    icons.js (which icon file goes with each row and ability)
+//   its icons    the tables just below (which icon file goes with each row and ability)
 // The sizes and colors are in css/card.css.
-import { ROW_ICONS, ABILITY_ICONS, ABILITY_PLACEHOLDERS } from "./icons.js";
+
+// ICONS. To use a new icon, put the file in assets/icons/ and write its file name here.
+// null = no icon yet: the card shows a placeholder symbol.
+
+// Row icons: which row a card goes in.
+const ROW_ICONS = {
+	close: "card_row_close.png",
+	ranged: "card_row_ranged.png",
+	siege: "card_row_siege.png",
+};
+
+// Ability icons: one per ability in core/abilities.js.
+const ABILITY_ICONS = {
+	summon: null,
+	revive: null,
+	spy: null,
+	reveal: null,
+	steal: null,
+	horn: null,
+};
+
+// What a card shows while its ability has no icon yet.
+const ABILITY_PLACEHOLDERS = { summon: "👥", revive: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯" };
 
 // Remembers which card each element shows, so the card view knows what was right-clicked.
 const cardOf = new WeakMap();
@@ -12,7 +34,9 @@ export function getCardData(el) {
 	return cardOf.get(el);
 }
 
-export function createCardElement(card) {
+// power: the number the card shows. On a row, the board passes the power the card counts with right now:
+// green when that's more than its own power (a horn), red when it's less (weather).
+export function createCardElement(card, power = card.power) {
 	const el = document.createElement("div");
 	el.className = "card";
 	el.dataset.uid = card.uid; // which card this is, so a click can tell the game "card 17"
@@ -20,12 +44,16 @@ export function createCardElement(card) {
 	if (card.image) el.style.backgroundImage = `url("assets/sm/${card.image}")`;
 
 	// The faction ribbon: power (a crown for leaders), then the row icon, then the ability icon.
+	// Special cards (weather, the horn) have no power or row: only their ability.
 	const ribbon = part("div", "card-ribbon");
 	if (card.type === "leader") {
 		el.classList.add("leader");
 		ribbon.append(part("span", "power-badge", "👑")); // leaders have no power or row
-	} else {
-		ribbon.append(part("span", "power-badge", card.power));
+	} else if (card.type === "unit") {
+		const badge = part("span", "power-badge", power);
+		if (power > card.power) badge.classList.add("up");
+		if (power < card.power) badge.classList.add("down");
+		ribbon.append(badge);
 		ribbon.append(iconBadge("row-badge", ROW_ICONS[card.row], "?"));
 	}
 	if (card.ability) {

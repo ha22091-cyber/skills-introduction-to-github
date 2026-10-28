@@ -3,8 +3,12 @@
 import { createCard } from "./create-card.js";
 
 // Deck lists: a leader, plus card id -> number of copies. The deck builder will make these later.
-// For now, two samples: the same cards, different leaders.
-const SAMPLE_CARDS = { swordsman: 3, camel_rider: 2, ghoul: 2, archer: 3, falconer: 2, roc: 1, catapult: 2, ifrit: 1 };
+// For now, two samples: the same cards, different leaders. The Informant (spy) and the War Horn come first,
+// so they're in your starting hand while there's no shuffle.
+const SAMPLE_CARDS = {
+	informant: 2, war_horn: 2,
+	swordsman: 3, camel_rider: 2, ghoul: 2, archer: 3, falconer: 2, roc: 1, catapult: 2, ifrit: 1,
+};
 
 export const DECKS = {
 	storyteller: { name: "Storyteller's deck", leader: "scheherazade", cards: SAMPLE_CARDS },

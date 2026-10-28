@@ -12,6 +12,10 @@
 //   count    how many copies the player owns: the most they can put in one deck. Empty for now; the deck builder will use it
 //   quote    a short line under the name in the card view
 // SAMPLE cards: replace them with your own design.
+
+// The three rows a unit can go in. Other files use this list instead of writing their own.
+export const ROWS = ["close", "ranged", "siege"];
+
 export const CARDS = {
 	swordsman: {
 		name: "Swordsman",
@@ -108,6 +112,32 @@ export const CARDS = {
 		image: "",
 		count: "",
 		quote: "Born of fire, bound by no lamp.",
+	},
+	informant: {
+		name: "Informant",
+		faction: "neutral",
+		type: "unit",
+		row: "close",
+		power: 3,
+		ability: "spy",
+		group: "",
+		image: "",
+		count: "",
+		quote: "He sells every secret twice.",
+	},
+
+	// SPECIAL CARDS: no row and no power; their ability is the whole card (weather, the horn).
+	war_horn: {
+		name: "War Horn",
+		faction: "neutral",
+		type: "special",
+		row: "",
+		power: "",
+		ability: "horn",
+		group: "",
+		image: "",
+		count: "",
+		quote: "When it sounds, every blade answers.",
 	},
 
 	// LEADERS: one per deck, in the leader slot. Their ability works once per match (docs/rules.md, section 9).

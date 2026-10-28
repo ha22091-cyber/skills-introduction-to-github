@@ -1,8 +1,10 @@
 // ENTRY POINT: the only script index.html loads. It imports the other parts and starts the game.
 import { createCard } from "./core/create-card.js";
 import { DECKS, buildDeck, shuffle, draw } from "./core/deck.js";
+import { applyAction } from "./core/game.js";
 import { renderBoard, holdToConfirm } from "./ui/board.js";
-import { setupCardView } from "./card-factory/card-view.js";
+import { setupCardView } from "./ui/card-view.js";
+import { setupPlayCard } from "./ui/play-card.js";
 
 console.log("Age of Mythology loaded");
 
@@ -23,6 +25,7 @@ function createPlayer(name, deckList) {
 		deck: buildDeck(deckList),
 		hand: [],
 		rows: { close: [], ranged: [], siege: [] },
+		horns: { close: null, ranged: null, siege: null }, // the horn in the slot beside each row, or null
 		discard: [],
 		leader: createCard(deckList.leader),
 		leaderReady: true, // the crown stays lit until the leader's ability is used
@@ -40,6 +43,17 @@ const state = {
 	weather: [], // weather cards in play (their effect: powerOf in abilities.js)
 	choice: null, // set when a player must pick a card first (e.g. Revive)
 };
+
+// Every move goes through here: the engine carries it out (if it's allowed), then the board is drawn again.
+function doMove(action) {
+	if (applyAction(state, action)) renderBoard(state);
+}
+setupPlayCard(state, doMove);
+
+// DEMO, until the AI exists: the opponent starts with a few plain cards on its rows, so there's something to
+// right-click on their side too.
+const opCards = state.op.hand.filter((card) => card.type === "unit" && !card.ability).slice(0, 4);
+for (const card of opCards) applyAction(state, { type: "play", side: "op", uid: card.uid });
 renderBoard(state);
 
 // Pass and Give up: hold for 3 seconds. For now they only print the move they will be. The engine will

@@ -1,103 +1,107 @@
-# Today: 2026-10-24
+# Today: 2026-10-27
 
 ## Goal
-**Leader cards on the board, the crown that shows if the leader's ability is still available, and the card view
-on the right side.** Built by Claude at your request.
+**Play cards onto the board, scroll through cards in the card view, and make the Spy and the Horn work.**
+Built by Claude at your request.
 
 ## Done by Claude
-- Fixed: the page was broken (nothing on the board). An unfinished change left `main.js` asking for a deck
-  that no longer existed. Finishing the change fixed it.
-- Leader cards: two SAMPLE leaders (Scheherazade, Shahryar) in `game/js/core/cards.js`; each deck in
-  `game/js/core/deck.js` names its leader. A leader card fills its slot (94 x 134), has a gold border, and
-  shows a crown in place of power (leaders have no power or row).
-- Crown light (on the crown next to each leader slot): lit while the leader's ability can still be used, dark
-  after. On for both players from the start. DEMO until the engine exists: click your leader to use it.
-- Card view: right-click a card and it slides in big on the right side of the board, with its row, power
-  and ability text under it. The board stays visible; right-click another card to switch; click or Esc closes.
 
-### Second part: your row icons, and the card factory
-- Your 3 row icons are on the cards: each card shows the icon of its own row.
-- `game/js/core/cards.js`: now only the list. **Updated later today:** every card is a block with the same
-  10 fields in the same order (like the reference's layout, with our field names); copy a block to add a card.
-  `count` (how many copies the player owns) is empty until the deck builder. `game/js/core/create-card.js`
-  checks every card when the game loads: a missing or misspelled field, or a value like row "clsoe", shows as a
-  clear red message in the Console (F12).
-- `game/js/card-factory/` (new folder):
-  - `icons.js`: which icon file goes with each row and ability. New icon = put the file in `assets/icons/`, write its name here.
-  - `card-factory.js`: puts picture + icons + name + quote together into a card.
-  - `card-view.js`: the big card on the right (it used to be in `game/js/ui/card.js`, which is gone).
+### First: tidying up the files
+- The `card-factory/` folder is gone. `card-factory.js` and `card-view.js` are in `game/js/ui/` now, and the
+  icon tables (which icon file goes with each row and ability) are at the top of `card-factory.js` (they used
+  to be `icons.js`). New icon = put the file in `assets/icons/`, write its name there.
+- The rule for the two folders: `core/` = rules, never touches the page; `ui/` = everything on screen.
 
-### Third part: abilities with their code
-- `game/js/core/abilities.js`: each ability now has its name, its description, and the code that makes it
-  work (`onPlay`, and `onChoose` for Revive). Logic only: nothing on the board uses it until the engine exists.
-- New: Freeze and Rain (both players' close / siege cards count as 1 until the round ends). All weather
-  abilities share one method; to add one, copy a block and change name, description and row.
-- Summon brings cards of the same `group` (the Ghoul has `group: "ghouls"`). Revive lets you choose
-  (the game waits in `match.choice`; the choice window comes with the engine).
-- Row scores now use `powerOf`, so weather lowers them.
-- Tested: every ability run once in a test copy; each did what its description says.
+### Playing cards
+- Click a card in your hand: it rises, and every place it can go glows. Click a glowing place to play it there.
+  Click the card again, click anywhere else, or press Esc to put it back.
+  - a unit: its own row · a spy: your **opponent's** row · the horn: the slot beside each of your rows that has
+    no horn yet · weather (no weather card in the decks yet): the weather box
+- No turns yet: you can play as many cards as you like. The opponent doesn't play (that's the AI, next).
+- `game/js/core/game.js` (new): **the engine has started.** Every move is an action object,
+  `{ type: "play", side: "me", uid: 17 }`, and `applyAction` is the one function that carries it out.
+  `canPlay` says whether a move is allowed; the board asks it which places to light up, so a rule like
+  "one horn per row" is written once. Your clicks go through `doMove` in `main.js`.
+- `game/js/ui/play-card.js` (new): the clicking part (pick up, glow, put down).
+- DEMO until the AI exists: the opponent starts with 4 plain cards on its close row, so you can right-click
+  their side too.
 
-### Fourth part: Pass and Give up buttons
-- Right of your leader, one under the other (only your side: online, each player sees their own).
-- Clickable, but they don't do anything yet: each click prints the move it will become, e.g.
-  `{ type: "pass", side: "me" }`. The engine will apply it (and send it to the other player online):
-  Pass = you're done for this round, the opponent keeps playing until they pass too; Give up = you lose at once.
-- Hold to use: hold a button for 3 seconds; its label counts 3, 2, 1. Let go or move off it to cancel
-  (`holdToConfirm` in `game/js/ui/board.js`, like the reference's buttons). Later: keyboard keys (Space = pass).
-- Your hand is sorted on screen: weather cards on the left, then weakest to strongest (strongest on the right);
-  same power is sorted by name, so copies sit together.
-- **Not decided yet (your idea):** move Give up into a pause menu in a top corner (single player), with sound
-  and music on/off; in multiplayer maybe only a Give up button.
+### Spy and Horn
+- Spy (`Informant`, SAMPLE card): goes on your opponent's row (its power counts for them) and draws you 2 cards.
+- Horn (`War Horn`, SAMPLE special card, new ability): choose one of your rows; it sits in the slot beside the
+  row and every unit in that row counts double. One horn per row. With weather on the row too: 1 × 2 = 2.
+- Both are first in the sample decks, so they're in your starting hand while there's no shuffle.
+- Cards on a row show the power they count with **right now**: green when higher than their own (horn),
+  red when lower (weather).
+- Special cards have their own look: no power or row on the ribbon, only the ability icon.
+- The Summon placeholder icon is now 👥; the horn has 📯.
+- `ROWS` (the three rows) is written once, in `cards.js`, and the other files use it.
 
-### Fifth part: the space around the game
-- Tries that didn't fit, removed: Ishtar Gate bricks; drawn stained-glass windows (too cartoony).
-- Now: a carved wooden screen (mashrabiya) of eight-point stars with warm light shining through the holes,
-  faint hints of rose and teal (stained-glass color), soft diagonal sunbeams, and a thin gold line with a deep
-  shadow around the game. All in `game/css/frame-design.css`, drawn in code (no image files). At 16:9 there
-  are no bars, so nothing shows. New tries go in the same file.
-- **To go back to black bars:** delete the `frame-design.css` line in `game/index.html` (it has a comment above it).
+### Card view: scroll through cards
+- Right-click any card, yours or your opponent's: the big view opens. Then ← / →, the mouse wheel, or the
+  arrows beside the big card go through the other cards **in the same place** (the same row, your hand, ...),
+  left to right. "2 / 5" in the info box says where you are. Click or Esc closes it.
+
+### Tested
+- In a copy of the game in Chrome (no window), a script clicked through everything: 37 checks passed
+  (spy draws 2 and lands on their row, horn doubles, second horn can't go on the same row, card view counts
+  and arrows, no errors in the Console).
 
 **Open rule questions** (answer in `docs/rules.md`):
+- Horn: OK as a special card you place on a row (like the reference)? Should a unit be able to have it too?
+  Does it go to the discard pile when the round ends? Its name: "Horn" is a draft, maybe something Arab-themed.
+- Spy: right that its power counts for the opponent? Always 2 cards?
 - Do cards brought in by Summon use their own ability too? (Now: no, they're just placed.)
 - Does a revived card use its ability? How long does Reveal last? Steal takes the top card: OK?
-- Weather cards need their own look (no power or row) when we make the first one.
 
 ## Your steps
-- [ ] 1. Open with Live Server. Check: both leaders are in their slots and both crowns glow.
-- [ ] 2. Right-click a card, then another one. Right-click your leader. Click anywhere to close.
-- [ ] 3. Click your leader: your crown goes dark. Reload the page to light it again.
-      (If something ever looks broken right after an update, reload with **Ctrl+F5**: it skips the browser's cache.)
-- [ ] 4. `game/js/core/deck.js`: write `shuffle()` (look for `TODO(human)`). Reload a few times: your hand changes.
-- [ ] 5. `docs/rules.md`, sections 1–7, plus section 9 (leaders: what they do, how often).
-- [ ] 6. Fix the project folder's spelling: close VS Code, then rename `Desktop\Age of Mithologyes` to `Age of Mythology`.
-- [ ] 7. Open **`Age of Mythology.code-workspace`** in VS Code (File → Open Workspace from File…).
+- [ ] 1. Open with Live Server and reload with **Ctrl+F5**. The opponent has 4 cards on its close row.
+- [ ] 2. Play an Informant: click it, then click the glowing opponent row. Your hand gets 2 new cards.
+- [ ] 3. Play a War Horn on your close row, then a Swordsman there: it shows 16 in green, and the row says 16.
+      Pick up the second War Horn: the close slot doesn't glow anymore.
+- [ ] 4. Right-click an opponent card, then go through the row with ← →, the wheel and the arrows.
+      Right-click a card in your hand and do the same.
+- [ ] 5. `game/js/core/deck.js`: write `shuffle()` (look for `TODO(human)`). Reload a few times: your hand changes.
+- [ ] 6. `docs/rules.md`, sections 1–7, plus section 9 (leaders) and the open questions above.
+- [ ] 7. Fix the project folder's spelling: close VS Code, then rename `Desktop\Age of Mithologyes` to `Age of Mythology`.
+- [ ] 8. Open **`Age of Mythology.code-workspace`** in VS Code (File → Open Workspace from File…).
 
-## Waiting for your decision (Claude's proposals, 2026-10-24)
-1. ~~Card factory folder~~: done.
-2. ~~Developer-friendly card file~~: done. One file per faction comes once your factions have names.
-3. **Deck manager** `game/js/core/deck-manager.js`: the deck lists (starter decks now; create, edit, check and
-   save decks later for the deck builder). `deck.js` keeps only what a deck does during a match.
+## Waiting for your decision
+1. **Deck manager** `game/js/core/deck-manager.js` (proposed 2026-10-24): the deck lists (starter decks now;
+   create, edit, check and save decks later for the deck builder). `deck.js` keeps only what a deck does in a match.
+2. **Give up in a pause menu** (your idea, 2026-10-24): a menu in a top corner (single player) with sound and
+   music on/off; in multiplayer maybe only a Give up button.
+3. **Seats for multiplayer** (2026-10-27, you said: later): the state says `p1` / `p2` instead of `me` / `op`,
+   so a move means the same on both computers. `me` / `op` stay as places on the screen. Best done before the AI.
 
 ## Decisions so far
 - Cards: fixed size 85 x 122 on the board (leaders 94 x 134), 280 x 400 in the card view
 - Card pictures: about 7:10, e.g. 350 x 500 px, JPG around 40 KB, one picture per card
 - Card face: power, row, ability on a faction ribbon (top-left, top to bottom); name, then quote, at the bottom
 - Each faction gets a ribbon color (one line in `game/css/card.css`), or a ribbon picture later
+- All factions' cards live in one file, `game/js/core/cards.js`; each card's `faction` field says which
+  faction it belongs to (2026-10-27)
+- Folders (2026-10-27): `core/` = rules, never touches the page (`document`); `ui/` = everything on screen
+- Playing a card: pick it up, then click where it goes (2026-10-27)
 
 ## Earlier sessions
 - 2026-10-22: project skeleton, the 16:9 frame, `docs/rules.md` and `docs/screens.md` started
 - 2026-10-23: the board (zones on board.jpg), cards, deck, hand, scores, design polish, right-click view
+- 2026-10-24: leader cards and crowns, the card view, your row icons, the card factory, the checked card list
+  (`create-card.js`), abilities with their code (Summon, Revive, Spy, Reveal, Steal, Freeze, Rain), Pass and
+  Give up (hold 3 seconds), the sorted hand, the carved-screen design around the frame (`frame-design.css`;
+  delete its line in `index.html` to get black bars back)
 
-## Next (pick one)
-- **Game shell:** Loading → "Click to start" → fullscreen, custom cursor, and your two nav links become
-  main-menu buttons (right now they lead to pages that don't exist).
-- **The game loop:** the engine (`game/js/core/game.js`): play a card, pass, rounds, winning, a simple AI.
+## Next
+- **The game loop**, in `game/js/core/game.js`: turns (you, then the opponent), pass, rounds, winning,
+  a simple AI that sends moves through the same `applyAction`.
+- Or the **game shell**: Loading → "Click to start" → fullscreen, custom cursor, main-menu buttons.
 
 ## Later, from the reference
 - 1.2-second banners: coin toss, "Round start", "Your turn", "Opponent passed"
 - Sounds for actions, music with an on/off button (our own audio files, not YouTube)
 - Keyboard: Space = pass, and more, using `e.key`
-- Pass and Give up buttons, a "Passed" label
+- A "Passed" label
 
 ## Reminder
 From the reference (The Witcher 3 art): `game/assets/board/boardvd.jpg` (the board in use) and the 3 row icons in
