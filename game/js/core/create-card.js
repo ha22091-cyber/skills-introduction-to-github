@@ -1,5 +1,5 @@
 // Turns a card id from cards.js into a real card for a match: a copy of its data, plus a uid that no other
-// card has. It also checks all of cards.js once when the game loads, and prints a clear message in the
+// card in the match has. It also checks all of cards.js once when the game loads, and prints a clear message in the
 // Console (F12) for each mistake. Data only, no HTML, like everything in core/.
 import { CARDS, ROWS } from "./cards.js";
 import { ABILITIES } from "./abilities.js";
@@ -8,13 +8,13 @@ import { ABILITIES } from "./abilities.js";
 const FIELDS = ["name", "faction", "type", "row", "power", "ability", "group", "image", "count", "quote"];
 const TYPES = ["unit", "leader", "special"];
 
-let nextUid = 1;
-
 // Two "archer" cards in a deck are two separate objects with different uids, so the game can tell them apart.
-export function createCard(id) {
+// The match counts its own cards (match.nextUid, starting at 1). So every match numbers its cards the same way on
+// every computer, and a move like { uid: 17 } means the same card on both.
+export function createCard(match, id) {
 	const data = CARDS[id];
 	if (!data) throw new Error(`There is no card "${id}" in cards.js`);
-	return { ...data, id: id, uid: nextUid++ };
+	return { ...data, id: id, uid: match.nextUid++ };
 }
 
 // The check, once when the game loads.

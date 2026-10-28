@@ -43,13 +43,13 @@ export function checkDeck(deckList) {
 	return problems;
 }
 
-// Turns a deck list into real cards: one object per copy.
-export function buildDeck(deckList) {
+// Turns a deck list into real cards for a match: one object per copy, numbered by the match (create-card.js).
+export function buildDeck(deckList, match) {
 	const deck = [];
 	// Each entry is a pair: [card id, number of copies].
 	for (const [id, copies] of Object.entries(deckList.cards)) {
 		for (let i = 0; i < copies; i++) {
-			deck.push(createCard(id));
+			deck.push(createCard(match, id));
 		}
 	}
 	return deck;

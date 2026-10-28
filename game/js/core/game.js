@@ -39,6 +39,7 @@ const LIVES = 2;
 export function newMatch(players, seed = newSeed()) {
 	const match = {
 		seed: seed, // moves on with every random number the match uses
+		nextUid: 1, // the uid the next card made for this match gets (create-card.js)
 		p1: null, // the players come next: building their decks already uses the seed
 		p2: null,
 		weather: [], // weather cards in play (their effect: powerOf in abilities.js)
@@ -66,12 +67,12 @@ function newPlayer(match, seat, name, deckList) {
 	const player = {
 		name: name,
 		deckName: deckList.name,
-		deck: buildDeck(deckList),
+		deck: buildDeck(deckList, match),
 		hand: [],
 		rows: { close: [], ranged: [], siege: [] },
 		horns: { close: null, ranged: null, siege: null }, // the horn in the slot beside each row, or null
 		discard: [],
-		leader: createCard(deckList.leader),
+		leader: createCard(match, deckList.leader),
 		leaderReady: true, // the crown stays lit until the leader's ability is used (milestone 2)
 		seesOpponentHand: false, // turned on by the Reveal ability, until the round ends
 		lives: LIVES,
