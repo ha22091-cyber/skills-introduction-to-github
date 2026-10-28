@@ -23,23 +23,64 @@
 -->
 
 ## 4. Starting a match
-<!--
-  How many cards in a deck (minimum / maximum)? How many cards in the starting hand?
-  Can players swap (redraw) some cards at the start? Who goes first, and how is that decided?
--->
+**The deck**
+- A player builds their deck from all the cards they own. There is no largest deck size.
+- A deck needs **at least 22 unit cards**.
+- A deck can have **at most 10 special cards** (horns, weather).
+- The leader is not part of the deck. It has its own slot.
+- A deck that breaks these rules can't start a match.
+
+**The coin toss**
+- At the start, both hands are empty.
+- Player 1 calls heads or tails. The coin is tossed.
+- Whoever called it right goes first in round 1. (If Player 1 called it wrong, Player 2 goes first.)
+
+**The starting hand**
+- After the coin toss, each player gets the top **10 cards** of their shuffled deck.
+
+**The redraw**
+- Each player may swap **up to 2 cards** from their starting hand. They can also swap none.
+- A swap: you take the top card of your deck first, then the old card goes back into the deck at a random place.
+  So you never get the same card straight back.
+- You can only swap while your deck still has cards.
+- When both players are done, round 1 starts.
 
 ## 5. A turn
-<!-- What can a player do on their turn? (play one card, use the leader, pass, ...) -->
+- On your turn you do exactly **one** thing: play one card from your hand, **or** pass.
+- Then it is the other player's turn.
+- If the other player has passed, you keep playing until you pass too.
+- If your turn comes and you have no cards left, you pass automatically.
+- (Leaders, milestone 2: using your leader will also take your turn.)
 
 ## 6. Passing and ending a round
-<!--
-  What does passing mean? Can a player who passed play again this round?
-  When does the round end? Who wins it? What happens on a tie?
-  What happens to the cards on the board after the round?
--->
+**Passing**
+- Passing means you are done for this round. You can't play again until the next round.
+- The other player can keep playing as many turns as they want, until they pass too.
+
+**The end of a round**
+- The round ends when both players have passed.
+- Each player adds up the power of all their cards on the board. The higher total wins the round.
+- The loser of the round loses 1 life.
+- **A tie: both players lose 1 life.**
+
+**After the round**
+- Every card on a row goes to the discard pile on **that side of the board**.
+  (So a spy goes to the discard pile of the player it was spying on.)
+- Horns go to the discard pile too. Weather cards go to the discard pile of the player who played them.
+- Nobody draws new cards. The cards you used are gone for the rest of the match.
+- Reveal stops: you can't see the opponent's hand anymore.
+
+**Who starts the next round**
+- The winner of the round starts the next round.
+- After a tie: the player who did **not** start the last round starts.
 
 ## 7. Winning the match
-<!-- How many rounds must you win? What happens if the match is tied? -->
+- Each player starts with **2 lives**.
+- When a player has no lives left, the match is over and the other player wins.
+- Usually that means winning 2 rounds. But a tie costs both players a life, so 1 win and 1 tie is also enough.
+- A match has at most 3 rounds.
+- If both players lose their last life at the same time (a tie in the last round), the match is a **draw**.
+- A player can **give up** at any time. They lose the match right away.
 
 ## 8. Factions
 <!--
