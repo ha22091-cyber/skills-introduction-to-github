@@ -38,6 +38,12 @@
 	--card-h: 400;
 }
 
+/* The back of a card: the opponent's cards flying between their deck and their hand (js/ui/animate.js).
+   The same pattern as the deck (css/board.css). Your card-back picture can replace it later. */
+.card.card-back {
+	background: repeating-linear-gradient(45deg, #3b2a17 0 calc(6 * var(--px)), #24180c 0 calc(12 * var(--px)));
+}
+
 /* Faction colors. Add a line for each faction, e.g.  .card[data-faction="jinn"] { --faction: #7a1f2b; }
    Later you can use a picture instead:  .card[data-faction="jinn"] .card-ribbon { background: url(...); } */
 .card[data-faction="neutral"] {

@@ -7,7 +7,8 @@
 // Which seat sits at the bottom of the screen ("me") is the screen's business (js/ui/), not the engine's.
 //
 // A match goes through these phases (match.phase):
-//   "coin"      p1 calls heads or tails. Whoever wins the toss goes first in round 1
+//   "coin"      the hands are still empty. p1 calls heads or tails; whoever wins the toss goes first in round 1.
+//               Then each player gets 10 cards from their deck
 //   "redraw"    each player may swap up to 2 cards of their starting hand
 //   "play"      turns: on your turn you play one card or pass. When both have passed, the round ends
 //   "roundEnd"  the round's result is in match.rounds. The cards stay on the board until "nextRound"
@@ -82,8 +83,7 @@ function newPlayer(match, seat, name, deckList) {
 	// Every card remembers whose deck it came from, so a weather card goes back to the right discard pile.
 	for (const card of player.deck) card.owner = seat;
 	shuffle(player.deck, match);
-	draw(player.deck, player.hand, HAND_SIZE);
-	return player;
+	return player; // the hand stays empty until the coin toss: then the cards are dealt
 }
 
 // Is this move allowed right now? applyAction asks before doing anything. The screen asks too: which places
@@ -120,6 +120,8 @@ export function applyAction(match, action) {
 		case "coin":
 			match.coin = random(match) < 0.5 ? "heads" : "tails";
 			match.firstPlayer = action.call === match.coin ? action.seat : other(action.seat);
+			// The deal: each player gets the top 10 cards of their deck.
+			for (const seat of SEATS) draw(match[seat].deck, match[seat].hand, HAND_SIZE);
 			match.phase = "redraw";
 			break;
 		case "redraw":

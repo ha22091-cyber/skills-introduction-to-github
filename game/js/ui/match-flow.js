@@ -11,7 +11,7 @@ import { DEFAULT_DECK } from "../core/deck.js";
 import { other } from "../core/abilities.js";
 import { chooseMove } from "../core/ai.js";
 import { renderBoard, sortHand } from "./board.js";
-import { takeSnapshot, animateCards, MOVE_MS } from "./animate.js";
+import { takeSnapshot, animateCards } from "./animate.js";
 import { banner, wait } from "./banner.js";
 import { askCoinCall, showCoinResult } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
@@ -59,34 +59,31 @@ export async function startMatch() {
 	doMove({ type: "coin", seat: "p1", call: call });
 }
 
-// Every move goes through here, from a click or from the AI: the engine carries it out (if it's allowed), the
-// board is drawn again with the cards gliding to their new places, and the match goes on (next).
+// Every move goes through here, from a click or from the AI: the engine carries it out (if it's allowed), then
+// next() draws the board again with the cards gliding to their new places, and the match goes on.
 export function doMove(action) {
 	if (game.busy || !action) return false;
 	const match = game.match;
 	// The card being played, looked up before it leaves the hand: next() needs to know its ability.
 	const played = action.type === "play" ? match[action.seat].hand.find((c) => c.uid === action.uid) : null;
+	// Where every card is on the screen before the move, for the animations.
 	const before = {
 		board: takeSnapshot(board, match, game.view),
 		redraw: takeSnapshot(redrawHand, match, game.view),
 	};
 	if (!applyAction(match, action)) return false;
-
-	renderBoard(match, game.view);
-	if (action.type === "redraw") showRedraw(match, game.view.me, redrawTitle(game.view.me));
-	let moving = animateCards(board, before.board, match, game.view);
-	moving += animateCards(redrawHand, before.redraw, match, game.view);
-	next(action, played, moving > 0);
+	next(action, played, before);
 	return true;
 }
 
-// After a move: wait for the cards to land, show what happened, then hand the match to whoever plays next.
-async function next(action, played, moving) {
+// After a move: draw it (and wait for the cards to land), show what happened, then hand the match to whoever
+// plays next. After the coin toss, the coin lands first and the board is drawn after it, so you see the deal.
+async function next(action, played, before) {
 	game.busy = true;
 	const match = game.match;
-	if (moving) await wait(MOVE_MS);
-
 	if (action.type === "coin") await showCoinResult(match.coin, coinText(match));
+	await drawMove(action, before);
+
 	if (action.type === "pass") await banner(`${match[action.seat].name} passed`, "", TURN_BANNER_MS);
 	if (played && played.ability === "reveal") await revealed(action.seat);
 	if (match.rounds.length > shown.results) {
@@ -99,6 +96,18 @@ async function next(action, played, moving) {
 	if (match.phase === "play") return nextTurn();
 	if (match.phase === "roundEnd") return goOn({ type: "nextRound" });
 	if (match.phase === "matchEnd") return endScreen();
+}
+
+// Draws the board again (and the redraw window, after a swap), starts the animations and waits until every card
+// has landed.
+async function drawMove(action, before) {
+	const match = game.match;
+	renderBoard(match, game.view);
+	if (action.type === "redraw") showRedraw(match, game.view.me, redrawTitle(game.view.me));
+	const onBoard = animateCards(board, before.board, match, game.view, true);
+	const inWindow = animateCards(redrawHand, before.redraw, match, game.view);
+	const ms = Math.max(onBoard, inWindow);
+	if (ms > 0) await wait(ms);
 }
 
 // Ends the wait and sends the next move itself (the AI's, or nextRound).
