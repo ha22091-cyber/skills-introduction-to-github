@@ -95,8 +95,13 @@ export function isAllowed(match, action) {
 		case "coin":
 			return match.phase === "coin" && action.seat === "p1" && (action.call === "heads" || action.call === "tails");
 		case "redraw":
-			// TODO(human): a redraw also needs a card in the deck to draw. Add that condition to this line.
-			return match.phase === "redraw" && player.redrawsLeft > 0 && Boolean(findInHand(player, action.uid));
+			// A redraw also needs a card left in the deck to draw (otherwise the hand would lose a card).
+			return (
+				match.phase === "redraw" &&
+				player.redrawsLeft > 0 &&
+				player.deck.length > 0 &&
+				Boolean(findInHand(player, action.uid))
+			);
 		case "keepHand":
 			return match.phase === "redraw" && player.redrawsLeft > 0;
 		case "play":
