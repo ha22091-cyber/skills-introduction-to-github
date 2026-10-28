@@ -26,11 +26,14 @@ const board = document.getElementById("board-screen");
 const redrawHand = document.getElementById("redraw-hand");
 
 // The match on screen. match: the state (core/game.js). view: which seat sits where on the screen.
-// busy: true while animations and banners run. Moves sent then are ignored.
+// busy: true while animations and banners run. Moves sent then are ignored (except Give up, see doMove).
 export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false };
 
 // What the screen has announced already, so each banner shows once.
 let shown = { round: 0, turn: null, results: 0 };
+
+// A Give up that came while the screen was busy: carried out as soon as the screen is free (ready).
+let waitingGiveUp = null;
 
 // main.js calls this once.
 export function setupMatchFlow() {
@@ -56,6 +59,7 @@ export async function startMatch() {
 	game.view = { me: "p1", op: "p2" };
 	game.busy = false;
 	shown = { round: 0, turn: null, results: 0 };
+	waitingGiveUp = null;
 	hideEndScreen();
 	renderBoard(game.match, game.view);
 	const call = await askCoinCall(hotseat ? "Player 1: heads or tails?" : "Heads or tails?");
@@ -65,14 +69,22 @@ export async function startMatch() {
 // Every move goes through here, from a click or from the AI: the engine carries it out (if it's allowed), then
 // next() draws the board again with the cards gliding to their new places, and the match goes on.
 export function doMove(action) {
-	if (game.busy || !action) return false;
+	if (!action) return false;
+	if (game.busy) {
+		// Give up shouldn't be lost, but it can't cut into an animation either: it waits until the screen is free.
+		if (action.type === "giveUp") waitingGiveUp = action;
+		return false;
+	}
 	const match = game.match;
 	// The card being played, looked up before it leaves the hand: next() needs to know its ability.
 	const played = action.type === "play" ? match[action.seat].hand.find((c) => c.uid === action.uid) : null;
-	// Where every card is on the screen before the move, for the animations.
 	const before = {
+		// Where every card is on the screen before the move, for the animations.
 		board: takeSnapshot(board, match, game.view),
 		redraw: takeSnapshot(redrawHand, match, game.view),
+		// Who had passed already, to spot a player who passes by themselves (no cards left). A new round
+		// starts with nobody passed.
+		passed: action.type === "nextRound" ? [] : SEATS.filter((seat) => match[seat].passed),
 	};
 	if (!applyAction(match, action)) return false;
 	next(action, played, before);
@@ -88,6 +100,13 @@ async function next(action, played, before) {
 	await drawMove(action, before);
 
 	if (action.type === "pass") await banner(`${match[action.seat].name} passed`, "", TURN_BANNER_MS);
+	// A player whose turn came with no cards left passed by themselves.
+	for (const seat of SEATS) {
+		const pressedPass = action.type === "pass" && action.seat === seat;
+		if (match[seat].passed && !before.passed.includes(seat) && !pressedPass) {
+			await banner(`${match[seat].name} passed`, "no cards left", TURN_BANNER_MS);
+		}
+	}
 	if (played && played.ability === "reveal") await revealed(action.seat);
 	if (match.rounds.length > shown.results) {
 		shown.results = match.rounds.length;
@@ -113,9 +132,19 @@ async function drawMove(action, before) {
 	if (ms > 0) await wait(ms);
 }
 
-// Ends the wait and sends the next move itself (the AI's, or nextRound).
-function goOn(action) {
+// The screen is free for the next move. If a Give up came while it was busy, it's carried out now, and this
+// gives back true (then nothing else should move).
+function ready() {
 	game.busy = false;
+	if (!waitingGiveUp) return false;
+	const move = waitingGiveUp;
+	waitingGiveUp = null;
+	return doMove(move);
+}
+
+// Ends the wait and sends the next move itself (the AI's, or nextRound), unless a Give up came first.
+function goOn(action) {
+	if (ready()) return;
 	doMove(action);
 }
 
@@ -127,7 +156,7 @@ async function nextRedraw() {
 	const seat = SEATS.find((s) => match[s].redrawsLeft > 0);
 	if (seat !== game.view.me) await turnTo(seat);
 	showRedraw(match, seat, redrawTitle(seat));
-	game.busy = false;
+	ready();
 }
 
 // A turn: "Round 2" when a round starts, "Your turn" when the turn changes hands. Then the AI moves, or the
@@ -149,7 +178,7 @@ async function nextTurn() {
 		await wait(AI_THINK_MS);
 		return goOn(chooseMove(match, match.turn));
 	}
-	game.busy = false;
+	ready();
 }
 
 function endScreen() {
@@ -167,6 +196,7 @@ function endScreen() {
 	const text = match.gaveUp ? `${match[match.gaveUp].name} gave up` : "";
 	showEndScreen(match, game.view, title, text, result);
 	game.busy = false;
+	waitingGiveUp = null; // the match is over: nothing left to give up
 }
 
 // Reveal was played. A person gets to see the opponent's hand right away; if the AI played it, a banner says so.
