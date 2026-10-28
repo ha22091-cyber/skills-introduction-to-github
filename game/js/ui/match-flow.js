@@ -1,0 +1,213 @@
+// THE MATCH FLOW: what the screen does between moves. The engine (core/game.js) knows the rules; this file shows
+// them. After every move it draws the board again (the cards glide to their new places), shows what happened
+// (banners), then asks whoever plays next for their move: the coin call, the redraw window, your hand, or the AI.
+//
+// Two ways to play:
+//   against the AI (normal)          you are p1, at the bottom of the screen, and the AI plays p2
+//   hot-seat (open index.html?hotseat)   two people share the screen, and the board turns around so that
+//                                        whoever plays next sits at the bottom
+import { newMatch, applyAction, SEATS } from "../core/game.js";
+import { DEFAULT_DECK } from "../core/deck.js";
+import { other } from "../core/abilities.js";
+import { chooseMove } from "../core/ai.js";
+import { renderBoard, sortHand } from "./board.js";
+import { takeSnapshot, animateCards, MOVE_MS } from "./animate.js";
+import { banner, wait } from "./banner.js";
+import { askCoinCall, showCoinResult } from "./coin-toss.js";
+import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
+import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
+import { openCardView } from "./card-view.js";
+
+const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
+const AI_THINK_MS = 700; // the AI waits a moment before its move, so you can follow what happens
+
+const hotseat = location.search.includes("hotseat");
+const board = document.getElementById("board-screen");
+const redrawHand = document.getElementById("redraw-hand");
+
+// The match on screen. match: the state (core/game.js). view: which seat sits where on the screen.
+// busy: true while animations and banners run. Moves sent then are ignored.
+export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false };
+
+// What the screen has announced already, so each banner shows once.
+let shown = { round: 0, turn: null, results: 0 };
+
+// main.js calls this once.
+export function setupMatchFlow() {
+	setupRedraw(game, doMove);
+	setupEndScreen(startMatch);
+	// Reveal: while you can see the opponent's hand, click their "Hand" to look at it in the card view.
+	document.getElementById("op-hand-count").parentElement.addEventListener("click", (event) => {
+		if (!game.match[game.view.me].seesOpponentHand) return;
+		event.stopPropagation(); // or the card view closes right away (any click closes it)
+		showOpponentHand();
+	});
+}
+
+export async function startMatch() {
+	const names = hotseat ? { p1: "Player 1", p2: "Player 2" } : { p1: "You", p2: "Opponent" };
+	game.match = newMatch({
+		p1: { name: names.p1, deck: DEFAULT_DECK },
+		p2: { name: names.p2, deck: DEFAULT_DECK },
+	});
+	game.view = { me: "p1", op: "p2" };
+	game.busy = false;
+	shown = { round: 0, turn: null, results: 0 };
+	hideEndScreen();
+	renderBoard(game.match, game.view);
+	const call = await askCoinCall(hotseat ? "Player 1: heads or tails?" : "Heads or tails?");
+	doMove({ type: "coin", seat: "p1", call: call });
+}
+
+// Every move goes through here, from a click or from the AI: the engine carries it out (if it's allowed), the
+// board is drawn again with the cards gliding to their new places, and the match goes on (next).
+export function doMove(action) {
+	if (game.busy || !action) return false;
+	const match = game.match;
+	// The card being played, looked up before it leaves the hand: next() needs to know its ability.
+	const played = action.type === "play" ? match[action.seat].hand.find((c) => c.uid === action.uid) : null;
+	const before = {
+		board: takeSnapshot(board, match, game.view),
+		redraw: takeSnapshot(redrawHand, match, game.view),
+	};
+	if (!applyAction(match, action)) return false;
+
+	renderBoard(match, game.view);
+	if (action.type === "redraw") showRedraw(match, game.view.me, redrawTitle(game.view.me));
+	let moving = animateCards(board, before.board, match, game.view);
+	moving += animateCards(redrawHand, before.redraw, match, game.view);
+	next(action, played, moving > 0);
+	return true;
+}
+
+// After a move: wait for the cards to land, show what happened, then hand the match to whoever plays next.
+async function next(action, played, moving) {
+	game.busy = true;
+	const match = game.match;
+	if (moving) await wait(MOVE_MS);
+
+	if (action.type === "coin") await showCoinResult(match.coin, coinText(match));
+	if (action.type === "pass") await banner(`${match[action.seat].name} passed`, "", TURN_BANNER_MS);
+	if (played && played.ability === "reveal") await revealed(action.seat);
+	if (match.rounds.length > shown.results) {
+		shown.results = match.rounds.length;
+		const [title, text] = roundResult(match);
+		await banner(title, text);
+	}
+
+	if (match.phase === "redraw") return nextRedraw();
+	if (match.phase === "play") return nextTurn();
+	if (match.phase === "roundEnd") return goOn({ type: "nextRound" });
+	if (match.phase === "matchEnd") return endScreen();
+}
+
+// Ends the wait and sends the next move itself (the AI's, or nextRound).
+function goOn(action) {
+	game.busy = false;
+	doMove(action);
+}
+
+// The redraw: the AI's seat redraws first, at once. Then the window opens for each person, one at a time.
+async function nextRedraw() {
+	const match = game.match;
+	const ai = SEATS.find((seat) => isAI(seat) && match[seat].redrawsLeft > 0);
+	if (ai) return goOn(chooseMove(match, ai));
+	const seat = SEATS.find((s) => match[s].redrawsLeft > 0);
+	if (seat !== game.view.me) await turnTo(seat);
+	showRedraw(match, seat, redrawTitle(seat));
+	game.busy = false;
+}
+
+// A turn: "Round 2" when a round starts, "Your turn" when the turn changes hands. Then the AI moves, or the
+// screen waits for your click.
+async function nextTurn() {
+	const match = game.match;
+	hideRedraw();
+	if (match.round !== shown.round) {
+		shown.round = match.round;
+		shown.turn = match.turn;
+		await banner(`Round ${match.round}`, goesFirst(match.turn));
+		if (hotseat && match.turn !== game.view.me) turnAround(match.turn);
+	} else if (match.turn !== shown.turn) {
+		shown.turn = match.turn;
+		if (hotseat) await turnTo(match.turn);
+		else await banner(turnText(match.turn), "", TURN_BANNER_MS);
+	}
+	if (isAI(match.turn)) {
+		await wait(AI_THINK_MS);
+		return goOn(chooseMove(match, match.turn));
+	}
+	game.busy = false;
+}
+
+function endScreen() {
+	const match = game.match;
+	hideRedraw();
+	let title = "Draw";
+	let result = "draw";
+	if (match.winner && hotseat) {
+		title = `${match[match.winner].name} wins`;
+		result = "victory";
+	} else if (match.winner) {
+		result = match.winner === "p1" ? "victory" : "defeat";
+		title = result === "victory" ? "Victory" : "Defeat";
+	}
+	const text = match.gaveUp ? `${match[match.gaveUp].name} gave up` : "";
+	showEndScreen(match, game.view, title, text, result);
+	game.busy = false;
+}
+
+// Reveal was played. A person gets to see the opponent's hand right away; if the AI played it, a banner says so.
+async function revealed(seat) {
+	if (isAI(seat)) await banner("Opponent sees your hand", "until the round ends", TURN_BANNER_MS);
+	else showOpponentHand();
+}
+
+function showOpponentHand() {
+	openCardView(sortHand(game.match[game.view.op].hand));
+}
+
+// Hot-seat: a banner for the next player, then the board turns around so they sit at the bottom.
+async function turnTo(seat) {
+	hideRedraw();
+	await banner(`${game.match[seat].name}'s turn`, "", TURN_BANNER_MS);
+	turnAround(seat);
+}
+
+function turnAround(seat) {
+	game.view = { me: seat, op: other(seat) };
+	renderBoard(game.match, game.view);
+}
+
+function isAI(seat) {
+	return !hotseat && seat === "p2";
+}
+
+// Words on the screen. Against the AI they talk to you ("Your turn"); hot-seat uses the players' names.
+function turnText(seat) {
+	if (hotseat) return `${game.match[seat].name}'s turn`;
+	return seat === "p1" ? "Your turn" : "Opponent's turn";
+}
+
+function goesFirst(seat) {
+	if (hotseat) return `${game.match[seat].name} goes first`;
+	return seat === "p1" ? "You go first" : "Opponent goes first";
+}
+
+function coinText(match) {
+	const side = match.coin === "heads" ? "Heads" : "Tails";
+	return `${side}! ${goesFirst(match.firstPlayer)}.`;
+}
+
+function redrawTitle(seat) {
+	if (hotseat) return `${game.match[seat].name}: choose up to 2 cards to redraw`;
+	return "Choose up to 2 cards to redraw";
+}
+
+// The last round's result, for its banner: the title, and the score (the bottom player's first).
+function roundResult(match) {
+	const round = match.rounds[match.rounds.length - 1];
+	const score = `${round[game.view.me]} : ${round[game.view.op]}`;
+	if (!round.winner) return ["The round is a draw", `${score} · both lose a life`];
+	return [`${match[round.winner].name} won the round`, score];
+}

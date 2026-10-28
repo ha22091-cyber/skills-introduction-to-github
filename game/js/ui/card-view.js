@@ -24,9 +24,8 @@ export function setupCardView() {
 			return;
 		}
 		// Every card in the same zone, in the order they sit on the screen.
-		cards = [...el.parentElement.children].map(getCardData);
-		index = cards.indexOf(card);
-		showCurrent();
+		const zoneCards = [...el.parentElement.children].map(getCardData);
+		openCardView(zoneCards, zoneCards.indexOf(card));
 	});
 	document.addEventListener("click", hideCardView);
 	document.addEventListener("keydown", (event) => {
@@ -56,6 +55,16 @@ export function setupCardView() {
 		event.stopPropagation();
 		step(1);
 	});
+}
+
+// Opens the view on a list of cards, showing the one at `start`. Right-clicking a card does this; so does
+// Reveal, with the opponent's hand. Whoever calls it from a click must stop that click (event.stopPropagation()),
+// or the document's click listener closes the view again right away.
+export function openCardView(list, start = 0) {
+	if (list.length === 0) return;
+	cards = list;
+	index = start;
+	showCurrent();
 }
 
 // One card to the left (-1) or right (+1). It stops at the first and last card.

@@ -1,10 +1,9 @@
-// ENTRY POINT: the only script index.html loads. It imports the other parts and starts the game.
-import { createCard } from "./core/create-card.js";
-import { DECKS, buildDeck, shuffle, draw } from "./core/deck.js";
-import { applyAction } from "./core/game.js";
-import { renderBoard, holdToConfirm } from "./ui/board.js";
+// ENTRY POINT: the only script index.html loads. It sets up the screen, then starts a match.
+// The match itself runs in ui/match-flow.js (the screen) and core/game.js (the rules).
 import { setupCardView } from "./ui/card-view.js";
 import { setupPlayCard } from "./ui/play-card.js";
+import { holdToConfirm } from "./ui/board.js";
+import { game, setupMatchFlow, startMatch, doMove } from "./ui/match-flow.js";
 
 console.log("Age of Mythology loaded");
 
@@ -17,57 +16,17 @@ if (location.search.includes("zones")) {
 	document.body.classList.add("show-zones");
 }
 
-// DEMO, until the rules engine exists (next step): the start of a match, shown on the board.
-function createPlayer(name, deckList) {
-	const player = {
-		name: name,
-		deckName: deckList.name,
-		deck: buildDeck(deckList),
-		hand: [],
-		rows: { close: [], ranged: [], siege: [] },
-		horns: { close: null, ranged: null, siege: null }, // the horn in the slot beside each row, or null
-		discard: [],
-		leader: createCard(deckList.leader),
-		leaderReady: true, // the crown stays lit until the leader's ability is used
-		seesOpponentHand: false, // turned on by the Reveal ability
-		lives: 2,
-	};
-	shuffle(player.deck);
-	draw(player.deck, player.hand, 10);
-	return player;
-}
+setupPlayCard(game, doMove);
+setupMatchFlow();
 
-const state = {
-	me: createPlayer("You", DECKS.storyteller),
-	op: createPlayer("Opponent", DECKS.king),
-	weather: [], // weather cards in play (their effect: powerOf in abilities.js)
-	choice: null, // set when a player must pick a card first (e.g. Revive)
-};
-
-// Every move goes through here: the engine carries it out (if it's allowed), then the board is drawn again.
-function doMove(action) {
-	if (applyAction(state, action)) renderBoard(state);
-}
-setupPlayCard(state, doMove);
-
-// DEMO, until the AI exists: the opponent starts with a few plain cards on its rows, so there's something to
-// right-click on their side too.
-const opCards = state.op.hand.filter((card) => card.type === "unit" && !card.ability).slice(0, 4);
-for (const card of opCards) applyAction(state, { type: "play", side: "op", uid: card.uid });
-renderBoard(state);
-
-// Pass and Give up: hold for 3 seconds. For now they only print the move they will be. The engine will
-// apply these moves (and, online, send them to the other player): pass = you're done for this round, the
-// opponent keeps playing until they pass too; give up = you lose the match right away.
+// Pass and Give up: hold for 3 seconds. Pass = you're done for this round; the opponent keeps playing until they
+// pass too. Give up = you lose the match right away. They're moves like any other, so the engine checks them
+// (Pass only works on your turn; the button is switched off the rest of the time).
 holdToConfirm(document.getElementById("pass-button"), 3, () => {
-	console.log("Move:", { type: "pass", side: "me" });
+	doMove({ type: "pass", seat: game.view.me });
 });
 holdToConfirm(document.getElementById("give-up-button"), 3, () => {
-	console.log("Move:", { type: "giveUp", side: "me" });
+	doMove({ type: "giveUp", seat: game.view.me });
 });
 
-// DEMO: click your leader to use its ability, and the crown goes dark. (The engine will do this, and run the ability.)
-document.getElementById("me-leader").addEventListener("click", () => {
-	state.me.leaderReady = false;
-	renderBoard(state);
-});
+startMatch();

@@ -1,0 +1,23 @@
+// BANNERS: a strip across the middle of the board with a short message, like "Round 1" or "Opponent passed".
+// banner() shows it and gives back a promise that is kept when the banner is gone, so the match flow can wait
+// for it: await banner("Round 1"). While a banner shows, it covers the board, so clicks wait too.
+// The look is in css/match.css.
+const BANNER_MS = 1200;
+const el = document.getElementById("banner");
+
+// title: the big line. text: an optional smaller line under it. ms: how long it stays.
+export function banner(title, text = "", ms = BANNER_MS) {
+	document.getElementById("banner-title").textContent = title;
+	document.getElementById("banner-text").textContent = text;
+	el.style.setProperty("--banner-ms", `${ms}ms`); // the fade in and out lasts the whole time
+	el.hidden = false;
+	return wait(ms).then(() => {
+		el.hidden = true;
+	});
+}
+
+// A promise that is kept after `ms` milliseconds: inside an async function, `await wait(500)` pauses it for
+// half a second (the rest of the page keeps running).
+export function wait(ms) {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}

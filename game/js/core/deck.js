@@ -1,19 +1,46 @@
 // Decks: which cards a player brings to a match, and what every deck needs (build, shuffle, draw).
 // Data and logic only, no HTML, like everything in core/.
+import { CARDS } from "./cards.js";
 import { createCard } from "./create-card.js";
 
-// Deck lists: a leader, plus card id -> number of copies. The deck builder will make these later.
-// For now, two samples: the same cards, different leaders. The Informant (spy) and the War Horn come first,
-// so they're in your starting hand while there's no shuffle.
-const SAMPLE_CARDS = {
-	informant: 2, war_horn: 2,
-	swordsman: 3, camel_rider: 2, ghoul: 2, archer: 3, falconer: 2, roc: 1, catapult: 2, ifrit: 1,
+// THE DECK RULES (docs/rules.md, section 4), the same as Gwent's. There's no largest deck: the player picks
+// from all the cards they own. The leader doesn't count, it has its own slot.
+export const MIN_UNITS = 22; // at least this many unit cards
+export const MAX_SPECIALS = 10; // at most this many special cards (horns, weather)
+
+// A deck list: a leader, plus card id -> number of copies. The deck builder will make these later.
+// THE DEFAULT DECK (milestone 1): both players use it. 22 units + 2 specials, with every ability a card has
+// so far: Spy (Informant), Horn (War Horn), Reveal (Falconer) and Summon (Ghoul).
+export const DEFAULT_DECK = {
+	name: "Default deck",
+	leader: "scheherazade", // shown only: leader abilities come with factions (milestone 2)
+	cards: {
+		informant: 2, war_horn: 2, falconer: 2, swordsman: 3, ghoul: 3,
+		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
+	},
 };
 
-export const DECKS = {
-	storyteller: { name: "Storyteller's deck", leader: "scheherazade", cards: SAMPLE_CARDS },
-	king:        { name: "King's deck",        leader: "shahryar",     cards: SAMPLE_CARDS },
-};
+// Checks a deck list against the deck rules. Gives back a list of problems, in words; an empty list means the
+// deck is fine. The engine checks every deck before a match starts; the deck builder will show these as warnings.
+export function checkDeck(deckList) {
+	const problems = [];
+	const leader = CARDS[deckList.leader];
+	if (!leader || leader.type !== "leader") problems.push(`"${deckList.leader}" is not a leader card in cards.js`);
+
+	let units = 0;
+	let specials = 0;
+	// Each entry is a pair: [card id, number of copies].
+	for (const [id, copies] of Object.entries(deckList.cards)) {
+		const card = CARDS[id];
+		if (!card) problems.push(`there is no card "${id}" in cards.js`);
+		else if (card.type === "unit") units += copies;
+		else if (card.type === "special") specials += copies;
+		else problems.push(`"${card.name}" is a leader: it goes in the leader slot, not in the deck`);
+	}
+	if (units < MIN_UNITS) problems.push(`it needs at least ${MIN_UNITS} unit cards (it has ${units})`);
+	if (specials > MAX_SPECIALS) problems.push(`it can have at most ${MAX_SPECIALS} special cards (it has ${specials})`);
+	return problems;
+}
 
 // Turns a deck list into real cards: one object per copy.
 export function buildDeck(deckList) {
@@ -27,9 +54,16 @@ export function buildDeck(deckList) {
 	return deck;
 }
 
-// Mixes the cards in place, so every order is equally likely.
+// Mixes the cards in place, so every order is equally likely (the Fisher–Yates shuffle).
+// From the last card down: swap it with a random card at or before it. That card is then settled,
+// and the next step only mixes the cards in front of it.
 export function shuffle(cards) {
-	// TODO(human): write the Fisher–Yates shuffle here. Until then, decks stay in list order.
+	for (let i = cards.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1)); // a random spot from 0 to i (i included)
+		const temp = cards[i];
+		cards[i] = cards[j];
+		cards[j] = temp;
+	}
 }
 
 // Moves up to `count` cards from the top of one pile (index 0) to the end of another, and returns them.
@@ -39,4 +73,11 @@ export function draw(from, to, count = 1) {
 	const cards = from.splice(0, count);
 	to.push(...cards);
 	return cards;
+}
+
+// Puts a card back into a deck at a random spot (the redraw). There are deck.length + 1 spots: before the first
+// card, between two cards, or after the last.
+export function returnToDeck(deck, card) {
+	const spot = Math.floor(Math.random() * (deck.length + 1));
+	deck.splice(spot, 0, card);
 }

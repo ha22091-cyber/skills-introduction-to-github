@@ -1,44 +1,268 @@
-// THE ENGINE: every move in a match is an action object, like { type: "play", side: "me", uid: 17 }, and
+// THE ENGINE: every move in a match is an action object, like { type: "play", seat: "p1", uid: 17 }, and
 // applyAction is the one function that carries it out. Your clicks, the AI and (later) the other player online
-// all send their moves here, so the rules live in one place.
+// all send their moves here, so the rules live in one place (docs/rules.md, sections 4-7).
 // Data and logic only, no HTML, like everything in core/.
-// So far it knows one move: playing a card. Turns, passing and rounds come with the game loop.
+//
+// SEATS: the two players are "p1" and "p2", so a move means the same thing on both computers online.
+// Which seat sits at the bottom of the screen ("me") is the screen's business (js/ui/), not the engine's.
+//
+// A match goes through these phases (match.phase):
+//   "coin"      p1 calls heads or tails. Whoever wins the toss goes first in round 1
+//   "redraw"    each player may swap up to 2 cards of their starting hand
+//   "play"      turns: on your turn you play one card or pass. When both have passed, the round ends
+//   "roundEnd"  the round's result is in match.rounds. The cards stay on the board until "nextRound"
+//   "matchEnd"  someone has no lives left, or gave up. match.winner: "p1", "p2", or null for a draw
+//
+// The moves:
+//   { type: "coin", seat: "p1", call: "heads" }   or "tails"
+//   { type: "redraw", seat, uid }       swaps that card for the top card of the deck
+//   { type: "keepHand", seat }          done redrawing
+//   { type: "play", seat, uid, row }    row: only for the horn (the row the player chose)
+//   { type: "pass", seat }
+//   { type: "giveUp", seat }            loses the match right away
+//   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
+//                                       once it has shown the round's result
 import { ROWS } from "./cards.js";
-import { ABILITIES, other } from "./abilities.js";
+import { ABILITIES, other, powerOf } from "./abilities.js";
+import { createCard } from "./create-card.js";
+import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
 
-// Carries out a move if it's allowed, and returns true. A move that isn't allowed changes nothing: false.
-export function applyAction(match, action) {
-	if (action.type === "play") return playCard(match, action);
-	console.error("The engine doesn't know this move yet:", action);
+export const SEATS = ["p1", "p2"];
+const HAND_SIZE = 10;
+const REDRAWS = 2;
+const LIVES = 2;
+
+// A new match, waiting for the coin toss. players: { p1: { name, deck }, p2: { name, deck } }, deck = a deck list.
+export function newMatch(players) {
+	return {
+		p1: newPlayer("p1", players.p1.name, players.p1.deck),
+		p2: newPlayer("p2", players.p2.name, players.p2.deck),
+		weather: [], // weather cards in play (their effect: powerOf in abilities.js)
+		choice: null, // set when a player must pick a card first (e.g. Revive)
+		phase: "coin",
+		coin: null, // how the coin landed: "heads" or "tails"
+		firstPlayer: null, // the seat that won the coin toss
+		round: 1,
+		roundStarter: null, // the seat that started the current round
+		turn: null, // whose turn it is, in the "play" phase
+		rounds: [], // every finished round: { p1: score, p2: score, winner: a seat, or null for a tie }
+		winner: null,
+		gaveUp: null, // the seat that gave up, if one did
+	};
+}
+
+function newPlayer(seat, name, deckList) {
+	// A deck that breaks the deck rules (deck.js) can't start a match. The message shows in the Console (F12).
+	const problems = checkDeck(deckList);
+	if (problems.length > 0) throw new Error(`${name}'s deck "${deckList.name}": ${problems.join("; ")}`);
+
+	const player = {
+		name: name,
+		deckName: deckList.name,
+		deck: buildDeck(deckList),
+		hand: [],
+		rows: { close: [], ranged: [], siege: [] },
+		horns: { close: null, ranged: null, siege: null }, // the horn in the slot beside each row, or null
+		discard: [],
+		leader: createCard(deckList.leader),
+		leaderReady: true, // the crown stays lit until the leader's ability is used (milestone 2)
+		seesOpponentHand: false, // turned on by the Reveal ability, until the round ends
+		lives: LIVES,
+		passed: false,
+		redrawsLeft: REDRAWS, // 0 once the player is done redrawing
+	};
+	// Every card remembers whose deck it came from, so a weather card goes back to the right discard pile.
+	for (const card of player.deck) card.owner = seat;
+	shuffle(player.deck);
+	draw(player.deck, player.hand, HAND_SIZE);
+	return player;
+}
+
+// Is this move allowed right now? applyAction asks before doing anything. The screen asks too: which places
+// to light up, and whether the Pass button can be pressed. (Online, the other player's moves get the same check.)
+export function isAllowed(match, action) {
+	const player = match[action.seat];
+	if (!player && action.type !== "nextRound") return false; // every move except nextRound needs a seat
+	switch (action.type) {
+		case "coin":
+			return match.phase === "coin" && action.seat === "p1" && (action.call === "heads" || action.call === "tails");
+		case "redraw":
+			// TODO(human): a redraw also needs a card in the deck to draw. Add that condition to this line.
+			return match.phase === "redraw" && player.redrawsLeft > 0 && Boolean(findInHand(player, action.uid));
+		case "keepHand":
+			return match.phase === "redraw" && player.redrawsLeft > 0;
+		case "play":
+			return match.phase === "play" && match.turn === action.seat && canPlayCard(player, action);
+		case "pass":
+			return match.phase === "play" && match.turn === action.seat;
+		case "giveUp":
+			return match.phase !== "matchEnd";
+		case "nextRound":
+			return match.phase === "roundEnd";
+	}
+	console.error("The engine doesn't know this move:", action);
 	return false;
 }
 
-// Is this play allowed right now? applyAction asks before doing anything, and the board asks to know which
-// places to light up. (Online, the other player's moves will get the same check.)
-// A play: { type: "play", side: "me" or "op", uid: the card's uid, row: only for the horn }
-export function canPlay(match, action) {
-	const player = match[action.side];
-	const card = player.hand.find((c) => c.uid === action.uid);
-	if (!card) return false; // the card has to be in that player's hand
+// Carries out a move if it's allowed, and returns true. A move that isn't allowed changes nothing: false.
+export function applyAction(match, action) {
+	if (!isAllowed(match, action)) return false;
+	const player = match[action.seat];
+	switch (action.type) {
+		case "coin":
+			match.coin = Math.random() < 0.5 ? "heads" : "tails";
+			match.firstPlayer = action.call === match.coin ? action.seat : other(action.seat);
+			match.phase = "redraw";
+			break;
+		case "redraw":
+			redraw(player, action.uid);
+			startWhenRedrawDone(match);
+			break;
+		case "keepHand":
+			player.redrawsLeft = 0;
+			startWhenRedrawDone(match);
+			break;
+		case "play":
+			playCard(match, action);
+			giveTurn(match, other(action.seat));
+			break;
+		case "pass":
+			player.passed = true;
+			giveTurn(match, other(action.seat));
+			break;
+		case "giveUp":
+			match.gaveUp = action.seat;
+			endMatch(match, other(action.seat));
+			break;
+		case "nextRound":
+			nextRound(match);
+			break;
+	}
+	return true;
+}
+
+// A row's score: the power each of its cards counts with right now (weather, the horn), added up.
+export function rowScore(match, seat, row) {
+	let sum = 0;
+	for (const card of match[seat].rows[row]) sum += powerOf(match, card, seat);
+	return sum;
+}
+
+// A player's total: their three rows added up. The higher total wins the round.
+export function totalScore(match, seat) {
+	let total = 0;
+	for (const row of ROWS) total += rowScore(match, seat, row);
+	return total;
+}
+
+function findInHand(player, uid) {
+	return player.hand.find((c) => c.uid === uid);
+}
+
+// Can this card be played from the player's hand? The horn needs one of their rows that has no horn yet.
+function canPlayCard(player, action) {
+	const card = findInHand(player, action.uid);
+	if (!card) return false;
 	const ability = ABILITIES[card.ability];
 	if (ability && ability.chooseRow) {
-		return ROWS.includes(action.row) && !player.horns[action.row]; // one of their rows, with no horn yet
+		return ROWS.includes(action.row) && !player.horns[action.row];
 	}
 	return true;
 }
 
 function playCard(match, action) {
-	if (!canPlay(match, action)) return false;
-	const player = match[action.side];
-	const card = player.hand.find((c) => c.uid === action.uid);
+	const player = match[action.seat];
+	const card = findInHand(player, action.uid);
 	const ability = ABILITIES[card.ability];
 
 	player.hand.splice(player.hand.indexOf(card), 1);
 	// A unit goes on its row: the player's own, or the opponent's for a spy. A special card is placed by its ability.
 	if (card.type === "unit") {
-		const owner = ability && ability.goesToOpponent ? match[other(action.side)] : player;
+		const owner = ability && ability.goesToOpponent ? match[other(action.seat)] : player;
 		owner.rows[card.row].push(card);
 	}
-	if (ability) ability.onPlay(match, card, action.side, action.row);
-	return true;
+	if (ability) ability.onPlay(match, card, action.seat, action.row);
+}
+
+// The new card comes off the top of the deck first, then the old one goes back in at a random spot,
+// so you never get the same card straight back.
+function redraw(player, uid) {
+	const card = findInHand(player, uid);
+	player.hand.splice(player.hand.indexOf(card), 1);
+	draw(player.deck, player.hand);
+	returnToDeck(player.deck, card);
+	player.redrawsLeft--;
+}
+
+// When both players are done redrawing, round 1 starts with the winner of the coin toss.
+function startWhenRedrawDone(match) {
+	if (match.p1.redrawsLeft === 0 && match.p2.redrawsLeft === 0) startRound(match, match.firstPlayer);
+}
+
+function startRound(match, starter) {
+	match.phase = "play";
+	match.roundStarter = starter;
+	giveTurn(match, starter);
+}
+
+// Gives the turn to `seat`. If that player has passed, the other one plays on alone.
+// A player with no cards left passes by themselves. When both have passed, the round ends.
+function giveTurn(match, seat) {
+	if (match[seat].passed) seat = other(seat);
+	const player = match[seat];
+	if (player.hand.length === 0) player.passed = true;
+	if (match.p1.passed && match.p2.passed) return endRound(match);
+	if (player.passed) return giveTurn(match, other(seat));
+	match.turn = seat;
+}
+
+// Both have passed: the higher total wins the round. The loser loses a life; on a tie, both do.
+function endRound(match) {
+	const p1 = totalScore(match, "p1");
+	const p2 = totalScore(match, "p2");
+	let winner = null;
+	if (p1 > p2) winner = "p1";
+	if (p2 > p1) winner = "p2";
+	match.rounds.push({ p1: p1, p2: p2, winner: winner });
+	for (const seat of SEATS) {
+		if (seat !== winner) match[seat].lives--;
+	}
+	match.turn = null;
+	match.phase = "roundEnd";
+
+	// Out of lives: the match is over. Both at once (a tie in the last round): a draw.
+	const p1Out = match.p1.lives === 0;
+	const p2Out = match.p2.lives === 0;
+	if (p1Out && p2Out) endMatch(match, null);
+	else if (p1Out) endMatch(match, "p2");
+	else if (p2Out) endMatch(match, "p1");
+}
+
+function endMatch(match, winner) {
+	match.phase = "matchEnd";
+	match.winner = winner;
+	match.turn = null;
+}
+
+// After the screen has shown the round's result: every card on a row (and every horn) goes to the discard pile on
+// that side, weather to the discard pile of whoever played it. No new cards are drawn.
+// The round's winner starts the next round; after a tie, whoever didn't start the last one.
+function nextRound(match) {
+	for (const seat of SEATS) {
+		const player = match[seat];
+		for (const row of ROWS) {
+			player.discard.push(...player.rows[row]);
+			player.rows[row] = [];
+			if (player.horns[row]) player.discard.push(player.horns[row]);
+			player.horns[row] = null;
+		}
+		player.passed = false;
+		player.seesOpponentHand = false; // Reveal lasts until the end of the round
+	}
+	for (const card of match.weather) match[card.owner].discard.push(card);
+	match.weather = [];
+
+	const last = match.rounds[match.rounds.length - 1];
+	match.round++;
+	startRound(match, last.winner || other(match.roundStarter));
 }

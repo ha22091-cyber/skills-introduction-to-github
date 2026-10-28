@@ -3,12 +3,12 @@
 // DRAFT names and descriptions from your idea list in docs/rules.md: rename them to fit the theme.
 //
 // How the engine (core/game.js) uses these:
-//   onPlay(match, card, side, row) when a card is played, or a leader uses its ability.
+//   onPlay(match, card, seat, row) when a card is played, or a leader uses its ability.
 //                                  The engine has already taken the card out of the hand, and put a unit on its row
 //                                  (a spy on the opponent's row). A special card is placed by its onPlay.
-//                                  match = { me, op, weather, choice }, side = "me" or "op" (who played it),
+//                                  match = the whole match (core/game.js), seat = "p1" or "p2" (who played it),
 //                                  row = the row the player chose (only for chooseRow: the horn)
-//   onChoose(match, chosen, side)  for abilities where the player picks a card: onPlay sets match.choice
+//   onChoose(match, chosen, seat)  for abilities where the player picks a card: onPlay sets match.choice
 //                                  (the game waits), the player picks, then the engine calls onChoose.
 //                                  Not called yet: the choice window comes with the game loop.
 // Settings the engine and the board read:
@@ -19,9 +19,9 @@ export const ABILITIES = {
 	summon: {
 		name: "Summon",
 		description: "Also plays every card from your deck that has the same group.",
-		onPlay(match, card, side) {
+		onPlay(match, card, seat) {
 			if (!card.group) return;
-			const player = match[side];
+			const player = match[seat];
 			const related = player.deck.filter((c) => c.group === card.group && c.row);
 			for (const c of related) move(c, player.deck, player.rows[c.row]);
 		},
@@ -30,14 +30,14 @@ export const ABILITIES = {
 	revive: {
 		name: "Revive",
 		description: "Choose a unit card from your discard pile: it is played onto its row.",
-		onPlay(match, card, side) {
-			const units = match[side].discard.filter((c) => c.row);
+		onPlay(match, card, seat) {
+			const units = match[seat].discard.filter((c) => c.row);
 			if (units.length > 0) {
-				match.choice = { side: side, ability: "revive", cards: units.map((c) => c.uid) };
+				match.choice = { seat: seat, ability: "revive", cards: units.map((c) => c.uid) };
 			}
 		},
-		onChoose(match, chosen, side) {
-			const player = match[side];
+		onChoose(match, chosen, seat) {
+			const player = match[seat];
 			move(chosen, player.discard, player.rows[chosen.row]);
 		},
 	},
@@ -46,8 +46,8 @@ export const ABILITIES = {
 		name: "Spy",
 		description: "Goes to your opponent's side of the board and draws you 2 cards.",
 		goesToOpponent: true, // the engine puts it on their row: its power counts for them
-		onPlay(match, card, side) {
-			const player = match[side];
+		onPlay(match, card, seat) {
+			const player = match[seat];
 			player.hand.push(...player.deck.splice(0, 2)); // the top 2 cards of your deck
 		},
 	},
@@ -55,16 +55,16 @@ export const ABILITIES = {
 	reveal: {
 		name: "Reveal",
 		description: "Lets you see your opponent's hand.",
-		onPlay(match, card, side) {
-			match[side].seesOpponentHand = true; // how long it lasts: decide in docs/rules.md
+		onPlay(match, card, seat) {
+			match[seat].seesOpponentHand = true; // until the round ends (the engine turns it off)
 		},
 	},
 
 	steal: {
 		name: "Steal",
 		description: "Takes the top card of your opponent's deck into your hand.",
-		onPlay(match, card, side) {
-			match[side].hand.push(...match[other(side)].deck.splice(0, 1));
+		onPlay(match, card, seat) {
+			match[seat].hand.push(...match[other(seat)].deck.splice(0, 1));
 		},
 	},
 
@@ -74,8 +74,8 @@ export const ABILITIES = {
 		name: "Horn",
 		description: "Choose one of your rows: every unit in it counts double. One horn per row.",
 		chooseRow: true,
-		onPlay(match, card, side, row) {
-			match[side].horns[row] = card;
+		onPlay(match, card, seat, row) {
+			match[seat].horns[row] = card;
 		},
 	},
 
@@ -102,17 +102,17 @@ function weather(match, card) {
 	match.weather.push(card);
 }
 
-// The power a card on a row counts with right now. side = whose row it's on.
+// The power a card on a row counts with right now. seat = whose row it's on ("p1" or "p2").
 // Weather on its row: 1 instead of its own power. A horn on its row: double that (so with both: 2).
-export function powerOf(match, card, side) {
+export function powerOf(match, card, seat) {
 	const hit = match.weather.some((w) => ABILITIES[w.ability].weatherRow === card.row);
 	const power = hit ? 1 : card.power;
-	return match[side].horns[card.row] ? power * 2 : power;
+	return match[seat].horns[card.row] ? power * 2 : power;
 }
 
-// The other side: "me" for "op", "op" for "me".
-export function other(side) {
-	return side === "me" ? "op" : "me";
+// The other seat: "p2" for "p1", "p1" for "p2".
+export function other(seat) {
+	return seat === "p1" ? "p2" : "p1";
 }
 
 // Takes a card out of one pile and puts it at the end of another (piles are arrays: deck, hand, a row, ...).

@@ -9,6 +9,7 @@
 	<link rel="stylesheet" href="css/frame-design.css">
 	<link rel="stylesheet" href="css/board.css">
 	<link rel="stylesheet" href="css/card.css">
+	<link rel="stylesheet" href="css/match.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
@@ -21,7 +22,8 @@
 	<main id="game">
 
 		<!-- BOARD SCREEN: the match. The board picture is the background, and each "zone" sits on one of its slots
-		     (positions in css/board.css). "op" = the opponent (top half), "me" = you (bottom half). -->
+		     (positions in css/board.css). "op" = the opponent (top half), "me" = you (bottom half): these are places
+		     on the screen. Which player (seat p1 or p2) sits in each is up to js/ui/match-flow.js. -->
 		<section id="board-screen" class="screen">
 
 			<!-- Opponent -->
@@ -78,6 +80,46 @@
 			<div class="zone" id="me-hand"></div>
 
 		</section>
+
+		<!-- MATCH SCREENS: drawn over the board when the match needs them (js/ui/match-flow.js, css/match.css). -->
+
+		<!-- The coin toss, before round 1 (js/ui/coin-toss.js). -->
+		<div id="coin-toss" class="overlay" hidden>
+			<h2 id="coin-question">Heads or tails?</h2>
+			<div id="coin">
+				<span class="coin-face heads">👑</span>
+				<span class="coin-face tails">📜</span>
+			</div>
+			<div class="coin-buttons" id="coin-buttons">
+				<button class="overlay-button" data-call="heads">Heads</button>
+				<button class="overlay-button" data-call="tails">Tails</button>
+			</div>
+			<p id="coin-text"></p>
+		</div>
+
+		<!-- The redraw: click up to 2 cards of your starting hand to swap them (js/ui/redraw.js). -->
+		<div id="redraw" class="overlay" hidden>
+			<h2 id="redraw-title">Choose up to 2 cards to redraw</h2>
+			<p id="redraw-left"></p>
+			<div id="redraw-hand"></div>
+			<button class="overlay-button" id="redraw-done">Done</button>
+		</div>
+
+		<!-- The end screen: who won, every round's score (js/ui/end-screen.js). -->
+		<div id="end-screen" class="overlay" hidden>
+			<h2 id="end-title"></h2>
+			<p id="end-text"></p>
+			<table id="end-rounds"></table>
+			<button class="overlay-button" id="play-again">Play again</button>
+		</div>
+
+		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). -->
+		<div id="banner" hidden>
+			<div class="banner-strip">
+				<div id="banner-title"></div>
+				<div id="banner-text"></div>
+			</div>
+		</div>
 
 		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does.
 		     The arrows (or ← →, or the mouse wheel) go through the cards in the same place

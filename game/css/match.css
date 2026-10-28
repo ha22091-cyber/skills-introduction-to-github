@@ -1,0 +1,262 @@
+/*
+  MATCH SCREENS (js/ui/match-flow.js and the files it uses): the windows over the board (coin toss, redraw,
+  end screen), the banners, and the labels on the players' profiles (whose turn, Passed, a revealed hand).
+*/
+
+/* ---------- Windows over the board ---------- */
+
+/* They fill the game frame and dim the board behind them. They sit above the board and the flying cards
+   (z-index 40, js/ui/animate.js), under the banners (80) and the card view (100), so right-click still works. */
+.overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 70;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(28 * var(--px));
+	background: rgba(5, 8, 14, 0.8);
+	text-align: center;
+}
+
+.overlay h2 {
+	margin: 0;
+	font-size: calc(48 * var(--px));
+	letter-spacing: calc(2 * var(--px));
+	text-shadow: 0 0 calc(12 * var(--px)) rgba(0, 0, 0, 0.9);
+}
+
+.overlay p {
+	margin: 0;
+	min-height: 1.3em; /* keeps its space while empty, so nothing jumps when the text comes */
+	font-size: calc(28 * var(--px));
+	color: #e8dcc0;
+}
+
+/* The big buttons in these windows: like the board's buttons, bigger. */
+.overlay-button {
+	min-width: calc(180 * var(--px));
+	padding: calc(12 * var(--px)) calc(28 * var(--px));
+	border: calc(2 * var(--px)) solid #c9a45c;
+	border-radius: calc(10 * var(--px));
+	background: rgba(13, 27, 42, 0.95);
+	color: var(--color-sand);
+	font: inherit;
+	font-size: calc(28 * var(--px));
+	transition: box-shadow 0.15s, transform 0.1s;
+}
+
+.overlay-button:hover {
+	box-shadow: 0 0 calc(14 * var(--px)) rgba(212, 167, 90, 0.9);
+}
+
+.overlay-button:active {
+	transform: translateY(calc(2 * var(--px)));
+}
+
+/* ---------- The coin toss ---------- */
+
+/* A gold coin with two faces: heads (👑) in front, tails (📜) on the back. Your pictures can replace them later. */
+#coin {
+	position: relative;
+	width: calc(220 * var(--px));
+	height: calc(220 * var(--px));
+	transform-style: preserve-3d; /* the two faces stay back to back when it turns */
+}
+
+.coin-face {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #fff1c4, var(--color-sand) 55%, #8a6326);
+	box-shadow:
+		inset 0 0 0 calc(8 * var(--px)) #a37a35,
+		inset 0 0 0 calc(12 * var(--px)) #f3d48a,
+		0 calc(8 * var(--px)) calc(24 * var(--px)) rgba(0, 0, 0, 0.7);
+	font-size: calc(100 * var(--px));
+	backface-visibility: hidden; /* a face can't be seen from behind: the other face shows instead */
+}
+
+.coin-face.tails {
+	transform: rotateY(180deg);
+}
+
+.coin-buttons {
+	display: flex;
+	gap: calc(24 * var(--px));
+}
+
+/* The spin (1.6 seconds, the same as SPIN_MS in js/ui/coin-toss.js). It jumps up, turns 5 times (1800 degrees)
+   to land on heads, or 5 and a half times (1980) to land on tails. "forwards" keeps it there at the end. */
+#coin.heads {
+	animation: coin-heads 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+#coin.tails {
+	animation: coin-tails 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes coin-heads {
+	40% {
+		transform: translateY(calc(-140 * var(--px))) rotateY(1100deg);
+	}
+	to {
+		transform: rotateY(1800deg);
+	}
+}
+
+@keyframes coin-tails {
+	40% {
+		transform: translateY(calc(-140 * var(--px))) rotateY(1200deg);
+	}
+	to {
+		transform: rotateY(1980deg);
+	}
+}
+
+/* ---------- The redraw ---------- */
+
+/* Your hand, bigger than on the board (136 x 195 instead of 85 x 122). A card rises under the mouse. */
+#redraw-hand {
+	position: relative; /* the copies of swapped cards (js/ui/animate.js) are placed inside it */
+	display: flex;
+	gap: calc(12 * var(--px));
+}
+
+#redraw-hand .card {
+	--card-w: 136;
+	--card-h: 195;
+	transition: transform 0.15s, box-shadow 0.15s;
+}
+
+#redraw-hand .card:hover {
+	transform: translateY(calc(-14 * var(--px)));
+	box-shadow: 0 0 calc(16 * var(--px)) rgba(255, 214, 120, 0.95);
+}
+
+/* ---------- The end screen ---------- */
+
+#end-title {
+	font-size: calc(110 * var(--px));
+}
+
+#end-screen[data-result="victory"] #end-title {
+	color: #f0c96a;
+	text-shadow: 0 0 calc(30 * var(--px)) rgba(255, 200, 80, 0.7);
+}
+
+#end-screen[data-result="defeat"] #end-title {
+	color: #c8584c;
+}
+
+#end-rounds {
+	border-collapse: collapse;
+	font-size: calc(28 * var(--px));
+}
+
+#end-rounds td {
+	min-width: calc(160 * var(--px));
+	padding: calc(8 * var(--px)) calc(20 * var(--px));
+	border-bottom: calc(1 * var(--px)) solid rgba(201, 164, 92, 0.4);
+}
+
+/* The first line: the players' names. */
+#end-rounds tr:first-child td {
+	color: #e8dcc0;
+	font-size: calc(22 * var(--px));
+}
+
+/* The winner of each round: gold. */
+#end-rounds td.won {
+	color: #f0c96a;
+	font-weight: bold;
+}
+
+/* ---------- Banners ---------- */
+
+/* The layer covers the whole frame (so clicks wait while it shows); the strip is in the middle. */
+#banner {
+	position: absolute;
+	inset: 0;
+	z-index: 80;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.banner-strip {
+	padding: calc(22 * var(--px)) 0;
+	border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
+	background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 20%, rgba(5, 8, 14, 0.93) 80%, transparent);
+	text-align: center;
+	/* --banner-ms: how long the banner stays (js/ui/banner.js sets it) */
+	animation: banner var(--banner-ms) ease-in-out both;
+}
+
+#banner-title {
+	font-size: calc(58 * var(--px));
+	font-weight: bold;
+	letter-spacing: calc(3 * var(--px));
+}
+
+#banner-text {
+	margin-top: calc(6 * var(--px));
+	font-size: calc(26 * var(--px));
+	color: #e8dcc0;
+}
+
+#banner-text:empty {
+	display: none;
+}
+
+@keyframes banner {
+	from {
+		opacity: 0;
+		transform: scaleY(0.4);
+	}
+	15%,
+	85% {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+/* ---------- Profile labels ---------- */
+
+/* Whose turn it is: their profile glows. */
+.profile.active {
+	box-shadow:
+		inset 0 0 0 calc(2 * var(--px)) rgba(240, 201, 106, 0.9),
+		0 0 calc(22 * var(--px)) rgba(255, 200, 80, 0.7);
+}
+
+/* "Passed", just above the profile, once that player has passed this round. */
+.profile.passed::after {
+	content: "Passed";
+	position: absolute;
+	left: calc(18 * var(--px));
+	top: calc(-44 * var(--px));
+	padding: calc(4 * var(--px)) calc(14 * var(--px));
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(6 * var(--px));
+	background: rgba(0, 0, 0, 0.85);
+	font-size: calc(22 * var(--px));
+	font-weight: bold;
+	letter-spacing: calc(1 * var(--px));
+}
+
+/* Reveal: an eye after "Hand" while the other player can see that hand. On the opponent's profile you can
+   click it to look at their cards (js/ui/match-flow.js). */
+.profile-hand.revealed::after {
+	content: " 👁️";
+}
+
+#op-profile .profile-hand.revealed {
+	text-decoration: underline dotted;
+}

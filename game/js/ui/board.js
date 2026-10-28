@@ -1,48 +1,61 @@
 // Shows the match on the board: puts the card elements in their zones and writes the numbers.
-// It only reads the state, it never changes it. Call renderBoard(state) again after every move.
-// Also here: holdToConfirm, for the board's buttons (Pass, Give up).
+// It only reads the state, it never changes it. Call renderBoard(match, view) again after every move.
+// view says who sits where on the screen: { me: "p1", op: "p2" } puts p1 at the bottom. The zone ids in
+// index.html use these places ("me-close", "op-hand-count", ...), the state uses seats (match.p1, match.p2).
+// Also here: sortHand (the order you see your hand in) and holdToConfirm, for the board's buttons (Pass, Give up).
 import { createCardElement } from "./card-factory.js";
 import { ROWS } from "../core/cards.js";
-import { powerOf } from "../core/abilities.js";
+import { powerOf, other } from "../core/abilities.js";
+import { isAllowed, rowScore, totalScore } from "../core/game.js";
 
-export function renderBoard(state) {
-	for (const side of ["me", "op"]) {
-		const player = state[side];
+export function renderBoard(match, view) {
+	for (const place of ["me", "op"]) {
+		const seat = view[place];
+		const player = match[seat];
 
-		let total = 0;
 		for (const row of ROWS) {
-			const score = sumPower(state, side, player.rows[row]);
-			total += score;
-			showRow(state, side, row);
-			setText(`${side}-${row}-score`, score);
+			showRow(match, seat, `${place}-${row}`, row);
+			setText(`${place}-${row}-score`, rowScore(match, seat, row));
 			// The slot beside the row: the horn, if one was played there.
-			showCards(`${side}-${row}-special`, player.horns[row] ? [player.horns[row]] : []);
+			showCards(`${place}-${row}-special`, player.horns[row] ? [player.horns[row]] : []);
 		}
-		setText(`${side}-total`, total);
+		setText(`${place}-total`, totalScore(match, seat));
 
-		setText(`${side}-name`, player.name);
-		setText(`${side}-avatar`, player.name[0]); // first letter, until accounts have real avatars
-		setText(`${side}-deck-name`, player.deckName);
-		setText(`${side}-hand-count`, player.hand.length);
-		setText(`${side}-deck-count`, player.deck.length);
-		document.getElementById(`${side}-deck`).classList.toggle("empty", player.deck.length === 0);
-		showCards(`${side}-leader`, player.leader ? [player.leader] : []);
+		setText(`${place}-name`, player.name);
+		setText(`${place}-avatar`, player.name[0]); // first letter, until accounts have real avatars
+		setText(`${place}-deck-name`, player.deckName);
+		setText(`${place}-hand-count`, player.hand.length);
+		setText(`${place}-deck-count`, player.deck.length);
+		document.getElementById(`${place}-deck`).classList.toggle("empty", player.deck.length === 0);
+		showCards(`${place}-leader`, player.leader ? [player.leader] : []);
 		// The crown next to the leader is lit while the leader's ability can still be used.
-		document.getElementById(`${side}-leader-crown`).classList.toggle("ready", player.leaderReady);
-		showCards(`${side}-discard`, player.discard.slice(-1)); // only the top card shows
+		document.getElementById(`${place}-leader-crown`).classList.toggle("ready", player.leaderReady);
+		showCards(`${place}-discard`, player.discard.slice(-1)); // only the top card shows
+
+		// The profile glows on that player's turn, and says "Passed" once they've passed.
+		const profile = document.getElementById(`${place}-profile`);
+		profile.classList.toggle("active", match.turn === seat);
+		profile.classList.toggle("passed", player.passed);
+		// An eye next to "Hand" when the other player can see this hand (Reveal).
+		const opponent = match[other(seat)];
+		document.getElementById(`${place}-hand-count`).parentElement.classList.toggle("revealed", opponent.seesOpponentHand);
 
 		// A lit gem for every life left.
-		const gems = document.querySelectorAll(`#${side}-profile .gem`);
+		const gems = document.querySelectorAll(`#${place}-profile .gem`);
 		gems.forEach((gem, i) => gem.classList.toggle("lost", i >= player.lives));
 	}
-	showCards("weather", state.weather);
-	showCards("me-hand", sortHand(state.me.hand)); // the opponent's hand stays hidden
+	showCards("weather", match.weather);
+	showCards("me-hand", sortHand(match[view.me].hand)); // the opponent's hand stays hidden
+
+	// The buttons only work when the engine allows the move (Pass: only on your turn).
+	document.getElementById("pass-button").disabled = !isAllowed(match, { type: "pass", seat: view.me });
+	document.getElementById("give-up-button").disabled = !isAllowed(match, { type: "giveUp", seat: view.me });
 }
 
-// Your hand in the order you see it: weather (special) cards on the left, then units from weakest to
-// strongest, so the strongest card is on the right. Same power: by name, so copies sit side by side.
+// A hand in the order you see it: special cards on the left, then units from weakest to strongest, so the
+// strongest card is on the right. Same power: by name, so copies sit side by side.
 // It sorts a copy: the hand in the state keeps its own order.
-function sortHand(cards) {
+export function sortHand(cards) {
 	return [...cards].sort((a, b) => {
 		// A negative answer puts a first, a positive answer puts b first.
 		const aSpecial = a.type === "special";
@@ -52,7 +65,6 @@ function sortHand(cards) {
 		return a.name.localeCompare(b.name);
 	});
 }
-
 // HOLD TO CONFIRM: the button only works if you hold it down for a few seconds. Its label counts down
 // (3, 2, 1), and letting go or moving off it cancels. So one misclick can't pass a round or lose the match.
 export function holdToConfirm(button, seconds, onDone) {
@@ -67,7 +79,7 @@ export function holdToConfirm(button, seconds, onDone) {
 	}
 
 	button.addEventListener("pointerdown", (event) => {
-		if (event.button !== 0 || timer) return; // left button only, and only one countdown at a time
+		if (event.button !== 0 || timer || button.disabled) return; // left button only, one countdown at a time
 		let left = seconds;
 		button.textContent = left;
 		button.classList.add("holding");
@@ -91,19 +103,12 @@ function showCards(zoneId, cards) {
 }
 
 // A row's cards. Each one shows the power it counts with right now (weather and the horn change it).
-function showRow(state, side, row) {
-	const cards = state[side].rows[row];
-	const elements = cards.map((card) => createCardElement(card, powerOf(state, card, side)));
-	document.getElementById(`${side}-${row}`).replaceChildren(...elements);
+function showRow(match, seat, zoneId, row) {
+	const cards = match[seat].rows[row];
+	const elements = cards.map((card) => createCardElement(card, powerOf(match, card, seat)));
+	document.getElementById(zoneId).replaceChildren(...elements);
 }
 
 function setText(id, text) {
 	document.getElementById(id).textContent = text;
-}
-
-// A row's score: the power each card counts with right now (weather, the horn), added up.
-function sumPower(state, side, cards) {
-	let sum = 0;
-	for (const card of cards) sum += powerOf(state, card, side);
-	return sum;
 }
