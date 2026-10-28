@@ -2,6 +2,7 @@
 // Data and logic only, no HTML, like everything in core/.
 import { CARDS } from "./cards.js";
 import { createCard } from "./create-card.js";
+import { randomInt } from "./random.js";
 
 // THE DECK RULES (docs/rules.md, section 4), the same as Gwent's. There's no largest deck: the player picks
 // from all the cards they own. The leader doesn't count, it has its own slot.
@@ -57,9 +58,10 @@ export function buildDeck(deckList) {
 // Mixes the cards in place, so every order is equally likely (the Fisher–Yates shuffle).
 // From the last card down: swap it with a random card at or before it. That card is then settled,
 // and the next step only mixes the cards in front of it.
-export function shuffle(cards) {
+// The random numbers come from the match's seed (random.js), so both computers online get the same order.
+export function shuffle(cards, match) {
 	for (let i = cards.length - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1)); // a random spot from 0 to i (i included)
+		const j = randomInt(match, i + 1); // a random spot from 0 to i (i included)
 		const temp = cards[i];
 		cards[i] = cards[j];
 		cards[j] = temp;
@@ -76,8 +78,8 @@ export function draw(from, to, count = 1) {
 }
 
 // Puts a card back into a deck at a random spot (the redraw). There are deck.length + 1 spots: before the first
-// card, between two cards, or after the last.
-export function returnToDeck(deck, card) {
-	const spot = Math.floor(Math.random() * (deck.length + 1));
+// card, between two cards, or after the last. The random spot comes from the match's seed, like the shuffle.
+export function returnToDeck(deck, card, match) {
+	const spot = randomInt(match, deck.length + 1);
 	deck.splice(spot, 0, card);
 }

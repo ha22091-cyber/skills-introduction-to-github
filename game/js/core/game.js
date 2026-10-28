@@ -26,6 +26,7 @@ import { ROWS } from "./cards.js";
 import { ABILITIES, other, powerOf } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
+import { newSeed, random } from "./random.js";
 
 export const SEATS = ["p1", "p2"];
 const HAND_SIZE = 10;
@@ -33,10 +34,13 @@ const REDRAWS = 2;
 const LIVES = 2;
 
 // A new match, waiting for the coin toss. players: { p1: { name, deck }, p2: { name, deck } }, deck = a deck list.
-export function newMatch(players) {
-	return {
-		p1: newPlayer("p1", players.p1.name, players.p1.deck),
-		p2: newPlayer("p2", players.p2.name, players.p2.deck),
+// seed: where the match's random numbers start (random.js). Leave it out for a new random one; online, both
+// computers pass the same seed, so they shuffle the same way.
+export function newMatch(players, seed = newSeed()) {
+	const match = {
+		seed: seed, // moves on with every random number the match uses
+		p1: null, // the players come next: building their decks already uses the seed
+		p2: null,
 		weather: [], // weather cards in play (their effect: powerOf in abilities.js)
 		choice: null, // set when a player must pick a card first (e.g. Revive)
 		phase: "coin",
@@ -49,9 +53,12 @@ export function newMatch(players) {
 		winner: null,
 		gaveUp: null, // the seat that gave up, if one did
 	};
+	match.p1 = newPlayer(match, "p1", players.p1.name, players.p1.deck);
+	match.p2 = newPlayer(match, "p2", players.p2.name, players.p2.deck);
+	return match;
 }
 
-function newPlayer(seat, name, deckList) {
+function newPlayer(match, seat, name, deckList) {
 	// A deck that breaks the deck rules (deck.js) can't start a match. The message shows in the Console (F12).
 	const problems = checkDeck(deckList);
 	if (problems.length > 0) throw new Error(`${name}'s deck "${deckList.name}": ${problems.join("; ")}`);
@@ -73,7 +80,7 @@ function newPlayer(seat, name, deckList) {
 	};
 	// Every card remembers whose deck it came from, so a weather card goes back to the right discard pile.
 	for (const card of player.deck) card.owner = seat;
-	shuffle(player.deck);
+	shuffle(player.deck, match);
 	draw(player.deck, player.hand, HAND_SIZE);
 	return player;
 }
@@ -110,12 +117,12 @@ export function applyAction(match, action) {
 	const player = match[action.seat];
 	switch (action.type) {
 		case "coin":
-			match.coin = Math.random() < 0.5 ? "heads" : "tails";
+			match.coin = random(match) < 0.5 ? "heads" : "tails";
 			match.firstPlayer = action.call === match.coin ? action.seat : other(action.seat);
 			match.phase = "redraw";
 			break;
 		case "redraw":
-			redraw(player, action.uid);
+			redraw(match, player, action.uid);
 			startWhenRedrawDone(match);
 			break;
 		case "keepHand":
@@ -186,11 +193,11 @@ function playCard(match, action) {
 
 // The new card comes off the top of the deck first, then the old one goes back in at a random spot,
 // so you never get the same card straight back.
-function redraw(player, uid) {
+function redraw(match, player, uid) {
 	const card = findInHand(player, uid);
 	player.hand.splice(player.hand.indexOf(card), 1);
 	draw(player.deck, player.hand);
-	returnToDeck(player.deck, card);
+	returnToDeck(player.deck, card, match);
 	player.redrawsLeft--;
 }
 
