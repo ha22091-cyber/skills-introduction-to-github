@@ -1,6 +1,7 @@
 // THE CARD VIEW: right-click any card, yours or your opponent's, to see it big on the right side of the board,
 // with its row, power and what its ability does. Then ← and → (or the mouse wheel, or the arrows beside the
 // card) go through the other cards in the same place, left to right: the same row, your hand, ...
+// A pile that shows only its top card (a discard pile) goes through ALL its cards instead (showWholePile).
 // A click anywhere, a right-click away from the cards, or Esc closes it. The look is in css/card.css.
 import { createCardElement, getCardData } from "./card-factory.js";
 import { ABILITIES } from "../core/abilities.js";
@@ -12,6 +13,15 @@ const nextButton = document.getElementById("view-next");
 
 let cards = []; // the cards you can go through: everything in the place you right-clicked, left to right
 let index = 0; // which of them is showing
+let label = ""; // what the cards are, e.g. "Your discard pile" (empty for a row or your hand)
+const piles = new Map(); // zone id -> { label, cardsOf }: zones that show only part of their cards
+
+// A zone that shows only its top card (a discard pile): right-clicking it goes through all its cards, oldest first,
+// starting at the newest (the one on top). cardsOf() gives the whole pile when it's right-clicked.
+// match-flow.js sets this up for both discard piles.
+export function showWholePile(zoneId, pileLabel, cardsOf) {
+	piles.set(zoneId, { label: pileLabel, cardsOf: cardsOf });
+}
 
 // main.js calls this once: from then on, right-clicks, clicks, keys and the wheel open, move and close the view.
 export function setupCardView() {
@@ -23,7 +33,13 @@ export function setupCardView() {
 			hideCardView();
 			return;
 		}
-		// Every card in the same zone, in the order they sit on the screen.
+		// A discard pile: all its cards. Anywhere else: every card in the same zone, in the order they sit on the screen.
+		const pile = piles.get(el.parentElement.id);
+		if (pile) {
+			const all = pile.cardsOf();
+			openCardView(all, all.length - 1, pile.label);
+			return;
+		}
 		const zoneCards = [...el.parentElement.children].map(getCardData);
 		openCardView(zoneCards, zoneCards.indexOf(card));
 	});
@@ -57,13 +73,15 @@ export function setupCardView() {
 	});
 }
 
-// Opens the view on a list of cards, showing the one at `start`. Right-clicking a card does this; so does
-// Reveal, with the opponent's hand. Whoever calls it from a click must stop that click (event.stopPropagation()),
-// or the document's click listener closes the view again right away.
-export function openCardView(list, start = 0) {
+// Opens the view on a list of cards, showing the one at `start`. pileLabel: what the cards are, shown in the info box
+// ("Your discard pile"). Right-clicking a card does this; so does Reveal, with the opponent's hand. Whoever calls it
+// from a click must stop that click (event.stopPropagation()), or the document's click listener closes the view
+// again right away.
+export function openCardView(list, start = 0, pileLabel = "") {
 	if (list.length === 0) return;
 	cards = list;
 	index = start;
+	label = pileLabel;
 	showCurrent();
 }
 
@@ -90,7 +108,10 @@ function showCurrent() {
 		line("h3", "", ability ? ability.name : "No special ability"),
 		line("p", "", ability ? ability.description : ""),
 	];
-	if (cards.length > 1) info.unshift(line("span", "view-count", `${index + 1} / ${cards.length}`));
+	// "Your discard pile · 3 / 7": where you are. Without a label, only when there's more than one card.
+	const count = `${index + 1} / ${cards.length}`;
+	if (label) info.unshift(line("span", "view-count", `${label} · ${count}`));
+	else if (cards.length > 1) info.unshift(line("span", "view-count", count));
 	document.getElementById("view-info").replaceChildren(...info);
 
 	// No arrow where there's no card to go to.

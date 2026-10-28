@@ -16,7 +16,7 @@ import { banner, wait } from "./banner.js";
 import { askCoinCall, showCoinResult } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
 import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
-import { openCardView } from "./card-view.js";
+import { openCardView, showWholePile } from "./card-view.js";
 
 const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
 const AI_THINK_MS = 700; // the AI waits a moment before its move, so you can follow what happens
@@ -36,6 +36,9 @@ let shown = { round: 0, turn: null, results: 0 };
 export function setupMatchFlow() {
 	setupRedraw(game, doMove);
 	setupEndScreen(startMatch);
+	// Right-click a discard pile to go through all its cards in the card view (it starts at the newest).
+	showWholePile("me-discard", "Your discard pile", () => game.match[game.view.me].discard);
+	showWholePile("op-discard", "Opponent's discard pile", () => game.match[game.view.op].discard);
 	// Reveal: while you can see the opponent's hand, click their "Hand" to look at it in the card view.
 	document.getElementById("op-hand-count").parentElement.addEventListener("click", (event) => {
 		if (!game.match[game.view.me].seesOpponentHand) return;
@@ -173,7 +176,7 @@ async function revealed(seat) {
 }
 
 function showOpponentHand() {
-	openCardView(sortHand(game.match[game.view.op].hand));
+	openCardView(sortHand(game.match[game.view.op].hand), 0, "Opponent's hand");
 }
 
 // Hot-seat: a banner for the next player, then the board turns around so they sit at the bottom.

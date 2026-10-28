@@ -202,9 +202,11 @@
 	color: #e8dcc0;
 }
 
-/* "2 / 5": which card of the place you right-clicked this is. */
+/* "2 / 5": which card of the place you right-clicked this is. With a label: "Your discard pile · 2 / 5". */
 #view-info .view-count {
-	float: right;
+	display: block;
+	margin-bottom: calc(6 * var(--px));
+	text-align: right;
 	color: #e8dcc0;
 	font-size: calc(14 * var(--px));
 }
