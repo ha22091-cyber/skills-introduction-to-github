@@ -33,6 +33,7 @@ for (const [id, card] of Object.entries(CARDS)) {
 	const ability = ABILITIES[card.ability];
 	if (card.ability && !ability) problem(`there is no ability "${card.ability}" in abilities.js.`);
 	if (card.ability === "summon" && !card.group) problem('Summon needs a group, like group: "ghouls".');
+	if (card.ability === "buff" && card.type !== "unit") problem('a buff goes on unit cards: type: "unit".');
 	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
 	if (ability && ability.chooseRow && card.type !== "special") problem('the horn goes on special cards: type: "special".');
 

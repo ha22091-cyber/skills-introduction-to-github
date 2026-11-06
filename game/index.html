@@ -10,6 +10,9 @@
 	<link rel="stylesheet" href="css/board.css">
 	<link rel="stylesheet" href="css/card.css">
 	<link rel="stylesheet" href="css/match.css">
+	<link rel="stylesheet" href="css/weather.css">
+	<!-- The sandstorm in motion (css/weather-motion.css). Delete this one line to get the still picture back. -->
+	<link rel="stylesheet" href="css/weather-motion.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
@@ -25,6 +28,15 @@
 		     (positions in css/board.css). "op" = the opponent (top half), "me" = you (bottom half): these are places
 		     on the screen. Which player (seat p1 or p2) sits in each is up to js/ui/match-flow.js. -->
 		<section id="board-screen" class="screen">
+
+			<!-- Weather under the cards: one strip per row (css/weather.css). They come first in the page, so everything
+			     else on the board is drawn over them. -->
+			<div class="zone row-weather" id="op-siege-weather"></div>
+			<div class="zone row-weather" id="op-ranged-weather"></div>
+			<div class="zone row-weather" id="op-close-weather"></div>
+			<div class="zone row-weather" id="me-close-weather"></div>
+			<div class="zone row-weather" id="me-ranged-weather"></div>
+			<div class="zone row-weather" id="me-siege-weather"></div>
 
 			<!-- Opponent -->
 			<div class="zone" id="op-leader"></div>
@@ -49,7 +61,7 @@
 			<div class="zone" id="op-discard"></div>
 			<div class="zone deck" id="op-deck"><span class="deck-count" id="op-deck-count">0</span></div>
 
-			<!-- Both players: the weather box (what goes here is TBD in docs/rules.md) -->
+			<!-- Both players: the weather box, with the weather cards in play -->
 			<div class="zone" id="weather"></div>
 
 			<!-- You -->
@@ -78,6 +90,14 @@
 			<div class="zone" id="me-discard"></div>
 			<div class="zone deck" id="me-deck"><span class="deck-count" id="me-deck-count">0</span></div>
 			<div class="zone" id="me-hand"></div>
+
+			<!-- Weather over the cards: a thin strip per row (css/weather.css). They come last, so they're drawn over the cards. -->
+			<div class="zone row-dust" id="op-siege-dust"></div>
+			<div class="zone row-dust" id="op-ranged-dust"></div>
+			<div class="zone row-dust" id="op-close-dust"></div>
+			<div class="zone row-dust" id="me-close-dust"></div>
+			<div class="zone row-dust" id="me-ranged-dust"></div>
+			<div class="zone row-dust" id="me-siege-dust"></div>
 
 		</section>
 

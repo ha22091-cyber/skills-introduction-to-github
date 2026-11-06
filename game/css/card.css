@@ -86,7 +86,7 @@
 	font-size: calc(17 * var(--u));
 }
 
-/* On a row: green when the card counts for more than its own power (a horn), red when less (weather). */
+/* On a row: green when the card counts for more than its own power (a horn, a buff), red when less (weather). */
 .power-badge.up {
 	color: #0b6b1f;
 }

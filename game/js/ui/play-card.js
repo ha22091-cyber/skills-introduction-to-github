@@ -6,6 +6,7 @@ import { getCardData } from "./card-factory.js";
 import { ROWS } from "../core/cards.js";
 import { ABILITIES } from "../core/abilities.js";
 import { isAllowed } from "../core/game.js";
+import { playSound, setupHoverSound } from "./audio.js";
 
 let picked = null; // the card you picked up, or null
 let places = []; // where it can go: [{ zone: "me-close", move: { type: "play", ... } }, ...]
@@ -13,6 +14,7 @@ let places = []; // where it can go: [{ zone: "me-close", move: { type: "play", 
 // main.js calls this once. game = the match on screen ({ match, view }, see match-flow.js),
 // onMove(move) sends a move to the engine.
 export function setupPlayCard(game, onMove) {
+	setupHoverSound(document.getElementById("me-hand"));
 	document.addEventListener("click", (event) => {
 		const place = places.find((p) => event.target.closest(`#${p.zone}`));
 		if (place) {
@@ -39,6 +41,7 @@ function pickUp(game, card, el) {
 	places = allowed;
 	el.classList.add("picked");
 	for (const place of places) document.getElementById(place.zone).classList.add("target");
+	playSound("card");
 }
 
 function putBack() {

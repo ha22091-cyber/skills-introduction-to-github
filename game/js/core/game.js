@@ -24,7 +24,7 @@
 //   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
 //                                       once it has shown the round's result
 import { ROWS } from "./cards.js";
-import { ABILITIES, other, powerOf } from "./abilities.js";
+import { ABILITIES, other, powerOf, weatherOn } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
 import { newSeed, random } from "./random.js";
@@ -105,7 +105,7 @@ export function isAllowed(match, action) {
 		case "keepHand":
 			return match.phase === "redraw" && player.redrawsLeft > 0;
 		case "play":
-			return match.phase === "play" && match.turn === action.seat && canPlayCard(player, action);
+			return match.phase === "play" && match.turn === action.seat && canPlayCard(match, player, action);
 		case "pass":
 			return match.phase === "play" && match.turn === action.seat;
 		case "giveUp":
@@ -156,7 +156,7 @@ export function applyAction(match, action) {
 	return true;
 }
 
-// A row's score: the power each of its cards counts with right now (weather, the horn), added up.
+// A row's score: the power each of its cards counts with right now (weather, buffs, the horn), added up.
 export function rowScore(match, seat, row) {
 	let sum = 0;
 	for (const card of match[seat].rows[row]) sum += powerOf(match, card, seat);
@@ -174,13 +174,17 @@ function findInHand(player, uid) {
 	return player.hand.find((c) => c.uid === uid);
 }
 
-// Can this card be played from the player's hand? The horn needs one of their rows that has no horn yet.
-function canPlayCard(player, action) {
+// Can this card be played from the player's hand? The horn needs one of their rows that has no horn yet, and
+// weather needs a row that has no weather yet.
+function canPlayCard(match, player, action) {
 	const card = findInHand(player, action.uid);
 	if (!card) return false;
 	const ability = ABILITIES[card.ability];
 	if (ability && ability.chooseRow) {
 		return ROWS.includes(action.row) && !player.horns[action.row];
+	}
+	if (ability && ability.weatherRow) {
+		return !weatherOn(match, ability.weatherRow);
 	}
 	return true;
 }

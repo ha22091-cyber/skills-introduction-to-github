@@ -10,14 +10,17 @@ export const MIN_UNITS = 22; // at least this many unit cards
 export const MAX_SPECIALS = 10; // at most this many special cards (horns, weather)
 
 // A deck list: a leader, plus card id -> number of copies. The deck builder will make these later.
-// THE DEFAULT DECK (milestone 1): both players use it. 22 units + 2 specials, with every ability a card has
-// so far: Spy (Informant), Horn (War Horn), Reveal (Falconer) and Summon (Ghoul).
+// THE DEFAULT DECK (milestone 1): both players use it. 26 units + 5 specials, with every ability a card has
+// so far: Spy (Informant), Horn (War Horn), Reveal (Falconer), Summon (Ghoul), Buff (War Drummer, Battle Poet,
+// Siege Master) and the weather (Freeze, Sandstorm, Rain).
 export const DEFAULT_DECK = {
 	name: "Default deck",
 	leader: "scheherazade", // shown only: leader abilities come with factions (milestone 2)
 	cards: {
 		informant: 2, war_horn: 2, falconer: 2, swordsman: 3, ghoul: 3,
 		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
+		war_drummer: 1, battle_poet: 2, siege_master: 1,
+		freeze: 1, sandstorm: 1, rain: 1,
 	},
 };
 

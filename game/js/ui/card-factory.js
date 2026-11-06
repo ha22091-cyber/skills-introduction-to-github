@@ -22,10 +22,17 @@ const ABILITY_ICONS = {
 	reveal: null,
 	steal: null,
 	horn: null,
+	buff: null,
+	freeze: null,
+	sandstorm: null,
+	rain: null,
 };
 
 // What a card shows while its ability has no icon yet.
-const ABILITY_PLACEHOLDERS = { summon: "👥", revive: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯" };
+const ABILITY_PLACEHOLDERS = {
+	summon: "👥", revive: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
+	buff: "💪", freeze: "❄️", sandstorm: "🌪️", rain: "🌧️",
+};
 
 // Remembers which card each element shows, so the card view knows what was right-clicked.
 const cardOf = new WeakMap();
@@ -35,7 +42,7 @@ export function getCardData(el) {
 }
 
 // power: the number the card shows. On a row, the board passes the power the card counts with right now:
-// green when that's more than its own power (a horn), red when it's less (weather).
+// green when that's more than its own power (a horn, a buff), red when it's less (weather).
 export function createCardElement(card, power = card.power) {
 	const el = document.createElement("div");
 	el.className = "card";

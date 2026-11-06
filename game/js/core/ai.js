@@ -48,14 +48,17 @@ function choosePlay(match, seat) {
 	const spy = options.find((o) => isSpy(o.card));
 	if (spy && match[seat].deck.length > 0) return spy.move;
 
-	// 4. A horn on a row that's worth 8 or more.
-	const horns = options.filter((o) => o.card.type === "special");
-	if (horns.length > 0 && strongest(horns).gain >= 8) return strongest(horns).move;
+	// 4. A special card (a horn, weather) that changes the score by 8 or more.
+	const specials = options.filter((o) => o.card.type === "special");
+	if (specials.length > 0 && strongest(specials).gain >= 8) return strongest(specials).move;
 
 	// 5. Otherwise the weakest unit: the strong ones are saved for when they count.
 	const units = options.filter((o) => o.card.type === "unit" && !isSpy(o.card)).sort(weakestFirst);
 	if (units.length > 0) return units[0].move;
-	return strongest(options).move;
+
+	// Only specials and spies left: play the best one, unless it would only hurt (weather on our own strong row).
+	const best = strongest(options);
+	return best.gain > 0 ? best.move : pass;
 }
 
 // Every card the AI could play now (a horn once per free row), each with its gain: how much the move would

@@ -4,15 +4,17 @@
 // { type: "keepHand", seat } for Done. Right-click a card to see it big, like on the board.
 import { createCardElement, getCardData } from "./card-factory.js";
 import { sortHand } from "./board.js";
+import { playSound, setupHoverSound } from "./audio.js";
 
 const overlay = document.getElementById("redraw");
 const handZone = document.getElementById("redraw-hand");
 
 // match-flow.js calls this once. game = the match on screen, onMove(move) sends a move to the engine.
 export function setupRedraw(game, onMove) {
+	setupHoverSound(handZone);
 	handZone.addEventListener("click", (event) => {
 		const el = event.target.closest(".card");
-		if (el) onMove({ type: "redraw", seat: game.view.me, uid: getCardData(el).uid });
+		if (el && onMove({ type: "redraw", seat: game.view.me, uid: getCardData(el).uid })) playSound("card");
 	});
 	document.getElementById("redraw-done").addEventListener("click", () => {
 		onMove({ type: "keepHand", seat: game.view.me });

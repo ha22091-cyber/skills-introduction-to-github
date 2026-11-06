@@ -18,12 +18,14 @@
 export const ABILITIES = {
 	summon: {
 		name: "Summon",
-		description: "Also plays every card from your deck that has the same group.",
+		description: "Also plays every card with the same group from your hand and your deck.",
 		onPlay(match, card, seat) {
 			if (!card.group) return;
 			const player = match[seat];
-			const related = player.deck.filter((c) => c.group === card.group && c.row);
-			for (const c of related) move(c, player.deck, player.rows[c.row]);
+			for (const pile of [player.hand, player.deck]) {
+				const related = pile.filter((c) => c.group === card.group && c.row);
+				for (const c of related) move(c, pile, player.rows[c.row]);
+			}
 		},
 	},
 
@@ -79,18 +81,34 @@ export const ABILITIES = {
 		},
 	},
 
+	// THE BUFF: a unit that lifts the other units in its row: each of them counts +1, in any weather (see powerOf
+	// below). Two buff units: +2, and so on. Nothing happens at the moment it's played, so its onPlay is empty.
+	buff: {
+		name: "Buff",
+		description: "Every other unit in this row counts +1, even in bad weather.",
+		onPlay() {},
+	},
+
 	// WEATHER: every weather ability works the same way; only the name and the row are different.
-	// To add one, copy a block and change name, description and weatherRow.
+	// To add one, copy a block and change name, description and weatherRow. (The picture on the row: css/weather.css.)
+	// One weather per row: while it's there, the engine won't let another one on that row be played.
 	freeze: {
 		name: "Freeze",
-		description: "Every close-combat card, on both sides, counts as power 1 until the round ends.",
+		description: "Every close-combat card, on both sides, drops to power 1 until the round ends. Buff units in the row still add their +1.",
 		weatherRow: "close",
+		onPlay: weather,
+	},
+
+	sandstorm: {
+		name: "Sandstorm",
+		description: "Every ranged card, on both sides, drops to power 1 until the round ends. Buff units in the row still add their +1.",
+		weatherRow: "ranged",
 		onPlay: weather,
 	},
 
 	rain: {
 		name: "Rain",
-		description: "Every siege card, on both sides, counts as power 1 until the round ends.",
+		description: "Every siege card, on both sides, drops to power 1 until the round ends. Buff units in the row still add their +1.",
 		weatherRow: "siege",
 		onPlay: weather,
 	},
@@ -102,11 +120,21 @@ function weather(match, card) {
 	match.weather.push(card);
 }
 
-// The power a card on a row counts with right now. seat = whose row it's on ("p1" or "p2").
-// Weather on its row: 1 instead of its own power. A horn on its row: double that (so with both: 2).
+// The weather card hitting this row right now, if there is one. It hits that row on both sides of the board.
+export function weatherOn(match, row) {
+	return match.weather.find((w) => ABILITIES[w.ability].weatherRow === row);
+}
+
+// The power a card on a row counts with right now. seat = whose row it's on ("p1" or "p2"). In this order:
+//   1. weather on its row: it drops to 1
+//   2. buff units in its row: +1 for each one (a buff unit doesn't count itself)
+//   3. a horn on its row: double all of that
+// So in a sandstorm with 2 buff units in the row, an archer counts 1 + 2 = 3, and with a horn 3 x 2 = 6.
 export function powerOf(match, card, seat) {
-	const hit = match.weather.some((w) => ABILITIES[w.ability].weatherRow === card.row);
-	const power = hit ? 1 : card.power;
+	let power = weatherOn(match, card.row) ? Math.min(1, card.power) : card.power;
+	for (const c of match[seat].rows[card.row]) {
+		if (c.ability === "buff" && c !== card) power++;
+	}
 	return match[seat].horns[card.row] ? power * 2 : power;
 }
 

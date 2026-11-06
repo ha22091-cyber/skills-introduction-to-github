@@ -17,6 +17,7 @@ import { askCoinCall, showCoinResult } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
 import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
 import { openCardView, showWholePile } from "./card-view.js";
+import { playSound, playRowSound } from "./audio.js";
 
 const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
 const AI_THINK_MS = 700; // the AI waits a moment before its move, so you can follow what happens
@@ -56,6 +57,10 @@ export async function startMatch() {
 		p1: { name: names.p1, deck: DEFAULT_DECK },
 		p2: { name: names.p2, deck: DEFAULT_DECK },
 	});
+	// Open index.html?sandstorm to try the weather right away: you're dealt the storm and some ranged units.
+	if (location.search.includes("sandstorm")) {
+		putOnTop(game.match.p1.deck, ["sandstorm", "battle_poet", "battle_poet", "archer", "archer", "roc"]);
+	}
 	game.view = { me: "p1", op: "p2" };
 	game.busy = false;
 	shown = { round: 0, turn: null, results: 0 };
@@ -64,6 +69,16 @@ export async function startMatch() {
 	renderBoard(game.match, game.view);
 	const call = await askCoinCall(hotseat ? "Player 1: heads or tails?" : "Heads or tails?");
 	doMove({ type: "coin", seat: "p1", call: call });
+}
+
+// Moves these cards (by card id, one copy for each time an id is listed) to the top of a deck.
+function putOnTop(deck, ids) {
+	const top = [];
+	for (const id of ids) {
+		const card = deck.find((c) => c.id === id && !top.includes(c));
+		if (card) top.push(card);
+	}
+	deck.splice(0, deck.length, ...top, ...deck.filter((c) => !top.includes(c)));
 }
 
 // Every move goes through here, from a click or from the AI: the engine carries it out (if it's allowed), then
@@ -97,19 +112,28 @@ async function next(action, played, before) {
 	game.busy = true;
 	const match = game.match;
 	if (action.type === "coin") await showCoinResult(match.coin, coinText(match));
+	// A unit's sound starts as the card takes off: the row sounds get loud about 0.5 to 0.9 seconds in, so the hit
+	// comes around the landing. (A horn has no row, so no sound yet.)
+	if (played && played.type === "unit") playRowSound(played.row);
 	await drawMove(action, before);
 
-	if (action.type === "pass") await banner(`${match[action.seat].name} passed`, "", TURN_BANNER_MS);
+	if (action.type === "pass") {
+		playSound("pass");
+		await banner(`${match[action.seat].name} passed`, "", TURN_BANNER_MS);
+	}
 	// A player whose turn came with no cards left passed by themselves.
 	for (const seat of SEATS) {
 		const pressedPass = action.type === "pass" && action.seat === seat;
 		if (match[seat].passed && !before.passed.includes(seat) && !pressedPass) {
+			playSound("pass");
 			await banner(`${match[seat].name} passed`, "no cards left", TURN_BANNER_MS);
 		}
 	}
 	if (played && played.ability === "reveal") await revealed(action.seat);
 	if (match.rounds.length > shown.results) {
 		shown.results = match.rounds.length;
+		const winner = match.rounds[match.rounds.length - 1].winner;
+		if (winner && !isAI(winner)) playSound("round_win"); // no sound yet for a lost round or a tie
 		const [title, text] = roundResult(match);
 		await banner(title, text);
 	}
@@ -167,12 +191,18 @@ async function nextTurn() {
 	if (match.round !== shown.round) {
 		shown.round = match.round;
 		shown.turn = match.turn;
+		// Round 1 has its own sound. A later round's banner also says who goes first, so it gets their turn sound.
+		playSound(match.round === 1 ? "round1_start" : turnSound(match.turn));
 		await banner(`Round ${match.round}`, goesFirst(match.turn));
 		if (hotseat && match.turn !== game.view.me) turnAround(match.turn);
 	} else if (match.turn !== shown.turn) {
 		shown.turn = match.turn;
-		if (hotseat) await turnTo(match.turn);
-		else await banner(turnText(match.turn), "", TURN_BANNER_MS);
+		if (hotseat) {
+			await turnTo(match.turn);
+		} else {
+			playSound(turnSound(match.turn));
+			await banner(turnText(match.turn), "", TURN_BANNER_MS);
+		}
 	}
 	if (isAI(match.turn)) {
 		await wait(AI_THINK_MS);
@@ -212,6 +242,7 @@ function showOpponentHand() {
 // Hot-seat: a banner for the next player, then the board turns around so they sit at the bottom.
 async function turnTo(seat) {
 	hideRedraw();
+	playSound(turnSound(seat));
 	await banner(`${game.match[seat].name}'s turn`, "", TURN_BANNER_MS);
 	turnAround(seat);
 }
@@ -223,6 +254,11 @@ function turnAround(seat) {
 
 function isAI(seat) {
 	return !hotseat && seat === "p2";
+}
+
+// The sound of a player's turn: "turn_me" for a person at this screen, "turn_op" for the AI.
+function turnSound(seat) {
+	return isAI(seat) ? "turn_op" : "turn_me";
 }
 
 // Words on the screen. Against the AI they talk to you ("Your turn"); hot-seat uses the players' names.

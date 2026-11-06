@@ -11,6 +11,70 @@ All the new commits are on a branch called **`milestone-1`**, not on `main`.
   `git checkout main` and then `git merge milestone-1`.
 - Nothing has been pushed to GitHub.
 
+## 2026-10-31: why sound played when no game was open (solved)
+- **A second Claude session was open on this project**, and its real-time test played a match out loud in a hidden
+  Chrome, with no window on screen. Claude's test scripts are muted from now on (`--mute-audio`). Keep only one Claude
+  session open on this project, so two don't edit the same files.
+- **The game was also still open in an Edge tab.** Windows sends the mouse and the wheel to the window under the mouse,
+  even in the background. Fixed: **the game only makes sound while it's the active window** (`playSound` in `audio.js`).
+  So if you click another window or the F12 tools, the game goes silent until you click back on it.
+- Scrolling with the card view open plays `explaining` for each card, as you asked. With the view closed: no sound.
+
+## New on 2026-10-31: sound (not committed yet)
+Your 10 sounds are connected, in `game/assets/audio/sounds/`. The code is `game/js/ui/audio.js`.
+- `card`: the mouse goes onto a card you can pick (your hand, the redraw window), or you pick it
+- `common1` / `common2` / `common3`: a card is played on the close / ranged / siege row (yours and the opponent's)
+- `explaining`: the card view opens or goes to another card (yours or the opponent's, discard piles too)
+- `pass`: a player passes, also automatically
+- `round1_start`: the Round 1 banner. Rounds 2 and 3 play the turn sound of whoever starts
+- `round_win`: you win a round
+- `turn_me` / `turn_op`: the "Your turn" / "Opponent's turn" banners
+
+Waiting for your answers (Claude asked in the chat):
+- Should `round1_start` play in every round?
+- What should a lost round or a tie sound like? (Silent now.)
+- Should `pass` play for both players? (Now: yes. The reference: only yours.)
+- Should `card` also play on cards on the board? (Now: no.)
+- Should we add sound and music on/off buttons?
+
+No sound file yet for: the coin, the deal, War Horn, Spy, Summon, Reveal, the discard piles, the end screen.
+
+Tested in headless Chrome: 40 checks that the right file is asked for at the right moment, and all 10 files open
+and decode. **Nobody has heard it yet: please listen to one match.** Tell Claude if two sounds clash.
+
+## New on 2026-10-31: the sandstorm and buff units (not committed yet)
+**To see it right away, open `index.html?sandstorm`**: you're dealt the storm, 2 Battle Poets, 2 Archers and a Roc.
+- **Sandstorm** (a weather card): every ranged card, on both sides, drops to power 1 until the round ends.
+- **Buff units** (new ability, `buff` in `abilities.js`): every *other* unit in their row counts +1, in any weather.
+  So in the storm: no buff 1, one buff 2, two buffs 3, and so on. A horn then doubles it: (1 + 2) x 2 = 6.
+- The same rule works on all 3 rows: Freeze (close), Sandstorm (ranged), Rain (siege).
+- One weather per row: a second one can't be played while the first is there. (The reference lets you play it and
+  throws it straight in the discard pile.)
+- SAMPLE cards to replace with your own: War Drummer, Battle Poet, Siege Master (buff units), Freeze, Sandstorm, Rain.
+  The default deck is now 31 cards (26 units + 5 specials).
+- **The picture:** `game/assets/weather/`. `sandstorm.png` is your picture 1. The two `sandstorm-drift` files are made
+  from your pictures 1 and 2, so they loop with no visible join. Picture 3 is picture 1 on white, so it isn't used.
+- **The animation:** layers of sand drift at different speeds (`css/weather-motion.css`). **To go back to the still
+  picture, delete that file's line in `index.html`.** The wind's speed: the seconds in that file.
+- Freeze and Rain only have a plain color on the row, until you have pictures for them. All three weathers are silent.
+
+Tested: 146 engine checks, 600 full matches, and 43 clicked checks for the weather.
+Checked again after the run was stopped by mistake: **nothing was lost** (it had already finished). A match played in
+real time, with real mouse clicks, on this computer:
+- All the sand layers move at real speed, at a steady 144 frames a second, the same as with no storm. With no graphics
+  acceleration: 60 frames a second, also the same as with no storm.
+- No seams at 10 window sizes, and the loop point can't be seen. The test does catch a picture that doesn't loop.
+- Clicks and right-clicks reach the cards through the sand.
+- One fix: the sand used to freeze while it faded out. Now it keeps drifting until it's gone.
+
+**A person still has to judge how it looks: please watch `index.html?sandstorm` once.**
+
+Your answers needed (Claude asked in the chat):
+- Should a buff unit lift itself too? (Now: no, like the reference. One buff in the storm: the others 2, the buff unit 1.)
+- "Every faction will have a different design": does that mean each faction has its own weather picture?
+- A second weather on the same row can't be played while the first is there. OK? (The reference lets you play it and
+  throws it straight in the discard pile, which wastes the card.)
+
 ## What was finished (one commit each, oldest first)
 1. **The game loop** (from 2026-10-28, now committed): coin toss, redraw, turns, passing, rounds, lives,
    the AI, the end screen, hot-seat (`index.html?hotseat`), card animations, the 22-unit deck rules, the shuffle.
@@ -105,6 +169,10 @@ All the new commits are on a branch called **`milestone-1`**, not on `main`.
 - Match rules (2026-10-28/29): written in `docs/rules.md` sections 4–7
 - Deck rules (2026-10-29): the player picks from all the cards they own; **at least 22 unit cards, at most 10
   special cards**, no largest size; the leader has its own slot (`MIN_UNITS`, `MAX_SPECIALS` in `deck.js`)
+- A card's power (2026-10-31, `powerOf` in `abilities.js`), in this order: weather drops it to 1, each other buff unit
+  in the row adds +1, a horn doubles the result
+- Summon (2026-10-31, not committed yet): it plays every card with the same group from your **hand and your deck**.
+  It's still one move with one sound, and those cards don't use their own ability. Like the reference's Muster.
 - Multiplayer-ready engine (2026-10-29): all randomness from the match's seed (`random.js`); card ids counted
   per match. Online, only the moves need to be sent.
 - Milestones (2026-10-28): **1** = a full match with the default deck (**done** 2026-10-29).
@@ -125,11 +193,13 @@ All the new commits are on a branch called **`milestone-1`**, not on `main`.
   after the coin, the discard pile view, the redraw rule, `docs/rules.md` 4–7, the Give up and auto-pass fixes
 
 ## Later, from the reference
-- Sounds for actions, music with an on/off button (our own audio files, not YouTube)
+- Music with an on/off button (our own audio files, not YouTube; goes in `game/assets/audio/music/`)
 - Keyboard: Space = pass, and more, using `e.key`
 
 ## Reminder
 From the reference (The Witcher 3 art): `game/assets/board/boardvd.jpg` (the board in use) and the 3 row icons in
 `game/assets/icons/` (`card_row_close.png`, `card_row_ranged.png`, `card_row_siege.png`), and the test
 picture `game/assets/sm/lyria_rivia_caldwell.jpg` (on the Swordsman).
+Also from the reference, byte for byte: all 10 sounds in `game/assets/audio/sounds/` (`card`, `common1`, `common2`,
+`common3`, `explaining`, `pass`, `round1_start`, `round_win`, `turn_me`, `turn_op`).
 Fine for class; replace them before publishing.

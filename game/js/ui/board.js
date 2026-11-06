@@ -5,7 +5,7 @@
 // Also here: sortHand (the order you see your hand in) and holdToConfirm, for the board's buttons (Pass, Give up).
 import { createCardElement } from "./card-factory.js";
 import { ROWS } from "../core/cards.js";
-import { powerOf, other } from "../core/abilities.js";
+import { powerOf, other, weatherOn } from "../core/abilities.js";
 import { isAllowed, rowScore, totalScore } from "../core/game.js";
 
 export function renderBoard(match, view) {
@@ -18,6 +18,7 @@ export function renderBoard(match, view) {
 			setText(`${place}-${row}-score`, rowScore(match, seat, row));
 			// The slot beside the row: the horn, if one was played there.
 			showCards(`${place}-${row}-special`, player.horns[row] ? [player.horns[row]] : []);
+			showWeather(match, place, row);
 		}
 		setText(`${place}-total`, totalScore(match, seat));
 
@@ -102,11 +103,22 @@ function showCards(zoneId, cards) {
 	document.getElementById(zoneId).replaceChildren(...cards.map((card) => createCardElement(card)));
 }
 
-// A row's cards. Each one shows the power it counts with right now (weather and the horn change it).
+// A row's cards. Each one shows the power it counts with right now (weather, buffs and the horn change it).
 function showRow(match, seat, zoneId, row) {
 	const cards = match[seat].rows[row];
 	const elements = cards.map((card) => createCardElement(card, powerOf(match, card, seat)));
 	document.getElementById(zoneId).replaceChildren(...elements);
+}
+
+// The weather picture on a row: its two strips, under and over the cards (css/weather.css).
+// data-weather picks the picture. It stays after the weather ends, so the picture can fade out.
+function showWeather(match, place, row) {
+	const card = weatherOn(match, row);
+	for (const strip of ["weather", "dust"]) {
+		const el = document.getElementById(`${place}-${row}-${strip}`);
+		el.classList.toggle("active", Boolean(card));
+		if (card) el.dataset.weather = card.ability;
+	}
 }
 
 function setText(id, text) {

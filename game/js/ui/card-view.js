@@ -5,6 +5,7 @@
 // A click anywhere, a right-click away from the cards, or Esc closes it. The look is in css/card.css.
 import { createCardElement, getCardData } from "./card-factory.js";
 import { ABILITIES } from "../core/abilities.js";
+import { playSound } from "./audio.js";
 
 const ROW_NAMES = { close: "Close combat", ranged: "Ranged", siege: "Siege" };
 const view = document.getElementById("card-view");
@@ -93,7 +94,9 @@ function step(direction) {
 	showCurrent();
 }
 
+// Shows the current card, with its sound: every time the view opens or goes to another card, yours or your opponent's.
 function showCurrent() {
+	playSound("explaining");
 	const card = cards[index];
 	const big = createCardElement(card);
 	big.classList.add("big");

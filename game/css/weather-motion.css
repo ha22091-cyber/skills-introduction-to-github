@@ -1,0 +1,106 @@
+/*
+  THE SANDSTORM IN MOTION: instead of one still picture, layers of sand drift across the row at different speeds, so
+  the clouds keep changing shape. Only the layers move (transform), which is cheap for the browser.
+  TO GO BACK TO THE STILL PICTURE: delete the line that links this file in index.html.
+  FASTER OR SLOWER WIND: change the seconds in animation-duration below (fewer seconds = faster).
+
+  How a layer loops: the drift pictures (assets/weather/sandstorm-drift*.png, made from your pictures) join up with
+  themselves, 750 wide. A layer is the row's width plus one picture, and it slides by exactly one picture. Then it
+  jumps back, and because the picture repeats, the jump can't be seen.
+  (prefers-reduced-motion: players who asked their computer for less motion get the still picture.)
+*/
+@media (prefers-reduced-motion: no-preference) {
+	.row-weather[data-weather="sandstorm"] {
+		background: none;
+		/* The layers fade out at the two ends of the row, instead of being cut off. */
+		mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+	}
+
+	.row-dust[data-weather="sandstorm"] {
+		mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+	}
+
+	.row-weather[data-weather="sandstorm"]::before,
+	.row-weather[data-weather="sandstorm"]::after,
+	.row-dust[data-weather="sandstorm"]::before {
+		--tile: calc(750 * var(--px));
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: calc(950 * var(--px) + var(--tile));
+		background-size: var(--tile) 100%;
+		background-repeat: repeat-x;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
+		will-change: transform;
+	}
+
+	/* Under the cards: the dense sand, slow. */
+	.row-weather[data-weather="sandstorm"]::before {
+		background-image: url("../assets/weather/sandstorm-drift.png");
+		opacity: 0.75;
+		animation-name: storm-drift;
+		animation-duration: 25s;
+	}
+
+	/* Under the cards: the same sand, mirrored and faster. The two sliding over each other make the clouds change. */
+	.row-weather[data-weather="sandstorm"]::after {
+		background-image: url("../assets/weather/sandstorm-drift.png");
+		opacity: 0.6;
+		animation-name: storm-drift-mirrored;
+		animation-duration: 15s;
+	}
+
+	/* Over the cards: the light sand, fastest, with slow gusts. Thin enough to keep the cards readable. */
+	.row-dust[data-weather="sandstorm"]::before {
+		background-image: url("../assets/weather/sandstorm-drift-light.png");
+		animation-name: storm-drift, storm-gust;
+		animation-duration: 7s, 5s;
+		animation-timing-function: linear, ease-in-out;
+		animation-direction: normal, alternate;
+	}
+
+	/* The two rows don't move in step, or the top and bottom of the board would look like copies. */
+	.row-weather[id^="op-"][data-weather="sandstorm"]::before {
+		animation-delay: -11s;
+	}
+
+	.row-weather[id^="op-"][data-weather="sandstorm"]::after {
+		animation-delay: -6s;
+	}
+
+	.row-dust[id^="op-"][data-weather="sandstorm"]::before {
+		animation-delay: -3s, -2s;
+	}
+
+	/* The wind blows from left to right. The layers keep moving while the storm fades out. Once a strip is invisible,
+	   the browser stops drawing it, so they cost nothing for the rest of the match. */
+	@keyframes storm-drift {
+		from {
+			transform: translateX(calc(-1 * var(--tile)));
+		}
+		to {
+			transform: translateX(0);
+		}
+	}
+
+	@keyframes storm-drift-mirrored {
+		from {
+			transform: translateX(calc(-1 * var(--tile))) scaleX(-1);
+		}
+		to {
+			transform: translateX(0) scaleX(-1);
+		}
+	}
+
+	@keyframes storm-gust {
+		from {
+			opacity: 0.3;
+		}
+		to {
+			opacity: 0.65;
+		}
+	}
+}
