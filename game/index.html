@@ -5,29 +5,25 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Age of Mythology</title>
 	<link rel="stylesheet" href="css/style.css">
-	<!-- Design around the game frame (css/frame-design.css). Delete this one line to get plain black bars back. -->
-	<link rel="stylesheet" href="css/frame-design.css">
 	<link rel="stylesheet" href="css/board.css">
 	<link rel="stylesheet" href="css/card.css">
 	<link rel="stylesheet" href="css/match.css">
 	<link rel="stylesheet" href="css/weather.css">
 	<!-- The sandstorm in motion (css/weather-motion.css). Delete this one line to get the still picture back. -->
 	<link rel="stylesheet" href="css/weather-motion.css">
+	<link rel="stylesheet" href="css/deck-builder.css">
+	<link rel="stylesheet" href="css/picker.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
 <body>
-   <nav id="top-nav">
-      <a href="how-to-play.html">how to play</a>
-      <a href="codex.html"> codex </a>
-   </nav>
 	<!-- The game frame: always 16:9, scaled to fit the window (see style.css). Every screen and the board go inside it. -->
 	<main id="game">
 
 		<!-- BOARD SCREEN: the match. The board picture is the background, and each "zone" sits on one of its slots
 		     (positions in css/board.css). "op" = the opponent (top half), "me" = you (bottom half): these are places
 		     on the screen. Which player (seat p1 or p2) sits in each is up to js/ui/match-flow.js. -->
-		<section id="board-screen" class="screen">
+		<section id="board-screen" class="screen" hidden>
 
 			<!-- Weather under the cards: one strip per row (css/weather.css). They come first in the page, so everything
 			     else on the board is drawn over them. -->
@@ -101,6 +97,52 @@
 
 		</section>
 
+		<!-- DECK BUILDER SCREEN: build a deck from your card collection and play it (js/ui/deck-builder.js,
+		     css/deck-builder.css). Laid out like the reference's deck screen: collection left, your deck right,
+		     the faction on top, the leader, stats and Start game in the middle. -->
+		<section id="deck-builder-screen" class="screen">
+
+			<!-- The top: the two panels' titles at the sides; in the middle the faction (shield, name, its perk) and
+			     Change Faction, which opens the picker (js/ui/picker.js). -->
+			<header id="deck-builder-header">
+				<h2 class="deck-builder-title">Card Collection</h2>
+				<div id="deck-builder-faction">
+					<h1><span class="faction-shield" id="deck-builder-shield"></span><span id="deck-builder-faction-name"></span></h1>
+					<p id="deck-builder-faction-description"></p>
+					<button class="deck-builder-option" id="deck-builder-change-faction">Change Faction</button>
+				</div>
+				<h2 class="deck-builder-title">Cards in Deck</h2>
+			</header>
+
+			<!-- Collection: the cards of your faction and the neutral ones, each shown once with how many copies are
+			     left at the bottom. A card with none left disappears. -->
+			<div id="deck-builder-bank" class="deck-panel-cards"></div>
+
+			<!-- The middle: the leader (click it to choose another), the live stats, Start game. -->
+			<div id="deck-builder-center">
+				<p class="deck-builder-label">Leader</p>
+				<div id="deck-builder-leader-card"></div>
+
+				<!-- Live stats, the reference's 4 (Hero Cards pending: no hero card type exists yet, docs/rules.md
+				     section 3). Icons: assets/icons/deck_stats_*.png, from the reference. -->
+				<div id="deck-builder-stats">
+					<p class="stat-label">Total cards in deck</p>
+					<p id="deck-builder-total" class="stat-value stat-count"></p>
+					<p class="stat-label">Number of Unit Cards</p>
+					<p id="deck-builder-units" class="stat-value stat-unit"></p>
+					<p class="stat-label">Special Cards</p>
+					<p id="deck-builder-specials" class="stat-value stat-special"></p>
+					<p class="stat-label">Total Unit Card Strength</p>
+					<p id="deck-builder-strength" class="stat-value stat-strength"></p>
+				</div>
+
+				<button id="deck-builder-start">Start game</button>
+			</div>
+
+			<!-- Your deck: whatever is in `draft` right now (js/ui/deck-builder.js), skipping anything at 0 copies. -->
+			<div id="deck-builder-deck" class="deck-panel-cards"></div>
+		</section>
+
 		<!-- MATCH SCREENS: drawn over the board when the match needs them (js/ui/match-flow.js, css/match.css). -->
 
 		<!-- The coin toss, before round 1 (js/ui/coin-toss.js). -->
@@ -130,7 +172,10 @@
 			<h2 id="end-title"></h2>
 			<p id="end-text"></p>
 			<table id="end-rounds"></table>
-			<button class="overlay-button" id="play-again">Play again</button>
+			<div class="coin-buttons">
+				<button class="overlay-button" id="play-again">Play again</button>
+				<button class="overlay-button" id="end-change-deck">Change deck</button>
+			</div>
 		</div>
 
 		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). -->
@@ -139,6 +184,18 @@
 				<div id="banner-title"></div>
 				<div id="banner-text"></div>
 			</div>
+		</div>
+
+		<!-- THE PICKER: a big chooser over the whole screen, like the reference's carousel - the faction and the leader
+		     in the deck builder (js/ui/picker.js, css/picker.css). -->
+		<div id="picker" hidden>
+			<h2 id="picker-title"></h2>
+			<div id="picker-row"></div>
+			<div id="picker-info">
+				<h3 id="picker-name"></h3>
+				<p id="picker-text"></p>
+			</div>
+			<p id="picker-hint">Click the middle one to choose · click a side one, or ← →, to look · Esc to close</p>
 		</div>
 
 		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does.

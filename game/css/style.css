@@ -52,18 +52,3 @@ body {
 [hidden] {
 	display: none !important;
 }
-
-/* Small links in the top corner (looks only for now; they'll switch screens later).
-   "fixed" takes them out of the page layout, so they don't push the game frame down. */
-#top-nav {
-	position: fixed;
-	top: 8px;
-	left: 12px;
-	z-index: 10;
-	display: flex;
-	gap: 16px;
-}
-
-#top-nav a {
-	color: var(--color-sand);
-}

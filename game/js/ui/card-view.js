@@ -41,7 +41,8 @@ export function setupCardView() {
 			openCardView(all, all.length - 1, pile.label);
 			return;
 		}
-		const zoneCards = [...el.parentElement.children].map(getCardData);
+		// Hidden cards (a deck builder card with no copies left) aren't on the screen, so they're skipped.
+		const zoneCards = [...el.parentElement.children].filter((c) => !c.hidden).map(getCardData);
 		openCardView(zoneCards, zoneCards.indexOf(card));
 	});
 	document.addEventListener("click", hideCardView);

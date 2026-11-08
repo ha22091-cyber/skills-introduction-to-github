@@ -25,6 +25,7 @@
 ## 4. Starting a match
 **The deck**
 - A player builds their deck from all the cards they own. There is no largest deck size.
+- You own a fixed number of copies of each card. A deck can't hold more copies of a card than you own.
 - A deck needs **at least 22 unit cards**.
 - A deck can have **at most 10 special cards** (horns, weather).
 - The leader is not part of the deck. It has its own slot.

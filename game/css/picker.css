@@ -1,0 +1,174 @@
+/*
+  THE PICKER (js/ui/picker.js): a big chooser over the whole game frame, like the reference's carousel. Five places
+  in a row, the middle one biggest and lit, what it is written out under it. Used by the deck builder for the
+  faction and the leader. Above the windows (70) and banners (80), under the card view (100).
+*/
+#picker {
+	position: absolute;
+	inset: 0;
+	z-index: 90;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(30 * var(--px));
+	background: rgba(4, 4, 6, 0.9);
+	animation: picker-in 0.15s ease-out;
+}
+
+@keyframes picker-in {
+	from {
+		opacity: 0;
+	}
+}
+
+#picker-title {
+	margin: 0;
+	font-size: calc(34 * var(--px));
+	font-weight: normal;
+	letter-spacing: calc(1 * var(--px));
+	color: #dedede;
+}
+
+/* The row of 5 places. A place's size is the size of what's in it: cards and faction cards both read --card-w and
+   --card-h (in design pixels, like card.css), so one rule per place sizes either. */
+#picker-row {
+	align-self: stretch;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(36 * var(--px));
+}
+
+.picker-slot {
+	flex: none;
+}
+
+#picker .picker-slot.middle > * {
+	--card-w: 300;
+	--card-h: 429;
+	box-shadow: 0 0 calc(40 * var(--px)) rgba(218, 165, 32, 0.85);
+	border-color: goldenrod;
+}
+
+#picker .picker-slot.near > * {
+	--card-w: 230;
+	--card-h: 329;
+}
+
+#picker .picker-slot.far > * {
+	--card-w: 180;
+	--card-h: 257;
+}
+
+/* An empty place (before the first choice, after the last): keeps its width so the middle stays in the middle. */
+.picker-slot:empty.near {
+	width: calc(230 * var(--px));
+}
+
+.picker-slot:empty.far {
+	width: calc(180 * var(--px));
+}
+
+/* The side ones are dimmer, and light up under the mouse: clicking one brings it to the middle. */
+.picker-slot.near > *,
+.picker-slot.far > * {
+	filter: brightness(0.6);
+	cursor: pointer;
+	transition: filter 0.12s;
+}
+
+.picker-slot.near > *:hover,
+.picker-slot.far > *:hover {
+	filter: brightness(0.95);
+}
+
+.picker-slot.middle > * {
+	cursor: pointer;
+}
+
+/* What the middle one is: its name and what it does. Like the reference's description box under its carousel. */
+#picker-info {
+	width: calc(620 * var(--px));
+	min-height: calc(110 * var(--px));
+	padding: calc(14 * var(--px)) calc(24 * var(--px));
+	border-top: calc(1.5 * var(--px)) solid rgba(255, 255, 255, 0.34);
+	border-bottom: calc(1.5 * var(--px)) solid rgba(255, 255, 255, 0.34);
+	background: rgba(20, 20, 20, 0.95);
+	text-align: center;
+}
+
+#picker-name {
+	margin: 0 0 calc(8 * var(--px));
+	font-size: calc(26 * var(--px));
+	color: var(--color-sand);
+}
+
+#picker-text {
+	margin: 0;
+	font-size: calc(19 * var(--px));
+	line-height: 1.4;
+	color: #c8bba5;
+}
+
+#picker-hint {
+	margin: 0;
+	font-size: calc(15 * var(--px));
+	color: #777;
+}
+
+/* ---------- A faction, drawn as a card (the picker, and the shield in the deck builder's title) ---------- */
+
+/* A faction "card": the same shape as a card, its shield in the middle, its name at the bottom. */
+.faction-card {
+	--card-w: 180;
+	--card-h: 257;
+	--u: calc(var(--card-w) * var(--px) / 100);
+	position: relative;
+	width: calc(var(--card-w) * var(--px));
+	height: calc(var(--card-h) * var(--px));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(10 * var(--u));
+	border: calc(1.5 * var(--u)) solid #c9a45c;
+	border-radius: calc(5 * var(--u));
+	background:
+		radial-gradient(circle at 50% 38%, rgba(212, 167, 90, 0.22), transparent 62%),
+		linear-gradient(160deg, #2c2116, #0d0905 80%);
+	box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.7);
+}
+
+.faction-card .faction-shield {
+	--shield-w: calc(56 * var(--u));
+}
+
+.faction-card-name {
+	padding: 0 calc(6 * var(--u));
+	font-size: calc(11 * var(--u));
+	font-weight: bold;
+	line-height: 1.15;
+	text-align: center;
+	color: var(--color-sand);
+}
+
+/* The shield: a placeholder in code (no picture yet) with the faction's first letter. Your shield pictures can
+   replace it later:  .faction-shield[data-faction="jinn"] { background: url("../assets/...") center / contain; } */
+.faction-shield {
+	--shield-w: calc(44 * var(--px));
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: var(--shield-w);
+	height: calc(var(--shield-w) * 1.18);
+	padding-bottom: calc(var(--shield-w) * 0.16);
+	clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
+	background:
+		radial-gradient(circle at 35% 25%, rgba(255, 243, 214, 0.75), transparent 55%),
+		linear-gradient(#d4a75a, #6b4b1f);
+	color: #1a120a;
+	font-size: calc(var(--shield-w) * 0.5);
+	font-weight: bold;
+	line-height: 1;
+}

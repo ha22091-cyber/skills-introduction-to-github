@@ -12,6 +12,8 @@ const SOUND_FILES = [
 	"round1_start", // round 1 starts
 	"round_win", // a player at this screen wins a round
 	"turn_me", "turn_op", // your turn, the opponent's turn
+	"menu_buy", // deck builder: a card goes from the collection into your deck
+	"discard", // deck builder: a card goes from your deck back to the collection
 ];
 
 // Which sound a card makes when it's played, by its row.

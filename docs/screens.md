@@ -29,6 +29,16 @@ that is shown or hidden, so fullscreen and music never get interrupted by a page
 | Lobby | Create match / join match | Multiplayer only. |
 | Deck builder, Codex, Leaderboard | | Required features, built after the demo. |
 
+## Current state (2026-11-04)
+
+Still no Title or Main menu. `index.html` opens straight on the **deck builder** (`docs/deck-builder.md`); its
+**Start game** button starts a match and switches to the board; the end screen's **Change deck** comes back to it.
+The old links at the top of the page (how to play, codex) are gone: the mode screen (Title → Main menu) will
+replace them. `index.html?hotseat` / `?sandstorm` skip the deck
+builder entirely, for fast testing. The screen system itself (`js/ui/screens.js`, `showScreen(id)`) is built and
+already used by these two screens, so adding Title and Main menu later is just adding more `.screen` sections -
+nothing about the deck builder or the board needs to change for that.
+
 ## Demo first (playable version)
 
 The first goal is a playable demo. The rest of the flow is added around it later.

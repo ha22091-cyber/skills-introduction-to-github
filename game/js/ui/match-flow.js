@@ -51,10 +51,17 @@ export function setupMatchFlow() {
 	});
 }
 
-export async function startMatch() {
+// playerDeck: your deck for this match (from the deck builder). Left out, it reuses whichever deck you last
+// played with (DEFAULT_DECK the first time) - so "Play again" on the end screen keeps your deck without the
+// deck builder having to call startMatch itself. The opponent (the AI, or Player 2 in hot-seat) always plays
+// DEFAULT_DECK for now: only your own deck is choosable until multiplayer picks a deck for the other side too.
+let currentDeck = DEFAULT_DECK;
+
+export async function startMatch(playerDeck) {
+	if (playerDeck) currentDeck = playerDeck;
 	const names = hotseat ? { p1: "Player 1", p2: "Player 2" } : { p1: "You", p2: "Opponent" };
 	game.match = newMatch({
-		p1: { name: names.p1, deck: DEFAULT_DECK },
+		p1: { name: names.p1, deck: currentDeck },
 		p2: { name: names.p2, deck: DEFAULT_DECK },
 	});
 	// Open index.html?sandstorm to try the weather right away: you're dealt the storm and some ranged units.

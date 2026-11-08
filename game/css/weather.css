@@ -39,11 +39,12 @@
 	background: url("../assets/weather/sandstorm.png") bottom / 100% 100% no-repeat;
 }
 
-/* FREEZE (close rows) and RAIN (siege rows): plain colors, until they have their own pictures. */
-.row-weather[data-weather="freeze"] {
-	background: linear-gradient(to top, rgba(175, 220, 255, 0.6), rgba(175, 220, 255, 0) 80%);
+/* SUNSTROKE (close rows) */
+.row-weather[data-weather="sunstroke"] {
+	background: url("../assets/weather/sunstroke.png") bottom / 100% 100% no-repeat;
 }
 
+/* RAIN (siege rows) */
 .row-weather[data-weather="rain"] {
-	background: linear-gradient(to top, rgba(45, 65, 100, 0.7), rgba(45, 65, 100, 0) 80%);
+	background: url("../assets/weather/rain.png") bottom / 100% 100% no-repeat;
 }

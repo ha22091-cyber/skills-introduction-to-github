@@ -23,7 +23,7 @@ const ABILITY_ICONS = {
 	steal: null,
 	horn: null,
 	buff: null,
-	freeze: null,
+	sunstroke: null,
 	sandstorm: null,
 	rain: null,
 };
@@ -31,7 +31,7 @@ const ABILITY_ICONS = {
 // What a card shows while its ability has no icon yet.
 const ABILITY_PLACEHOLDERS = {
 	summon: "👥", revive: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
-	buff: "💪", freeze: "❄️", sandstorm: "🌪️", rain: "🌧️",
+	buff: "💪", sunstroke: "🥵", sandstorm: "🌪️", rain: "🌧️",
 };
 
 // Remembers which card each element shows, so the card view knows what was right-clicked.

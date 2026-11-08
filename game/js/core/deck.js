@@ -1,18 +1,22 @@
 // Decks: which cards a player brings to a match, and what every deck needs (build, shuffle, draw).
 // Data and logic only, no HTML, like everything in core/.
 import { CARDS } from "./cards.js";
+import { FACTIONS } from "./factions.js";
 import { createCard } from "./create-card.js";
 import { randomInt } from "./random.js";
 
 // THE DECK RULES (docs/rules.md, section 4), the same as Gwent's. There's no largest deck: the player picks
-// from all the cards they own. The leader doesn't count, it has its own slot.
+// from all the cards they own, and never more copies of a card than its `count` in cards.js.
+// The leader doesn't count, it has its own slot.
 export const MIN_UNITS = 22; // at least this many unit cards
 export const MAX_SPECIALS = 10; // at most this many special cards (horns, weather)
 
 // A deck list: a leader, plus card id -> number of copies. The deck builder will make these later.
-// THE DEFAULT DECK (milestone 1): both players use it. 26 units + 5 specials, with every ability a card has
+// THE DEFAULT DECK (milestone 1): both players use it. 26 units + 9 specials, with every ability a card has
 // so far: Spy (Informant), Horn (War Horn), Reveal (Falconer), Summon (Ghoul), Buff (War Drummer, Battle Poet,
-// Siege Master) and the weather (Freeze, Sandstorm, Rain).
+// Siege Master) and the weather (Sunstroke, Sandstorm, Rain). The weather cards sit above their usual 1 copy
+// (specials are capped at MAX_SPECIALS, so Sunstroke gets 2 and War Horn stays at 2 to leave room) so a hand is
+// likely to have one while we're testing their row animations; drop them back to 1 once that's done.
 export const DEFAULT_DECK = {
 	name: "Default deck",
 	leader: "scheherazade", // shown only: leader abilities come with factions (milestone 2)
@@ -20,7 +24,7 @@ export const DEFAULT_DECK = {
 		informant: 2, war_horn: 2, falconer: 2, swordsman: 3, ghoul: 3,
 		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
 		war_drummer: 1, battle_poet: 2, siege_master: 1,
-		freeze: 1, sandstorm: 1, rain: 1,
+		sunstroke: 2, sandstorm: 3, rain: 3,
 	},
 };
 
@@ -28,8 +32,15 @@ export const DEFAULT_DECK = {
 // deck is fine. The engine checks every deck before a match starts; the deck builder will show these as warnings.
 export function checkDeck(deckList) {
 	const problems = [];
+	// A deck with a faction (the deck builder's) holds only that faction's cards and neutral ones. A deck
+	// without one (DEFAULT_DECK) isn't checked for this.
+	const faction = deckList.faction;
+	if (faction && !FACTIONS[faction]) problems.push(`there is no faction "${faction}" in factions.js`);
+	const otherFaction = (card) => faction && card.faction !== "neutral" && card.faction !== faction;
+
 	const leader = CARDS[deckList.leader];
 	if (!leader || leader.type !== "leader") problems.push(`"${deckList.leader}" is not a leader card in cards.js`);
+	else if (otherFaction(leader)) problems.push(`the leader "${leader.name}" belongs to another faction`);
 
 	let units = 0;
 	let specials = 0;
@@ -40,6 +51,10 @@ export function checkDeck(deckList) {
 		else if (card.type === "unit") units += copies;
 		else if (card.type === "special") specials += copies;
 		else problems.push(`"${card.name}" is a leader: it goes in the leader slot, not in the deck`);
+		if (card && card.type !== "leader" && copies > card.count) {
+			problems.push(`it has ${copies} "${card.name}" cards, but you only own ${card.count}`);
+		}
+		if (card && otherFaction(card)) problems.push(`"${card.name}" belongs to another faction`);
 	}
 	if (units < MIN_UNITS) problems.push(`it needs at least ${MIN_UNITS} unit cards (it has ${units})`);
 	if (specials > MAX_SPECIALS) problems.push(`it can have at most ${MAX_SPECIALS} special cards (it has ${specials})`);

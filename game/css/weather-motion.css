@@ -103,4 +103,215 @@
 			opacity: 0.65;
 		}
 	}
+
+	/*
+	  RAIN IN MOTION: back to the flipbook (you said the crossfade didn't look right): 3 real frames
+	  (assets/weather/rain-sprite.png) flipped through with steps(), not a scroll.
+	*/
+	.row-weather[data-weather="rain"] {
+		background: none;
+		mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+	}
+
+	.row-dust[data-weather="rain"] {
+		mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+	}
+
+	.row-weather[data-weather="rain"]::before,
+	.row-weather[data-weather="rain"]::after,
+	.row-dust[data-weather="rain"]::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-image: url("../assets/weather/rain-sprite.png");
+		background-repeat: no-repeat;
+		background-size: calc(var(--w) * var(--px)) calc(var(--h) * var(--px) * 3);
+		animation-name: rain-flip;
+		animation-timing-function: steps(3);
+		animation-iteration-count: infinite;
+		will-change: background-position;
+	}
+
+	/* Under the cards: the rain itself. */
+	.row-weather[data-weather="rain"]::before {
+		opacity: 0.85;
+		animation-duration: 0.9s;
+	}
+
+	/* Under the cards: the same frames, mirrored and slower, so the two copies don't fall in lockstep. */
+	.row-weather[data-weather="rain"]::after {
+		opacity: 0.5;
+		transform: scaleX(-1);
+		animation-duration: 1.4s;
+	}
+
+	/* Over the cards: thin and bright, so it reads as mist instead of hiding the cards. */
+	.row-dust[data-weather="rain"]::before {
+		opacity: 0.35;
+		filter: brightness(1.5);
+		animation-duration: 0.7s;
+	}
+
+	/* The two rows don't fall in step, or the top and bottom of the board would look like copies. */
+	.row-weather[id^="op-"][data-weather="rain"]::before {
+		animation-delay: -0.3s;
+	}
+
+	.row-weather[id^="op-"][data-weather="rain"]::after {
+		animation-delay: -0.6s;
+	}
+
+	.row-dust[id^="op-"][data-weather="rain"]::before {
+		animation-delay: -0.2s;
+	}
+
+	@keyframes rain-flip {
+		from {
+			background-position-y: 0;
+		}
+		to {
+			background-position-y: calc(-3 * var(--h) * var(--px));
+		}
+	}
+
+	/*
+	  SUNSTROKE IN MOTION: 3 real photos crossfading into each other (three layers - the row's own background,
+	  ::before, ::after - one photo each, a third of a cycle out of phase, css/weather-motion.css has the full
+	  story) with a slow side-to-side pan on top (each photo sized 130% wide so there's room to pan within it) -
+	  the crossfade alone barely reads as motion since the 3 photos look similar; the pan is what sells it as
+	  alive, the same job the sand's sliding clouds do.
+
+	  IMPORTANT, and the reason every selector here starts with ".active": board.js leaves data-weather="sunstroke"
+	  on the row after the weather ends, on purpose, so the LAST picture can fade out (see board.js's comment) -
+	  the fading itself is opacity + transition on .row-weather/.row-dust in weather.css, controlled by the
+	  .active class. A CSS animation on the same element's opacity always overrides a transition, so without
+	  ".active" in these selectors the crossfade would keep running forever and the fade-out would never be seen
+	  (this is exactly what happened before .active was added here). Gating on ".active" means the animation
+	  itself stops the moment the weather ends, handing opacity back to the normal transition, the same way the
+	  sand's drift never fights its own fade-out (it only ever animates transform, never opacity).
+	*/
+	.row-weather.active[data-weather="sunstroke"],
+	.row-dust.active[data-weather="sunstroke"] {
+		mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+	}
+
+	.row-weather.active[data-weather="sunstroke"] {
+		animation-name: weather-crossfade;
+		animation-duration: 7.5s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+		will-change: opacity, background-position;
+		background-image: url("../assets/weather/sunstroke.png");
+		background-size: 130% 100%;
+		animation-delay: 0s;
+	}
+
+	.row-weather.active[data-weather="sunstroke"]::before,
+	.row-weather.active[data-weather="sunstroke"]::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-size: 130% 100%;
+		animation-name: weather-crossfade;
+		animation-duration: 7.5s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+		will-change: opacity, background-position;
+	}
+
+	.row-weather.active[data-weather="sunstroke"]::before {
+		background-image: url("../assets/weather/sunstroke-2.png");
+		animation-delay: -2.5s;
+	}
+
+	.row-weather.active[data-weather="sunstroke"]::after {
+		background-image: url("../assets/weather/sunstroke-3.png");
+		animation-delay: -5s;
+	}
+
+	.row-dust.active[data-weather="sunstroke"] {
+		background-image: url("../assets/weather/sunstroke.png");
+		background-size: 130% 100%;
+		filter: brightness(1.5);
+		animation-name: weather-crossfade-dust;
+		animation-duration: 5s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+		animation-delay: 0s;
+		will-change: opacity, background-position;
+	}
+
+	.row-dust.active[data-weather="sunstroke"]::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-size: 130% 100%;
+		filter: brightness(1.5);
+		background-image: url("../assets/weather/sunstroke-2.png");
+		animation-name: weather-crossfade-dust;
+		animation-duration: 5s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+		animation-delay: -2.5s;
+		will-change: opacity, background-position;
+	}
+
+	/* The two rows don't crossfade in step, or the top and bottom of the board would look like copies. */
+	.row-weather.active[id^="op-"][data-weather="sunstroke"] {
+		animation-delay: -1.2s;
+	}
+
+	.row-weather.active[id^="op-"][data-weather="sunstroke"]::before {
+		animation-delay: -3.6s;
+	}
+
+	.row-weather.active[id^="op-"][data-weather="sunstroke"]::after {
+		animation-delay: -6.1s;
+	}
+
+	.row-dust.active[id^="op-"][data-weather="sunstroke"] {
+		animation-delay: -1s;
+	}
+
+	.row-dust.active[id^="op-"][data-weather="sunstroke"]::before {
+		animation-delay: -3.2s;
+	}
+
+	/* Each layer fades in, holds, fades out - at any moment the one on top is finishing its fade while the one
+	   below is starting, so the picture never hard-cuts. It also pans across its (wider than the box) photo and
+	   back, once per cycle - the visible "something is moving" cue the crossfade alone doesn't give. */
+	@keyframes weather-crossfade {
+		0%, 100% {
+			opacity: 0;
+			background-position: 0% center;
+		}
+		16.7% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 1;
+			background-position: 100% center;
+		}
+		66.7% {
+			opacity: 0;
+		}
+	}
+
+	/* The same shape and pan, dimmer at its peak - the dust layer stays thin over the cards instead of hiding them. */
+	@keyframes weather-crossfade-dust {
+		0%, 100% {
+			opacity: 0;
+			background-position: 0% center;
+		}
+		16.7% {
+			opacity: 0.35;
+		}
+		50% {
+			opacity: 0.35;
+			background-position: 100% center;
+		}
+		66.7% {
+			opacity: 0;
+		}
+	}
 }

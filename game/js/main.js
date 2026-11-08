@@ -1,9 +1,13 @@
-// ENTRY POINT: the only script index.html loads. It sets up the screen, then starts a match.
+// ENTRY POINT: the only script index.html loads. It sets up every screen, then shows the deck builder -
+// that's what you're greeted by (docs/screens.md: the Title and Main menu come later, in front of this).
 // The match itself runs in ui/match-flow.js (the screen) and core/game.js (the rules).
 import { setupCardView } from "./ui/card-view.js";
 import { setupPlayCard } from "./ui/play-card.js";
 import { holdToConfirm } from "./ui/board.js";
 import { game, setupMatchFlow, startMatch, doMove } from "./ui/match-flow.js";
+import { setupDeckBuilder } from "./ui/deck-builder.js";
+import { setupPicker } from "./ui/picker.js";
+import { showScreen } from "./ui/screens.js";
 
 console.log("Age of Mythology loaded");
 
@@ -18,6 +22,8 @@ if (location.search.includes("zones")) {
 
 setupPlayCard(game, doMove);
 setupMatchFlow();
+setupPicker();
+setupDeckBuilder();
 
 // Pass and Give up: hold for 3 seconds. Pass = you're done for this round; the opponent keeps playing until they
 // pass too. Give up = you lose the match right away. They're moves like any other, so the engine checks them
@@ -29,4 +35,10 @@ holdToConfirm(document.getElementById("give-up-button"), 3, () => {
 	doMove({ type: "giveUp", seat: game.view.me });
 });
 
-startMatch();
+// Open index.html?hotseat or ?sandstorm to jump straight onto the board with the default deck, skipping the
+// deck builder - the fast loop used to test the board itself. Otherwise you land on the deck builder first,
+// and a match only starts when its Play button is clicked (js/ui/deck-builder.js).
+if (location.search.includes("hotseat") || location.search.includes("sandstorm")) {
+	showScreen("board-screen");
+	startMatch();
+}

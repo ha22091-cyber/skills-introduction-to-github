@@ -92,8 +92,8 @@ export const ABILITIES = {
 	// WEATHER: every weather ability works the same way; only the name and the row are different.
 	// To add one, copy a block and change name, description and weatherRow. (The picture on the row: css/weather.css.)
 	// One weather per row: while it's there, the engine won't let another one on that row be played.
-	freeze: {
-		name: "Freeze",
+	sunstroke: {
+		name: "Sunstroke",
 		description: "Every close-combat card, on both sides, drops to power 1 until the round ends. Buff units in the row still add their +1.",
 		weatherRow: "close",
 		onPlay: weather,

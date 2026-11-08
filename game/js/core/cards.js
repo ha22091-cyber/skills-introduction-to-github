@@ -2,14 +2,15 @@
 // To add a card: copy a block, give it a new id, change the values. Leave a field empty ("") when it doesn't apply.
 // create-card.js checks every card when the game loads (mistakes show in the Console, F12).
 //   name     what players see
-//   faction  the card's faction ("neutral" for now)
+//   faction  a faction id from factions.js (e.g. "jinn"), or "neutral": then every faction can use it
 //   type     "unit" (goes on a row), "leader" (leader slot) or "special" (weather cards)
 //   row      "close", "ranged" or "siege": the row it goes in (this picks its row icon). Empty for leaders and specials
 //   power    a number, like 5. Empty for leaders and specials
 //   ability  an ability id from abilities.js (this picks its ability icon), or empty
 //   group    cards with the same group are "related": Summon brings them all, e.g. "ghouls"
 //   image    the picture's file name in assets/sm/, e.g. "archer.jpg" (about 7:10, like 350 x 500)
-//   count    how many copies the player owns: the most they can put in one deck. Empty for now; the deck builder will use it
+//   count    how many copies the player owns: the most they can put in one deck (the deck builder shows it under
+//            each card). A whole number for units and specials, empty for leaders
 //   quote    a short line under the name in the card view
 // SAMPLE cards: replace them with your own design.
 
@@ -26,7 +27,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "lyria_rivia_caldwell.jpg",
-		count: "",
+		count: 3,
 		quote: "Steel remembers every oath.",
 	},
 	camel_rider: {
@@ -38,7 +39,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "The desert belongs to those who cross it.",
 	},
 	ghoul: {
@@ -50,7 +51,7 @@ export const CARDS = {
 		ability: "summon",
 		group: "ghouls",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "It wears the face of the last traveler it ate.",
 	},
 	archer: {
@@ -62,7 +63,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "One breath. One arrow.",
 	},
 	falconer: {
@@ -74,7 +75,7 @@ export const CARDS = {
 		ability: "reveal",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "My eyes fly higher than any wall.",
 	},
 	roc: {
@@ -86,7 +87,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "",
-		count: "",
+		count: 1,
 		quote: "Its shadow alone can darken a city.",
 	},
 	catapult: {
@@ -98,7 +99,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "Walls are only promises made of stone.",
 	},
 	ifrit: {
@@ -110,7 +111,7 @@ export const CARDS = {
 		ability: "",
 		group: "",
 		image: "",
-		count: "",
+		count: 2,
 		quote: "Born of fire, bound by no lamp.",
 	},
 	informant: {
@@ -122,7 +123,7 @@ export const CARDS = {
 		ability: "spy",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "He sells every secret twice.",
 	},
 
@@ -136,7 +137,7 @@ export const CARDS = {
 		ability: "buff",
 		group: "",
 		image: "",
-		count: "",
+		count: 2,
 		quote: "When the drums speak, the line stands taller.",
 	},
 	battle_poet: {
@@ -148,7 +149,7 @@ export const CARDS = {
 		ability: "buff",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "A verse carries further than any arrow.",
 	},
 	siege_master: {
@@ -160,7 +161,7 @@ export const CARDS = {
 		ability: "buff",
 		group: "",
 		image: "",
-		count: "",
+		count: 2,
 		quote: "Every stone knows where it must fall.",
 	},
 
@@ -174,20 +175,20 @@ export const CARDS = {
 		ability: "horn",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "When it sounds, every blade answers.",
 	},
-	freeze: {
-		name: "Freeze",
+	sunstroke: {
+		name: "Sunstroke",
 		faction: "neutral",
 		type: "special",
 		row: "",
 		power: "",
-		ability: "freeze",
+		ability: "sunstroke",
 		group: "",
 		image: "",
-		count: "",
-		quote: "Even the desert knows cold at night.",
+		count: 3,
+		quote: "By noon, even the shields are too hot to hold.",
 	},
 	sandstorm: {
 		name: "Sandstorm",
@@ -198,7 +199,7 @@ export const CARDS = {
 		ability: "sandstorm",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "No archer can hit what no archer can see.",
 	},
 	rain: {
@@ -210,7 +211,7 @@ export const CARDS = {
 		ability: "rain",
 		group: "",
 		image: "",
-		count: "",
+		count: 3,
 		quote: "Wet ropes, heavy stones, silent catapults.",
 	},
 

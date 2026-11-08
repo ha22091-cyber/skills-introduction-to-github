@@ -1,9 +1,10 @@
 // THE END SCREEN: who won, the score of every round, and Play again. match-flow.js decides the words.
 const overlay = document.getElementById("end-screen");
 
-// match-flow.js calls this once. onPlayAgain starts a new match.
+// match-flow.js calls this once. onPlayAgain starts a new match (with no deck, so it reuses the last one -
+// called with no args on purpose, not the click event addEventListener would otherwise pass it).
 export function setupEndScreen(onPlayAgain) {
-	document.getElementById("play-again").addEventListener("click", onPlayAgain);
+	document.getElementById("play-again").addEventListener("click", () => onPlayAgain());
 }
 
 // result: "victory", "defeat" or "draw" (it picks the title's color in css/match.css).

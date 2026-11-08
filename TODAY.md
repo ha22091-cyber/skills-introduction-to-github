@@ -4,6 +4,84 @@
 **Milestone 1 is finished:** a full match against the AI works, from the coin toss to the end screen, and the
 engine is ready for multiplayer. Claude did all of it while you were away (you asked for this on 2026-10-29).
 
+## New on 2026-11-04: the deck builder, and a sunstroke/rain-animation detour
+Full write-up: `docs/deck-builder.md`. In short:
+- **Sunstroke**: Freeze was renamed/reskinned to Sunstroke (close row, same mechanic), with its own picture and
+  animation (now a crossfade - see the update below). Rain's own look is still unresolved - the pale images you
+  sent (`1-3.png`/`5-7.png`, identical files) look washed out next to the GIF's frames; tell Claude if that's
+  the real look or a bad export.
+- **The screen system exists now** (`js/ui/screens.js`, `showScreen(id)`): the game no longer jumps straight
+  into a match. **You're greeted by the deck builder first.** `index.html?hotseat` / `?sandstorm` still skip
+  straight to the board with the default deck, for fast testing.
+- **The deck builder** (`js/ui/deck-builder.js`, `css/deck-builder.css`): collection panel, deck panel, a leader
+  carousel with its ability written out, live stats with the reference's own icons. Click a card to move a copy.
+  A **Play** button starts a match with whatever deck you're editing. No save/load (removed later the same day,
+  see below) - `js/core/deck-manager.js` has that logic, ready but unused.
+- Faction-agnostic on purpose (every card is still `faction: "neutral"`) - filtering by faction is a small
+  addition once factions exist, not a rewrite.
+- Not built: any multiplayer wiring. `startMatch()` now takes your deck as a parameter instead of hardcoding
+  `DEFAULT_DECK`, specifically so a lobby can plug in two real players' decks later without changing this code -
+  but no lobby, no second deck, nothing multiplayer actually runs yet.
+- **Still missing a Title screen** (your idea: you'll build the HTML/CSS yourself, Claude confirmed one catch -
+  turning on fullscreen needs a tiny bit of JS, since browsers only allow that from a real click, so it's not
+  quite "just HTML," the rest can be). Once it exists, it goes in front of the deck builder the same way.
+
+## Update, later on 2026-11-04: the deck builder's look, and smoother weather
+- The deck builder went through two more passes after you said the first one "wasn't creative": it now sits on
+  the same board picture as the match itself (`assets/board/boardvd.jpg`), the middle column has the same
+  panel border as the two card panels, the leader is a real card with left/right arrows and its ability written
+  out below (not a dropdown), and the stats use the reference's own icons (`assets/icons/deck_stats_*.png`,
+  copied in on request - small gold glyphs, not character art, but still flag before publishing like
+  `boardvd.jpg`). Save/load/delete was then removed again (your call: no database, probably not worth it yet).
+- Rain and Sunstroke's animations were rebuilt, three times. First: the sprite-sheet flipbook (`steps()`) you
+  said looked choppy became a 3-layer crossfade (three photos, each a third of a cycle out of phase). You then
+  said that didn't look animated either - the 3 photos per effect are similar enough that a pure opacity
+  crossfade barely shows. Added a slow side-to-side pan on each layer too (each photo sized 130% wide so there's
+  room to pan within it), so there's an actual visible "something is moving" cue, the same job the sand's
+  sliding clouds do.
+- **Then a real bug, not a look complaint**: you said the weather picture stayed on the board after the round
+  ended. Cause: the crossfade animates `opacity` directly on the row, and a CSS animation always beats the
+  `.active`-controlled fade-out transition in `weather.css` - so once a weather card was ever played, that row's
+  picture would crossfade forever, never actually fading away. The sand never had this (it only animates
+  `transform`, never `opacity`, so its fade-out was never being fought). Fixed for Sunstroke by only applying
+  the crossfade while `.active` is present - the animation itself stops the moment the round ends, handing
+  `opacity` back to the normal fade. **Rain went back to the exact flipbook it had before** (your call - you
+  said Sunstroke's crossfade+pan is good, Rain's wasn't), which never had this bug either (same reason: only
+  `background-position`, never `opacity`).
+- **Still open**: your 3-4 factions. You said Babylonian/Sumerian, Arab, Jinn (the monster/mythological side),
+  and Kurdish - Claude proposed that as a 4-way split and is waiting on your confirmation plus a one-line idea
+  and a passive perk for each (`docs/rules.md` section 8) before building the faction carousel.
+- Hero cards (a 5th deck stat, capped at 2) and a special-card cap change to 5 were both raised, then both
+  deferred/declined - no "hero" card type exists (`docs/rules.md` section 3 still blank), and the special cap
+  stays at 10, matching the deck already built.
+
+## Update, 2026-11-04 (evening): a fixed collection
+- You now own a **fixed number of each card** (`count` in `core/cards.js`; samples for now, change them freely).
+  The deck builder only moves copies between the collection and your deck, so you can't add more than you own.
+- The number sits **at the bottom of each card**, under its name: copies left in the collection, copies in your
+  deck. A collection card with no copies left **disappears**, and comes back when a copy leaves the deck.
+  Details: `docs/deck-builder.md`, "A fixed collection".
+- **Sounds in the deck builder**, like the reference: `card` when the mouse goes onto a card, `menu_buy` when a
+  card goes into your deck, `discard` when it comes out. The two new files are from the reference (see Reminder
+  below). **Nobody has heard them yet: please click a few cards.**
+
+## Update, 2026-11-04 (night): the deck builder looks like the reference's
+Full write-up: `docs/deck-builder.md`, "The reference's layout, factions, and the picker".
+- Same layout as your screenshot: faction shield + name + perk on top, only **Change Faction** under it,
+  "Card Collection" / "Cards in Deck" at the sides, 3 cards across, the stats stacked, **Start game** at the bottom.
+- **Factions exist now** (`core/factions.js`): your 4 (Babylonian & Sumerian, Arab, Jinn, Kurdish), with
+  placeholder perk text and a placeholder gold shield with their first letter. Every card is still neutral, so
+  every faction shows the same cards until you give cards a faction in `cards.js`.
+- **The picker** (`ui/picker.js`): Change Faction, or a click on the leader, opens a big chooser like the
+  reference's carousel. Click the middle one to choose, a side one (or ← →) to look, Esc to close.
+- **Removed**: the links at the top (how to play, codex, deck builder) and the carved-screen decoration in the side
+  bars (`frame-design.css` is no longer linked; the file is still there). The end screen got a **Change deck**
+  button, since the top link was the only way back to the deck builder.
+- Tested in headless Chrome: 53 checks (layout, both pickers, keys, the faction filter, Start game, Change deck)
+  plus screenshots. **Still needs you**: press Enter in the picker with a real keyboard once (a simulated key
+  can't show that the button doesn't reopen it), and tell Claude the real perks/shields when you have them.
+- Not built (your call: later): the mode screen before this one (Single player, Multiplayer, Codex, How to play).
+
 ## Important: the work is on a branch
 All the new commits are on a branch called **`milestone-1`**, not on `main`.
 - To see it: VS Code, bottom-left corner, it says `milestone-1`.
@@ -145,9 +223,10 @@ Your answers needed (Claude asked in the chat):
 - Both leaders are Scheherazade, shown only. Leaders come with factions (milestone 2).
 
 ## Next step when you're back: Step 2, the faction & deck menu
-- **2a:** choose a faction and a ready-made deck, then play. **2b:** create and edit decks (the deck builder).
+- **2a:** choose a faction and a ready-made deck, then play. **2b: done** (2026-11-04) - create and edit decks,
+  faction-agnostic until factions exist (`docs/deck-builder.md`).
 - It comes with leaders (the leader move, once per match) and faction perks.
-- It starts with the **screen system**: one page, one screen shown at a time.
+- The **screen system** now exists (`js/ui/screens.js`): one page, one screen shown at a time.
 - **Claude needs these from you first. They're your design:**
   - your 3–4 **factions**: a name, a one-line idea, and a perk each (`docs/rules.md` section 8);
   - the **leaders** and what each one does (section 9);
@@ -200,6 +279,7 @@ Your answers needed (Claude asked in the chat):
 From the reference (The Witcher 3 art): `game/assets/board/boardvd.jpg` (the board in use) and the 3 row icons in
 `game/assets/icons/` (`card_row_close.png`, `card_row_ranged.png`, `card_row_siege.png`), and the test
 picture `game/assets/sm/lyria_rivia_caldwell.jpg` (on the Swordsman).
-Also from the reference, byte for byte: all 10 sounds in `game/assets/audio/sounds/` (`card`, `common1`, `common2`,
-`common3`, `explaining`, `pass`, `round1_start`, `round_win`, `turn_me`, `turn_op`).
+Also from the reference, byte for byte: all 12 sounds in `game/assets/audio/sounds/` (`card`, `common1`, `common2`,
+`common3`, `explaining`, `pass`, `round1_start`, `round_win`, `turn_me`, `turn_op`, and since 2026-11-04 `menu_buy`,
+`discard`).
 Fine for class; replace them before publishing.
