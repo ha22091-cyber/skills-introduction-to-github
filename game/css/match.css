@@ -260,3 +260,20 @@
 #op-profile .profile-hand.revealed {
 	text-decoration: underline dotted;
 }
+
+/* The warning box (js/ui/warning.js), e.g. "Your deck isn't ready yet". Over everything: the picker (90) and the
+   card view (100) too. */
+#warning {
+	z-index: 110;
+}
+#warning-title {
+	color: #f0c96a;
+}
+#warning-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: calc(28 * var(--px));
+	line-height: 1.5;
+	color: #e8dcc0;
+}

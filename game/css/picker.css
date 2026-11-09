@@ -154,7 +154,7 @@
 }
 
 /* The shield: a placeholder in code (no picture yet) with the faction's first letter. Your shield pictures can
-   replace it later:  .faction-shield[data-faction="jinn"] { background: url("../assets/...") center / contain; } */
+   replace it later:  .faction-shield[data-faction="monsters"] { background: url("../assets/...") center / contain; } */
 .faction-shield {
 	--shield-w: calc(44 * var(--px));
 	flex: none;

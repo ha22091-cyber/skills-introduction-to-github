@@ -198,6 +198,14 @@
 			<p id="picker-hint">Click the middle one to choose · click a side one, or ← →, to look · Esc to close</p>
 		</div>
 
+		<!-- THE WARNING BOX: a message inside the game instead of the browser's alert box, e.g. "Your deck isn't
+		     ready yet" (js/ui/warning.js, css/match.css). -->
+		<div id="warning" class="overlay" hidden>
+			<h2 id="warning-title"></h2>
+			<ul id="warning-list"></ul>
+			<button class="overlay-button" id="warning-ok">OK</button>
+		</div>
+
 		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does.
 		     The arrows (or ← →, or the mouse wheel) go through the cards in the same place
 		     (js/ui/card-view.js, css/card.css). -->

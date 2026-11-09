@@ -54,10 +54,10 @@ the current version; the passes above are its history.
   under the minimum (red), then just the number; specials always show `x / 10`.
 - **Play** is now **Start game**, at the bottom of the middle column.
 
-**Factions** (`core/factions.js`, new): the 4 from your notes (Babylonian & Sumerian, Arab, Jinn, Kurdish), each
-with a `name` and a one-line `description` ("Faction perk: coming soon." until you write the perks). A card belongs
-to a faction through its `faction` field in `cards.js` (`faction: "jinn"`), or to `"neutral"`, which every faction
-can use. Every card and both leaders are still neutral, so every faction sees the same collection for now.
+**Factions** (`core/factions.js`, new): the 4 from your notes, each with a `name` and a one-line `description`
+("Faction perk: coming soon." until you write the perks). Renamed on 2026-11-08 to Old Mesopotamia
+(`mesopotamia`), Arabs (`arabs`), Monsters (`monsters`) and Kurds (`kurds`). A card belongs to a faction through
+its `faction` field in `cards.js` (`faction: "monsters"`), or to `"neutral"`, which every faction can use. Every card and both leaders are still neutral, so every faction sees the same collection for now.
 - The collection shows **this faction's cards and the neutral ones** (`fits(id)` in `ui/deck-builder.js`).
 - Changing faction keeps every neutral card in your deck; cards (and a leader) of another faction leave it.
 - `checkDeck` (`core/deck.js`) also checks it: a deck with a faction can't hold another faction's card or leader.
@@ -212,8 +212,8 @@ today. Two things were done so multiplayer doesn't need a rewrite later, though:
 
 ## Known rough edges
 
-- A deck that breaks a rule still uses the browser's `alert()` box when you press Start game (not a game-style
-  window yet).
+- ~~A deck that breaks a rule still uses the browser's `alert()` box~~ Fixed 2026-11-08: see "The warning box"
+  below.
 - ~~No per-card "copies owned" limit (your decision, 2026-11-03)~~ Changed 2026-11-04: each card now has a
   fixed number of copies you own (see "A fixed collection" above).
 - Only 2 leaders exist so far (both neutral), so the leader picker shows just 2.
@@ -223,3 +223,31 @@ today. Two things were done so multiplayer doesn't need a rewrite later, though:
   pending - no "hero" card type exists yet (`docs/rules.md` section 3 is still blank).
 - The factions' names come from your notes and their perks are placeholders; their real design (a one-line idea
   and a perk each) still goes in `docs/rules.md` section 8, then into `core/factions.js`.
+
+## The warning box (2026-11-08)
+
+**What you saw before:** pressing Start game with a deck that breaks a rule (for example 21 units) showed a box
+from the browser that started with **"127.0.0.1:5500 says"**. That wasn't an error. `127.0.0.1` means "this
+computer", and `5500` is the port (the door number) Live Server uses to serve the game. The browser puts the
+site's address on top of every `alert()` box, so nobody can fake a message from another site. Online it would say
+the game's web address instead.
+
+**Why it was replaced:** it looks like a web page, not a game, and browsers leave fullscreen when an `alert()`
+box opens, which would throw the player out of the game once the Title screen turns fullscreen on.
+
+**How it works now** (`js/ui/warning.js`, the box in `index.html`, the look in `css/match.css`):
+1. `onStart()` in `js/ui/deck-builder.js` asks `checkDeck()` (`js/core/deck.js`) for the deck's problems, a list
+   of sentences like "it needs at least 22 unit cards (it has 21)". An empty list means the deck is fine.
+2. If the list isn't empty, it calls `showWarning(title, lines)`: the title "Your deck isn't ready yet" and one
+   line per problem (with a capital letter). The match doesn't start.
+3. The box uses the same dark `.overlay` as the coin toss and the end screen, on top of everything (z-index 110).
+4. It closes with **OK**, **Enter**, **Esc**, or a click on the dark background. A click on the text keeps it open.
+   Enter is stopped from also "clicking" Start game again (the button still has the keyboard focus), the same
+   trick as the picker.
+
+`showWarning` works from any screen, so other parts of the game can use it later (for example "Couldn't connect"
+in multiplayer). It has no sound; the reference plays a `warning` sound here, if you want one later.
+
+Tested in headless Chrome: a legal deck starts the match with no box; 21 units shows the box with the right line
+and keeps you in the deck builder; OK, Enter, Esc and the background all close it; a click on its title doesn't;
+the browser's `alert()` is never called; changing the faction still works; no errors in the Console.

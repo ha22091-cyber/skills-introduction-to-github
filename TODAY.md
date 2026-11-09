@@ -4,6 +4,22 @@
 **Milestone 1 is finished:** a full match against the AI works, from the coin toss to the end screen, and the
 engine is ready for multiplayer. Claude did all of it while you were away (you asked for this on 2026-10-29).
 
+## New on 2026-11-08: saved to GitHub, the factions renamed
+- Everything is committed and pushed: branch `milestone-1` on GitHub (the repo is private). `main` is still old.
+- The 4 factions have your names now: **Old Mesopotamia** (`mesopotamia`), **Arabs** (`arabs`), **Monsters**
+  (`monsters`), **Kurds** (`kurds`). In `cards.js` write the id: `faction: "mesopotamia"`. Neutral cards
+  (`faction: "neutral"`) go in every faction's deck. Ideas and perks: still to write (`docs/rules.md` section 8).
+- You're writing the Old Mesopotamia cards. Claude is explaining `cards.js` one point at a time (points 1-2 done).
+- **`docs/cards-guide.md`** (new): every field, type, row, faction and ability on one page, plus common mistakes.
+- "Revive" is now called **Resurrection** (`ability: "resurrection"`, your name). Still not finished: the window
+  to pick the card is missing, and it waits on your answers (the guide, section 6).
+- The Ghoul card was deleted, and you took `ghoul: 3` out of the default deck (a placeholder deck): it loads
+  again. The default deck is now 23 units + 10 specials. No card has Summon right now.
+- **The warning box**: a deck that breaks a rule now shows a box inside the game, not the browser's
+  "127.0.0.1:5500 says" box (that was the browser's `alert()`, not an error). `docs/deck-builder.md`, last section.
+- Checked the whole deck builder in headless Chrome: it works. Your Spearman doesn't show up yet because of its
+  `faction` (must be `"mesopotamia"`) - and its `power` must be `1`, not `"1"`.
+
 ## New on 2026-11-04: the deck builder, and a sunstroke/rain-animation detour
 Full write-up: `docs/deck-builder.md`. In short:
 - **Sunstroke**: Freeze was renamed/reskinned to Sunstroke (close row, same mechanic), with its own picture and

@@ -11,17 +11,17 @@ import { randomInt } from "./random.js";
 export const MIN_UNITS = 22; // at least this many unit cards
 export const MAX_SPECIALS = 10; // at most this many special cards (horns, weather)
 
-// A deck list: a leader, plus card id -> number of copies. The deck builder will make these later.
-// THE DEFAULT DECK (milestone 1): both players use it. 26 units + 9 specials, with every ability a card has
-// so far: Spy (Informant), Horn (War Horn), Reveal (Falconer), Summon (Ghoul), Buff (War Drummer, Battle Poet,
-// Siege Master) and the weather (Sunstroke, Sandstorm, Rain). The weather cards sit above their usual 1 copy
-// (specials are capped at MAX_SPECIALS, so Sunstroke gets 2 and War Horn stays at 2 to leave room) so a hand is
-// likely to have one while we're testing their row animations; drop them back to 1 once that's done.
+// A deck list: a leader, plus card id -> number of copies.
+// THE DEFAULT DECK: a PLACEHOLDER, made of sample cards. The deck builder starts with it, the AI plays it, and
+// ?hotseat / ?sandstorm use it. 23 units + 10 specials (the most allowed), with Spy (Informant), Horn (War Horn),
+// Reveal (Falconer), Buff (War Drummer, Battle Poet, Siege Master) and the weather (Sunstroke, Sandstorm, Rain).
+// No Summon card since the Ghoul was removed (2026-11-08).
+// IMPORTANT: every id here must exist in cards.js. If you delete a card there, take it out of here too.
 export const DEFAULT_DECK = {
 	name: "Default deck",
 	leader: "scheherazade", // shown only: leader abilities come with factions (milestone 2)
 	cards: {
-		informant: 2, war_horn: 2, falconer: 2, swordsman: 3, ghoul: 3,
+		informant: 2, war_horn: 2, falconer: 2, swordsman: 3,
 		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
 		war_drummer: 1, battle_poet: 2, siege_master: 1,
 		sunstroke: 2, sandstorm: 3, rain: 3,

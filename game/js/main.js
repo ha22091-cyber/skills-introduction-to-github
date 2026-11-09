@@ -7,6 +7,7 @@ import { holdToConfirm } from "./ui/board.js";
 import { game, setupMatchFlow, startMatch, doMove } from "./ui/match-flow.js";
 import { setupDeckBuilder } from "./ui/deck-builder.js";
 import { setupPicker } from "./ui/picker.js";
+import { setupWarning } from "./ui/warning.js";
 import { showScreen } from "./ui/screens.js";
 
 console.log("Age of Mythology loaded");
@@ -23,6 +24,7 @@ if (location.search.includes("zones")) {
 setupPlayCard(game, doMove);
 setupMatchFlow();
 setupPicker();
+setupWarning();
 setupDeckBuilder();
 
 // Pass and Give up: hold for 3 seconds. Pass = you're done for this round; the opponent keeps playing until they

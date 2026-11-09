@@ -84,9 +84,19 @@
 - A player can **give up** at any time. They lose the match right away.
 
 ## 8. Factions
-<!--
-  Which 3–4 factions (Arab culture and mythology)? For each: a name, a one-line idea, and its passive bonus, if any.
--->
+Four factions (2026-11-08). A card's `faction` field in `game/js/core/cards.js` uses the id.
+
+| Faction | id | Idea | Perk |
+|---|---|---|---|
+| Old Mesopotamia | `mesopotamia` | | |
+| Arabs | `arabs` | | |
+| Monsters | `monsters` | | |
+| Kurds | `kurds` | | |
+
+**Neutral cards** (`faction: "neutral"`) belong to no faction: every faction's deck can use them.
+A deck holds its own faction's cards and neutral cards, never another faction's.
+
+<!-- Still to write for each faction: a one-line idea and its passive perk, if any. -->
 
 ## 9. Leaders
 <!-- What can a leader do? How many times per match? -->

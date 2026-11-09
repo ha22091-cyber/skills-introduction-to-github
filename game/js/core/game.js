@@ -44,7 +44,7 @@ export function newMatch(players, seed = newSeed()) {
 		p1: null, // the players come next: building their decks already uses the seed
 		p2: null,
 		weather: [], // weather cards in play (their effect: powerOf in abilities.js)
-		choice: null, // set when a player must pick a card first (e.g. Revive)
+		choice: null, // set when a player must pick a card first (e.g. Resurrection)
 		phase: "coin",
 		coin: null, // how the coin landed: "heads" or "tails"
 		firstPlayer: null, // the seat that won the coin toss

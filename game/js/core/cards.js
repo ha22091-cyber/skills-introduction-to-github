@@ -1,9 +1,11 @@
 // WRITE YOUR CARDS HERE. Every card is a block with the same fields in the same order.
 // To add a card: copy a block, give it a new id, change the values. Leave a field empty ("") when it doesn't apply.
 // create-card.js checks every card when the game loads (mistakes show in the Console, F12).
+// The full guide (every field, type, row, faction and ability): docs/cards-guide.md
 //   name     what players see
-//   faction  a faction id from factions.js (e.g. "jinn"), or "neutral": then every faction can use it
-//   type     "unit" (goes on a row), "leader" (leader slot) or "special" (weather cards)
+//   faction  a faction id from factions.js: "mesopotamia", "arabs", "monsters" or "kurds".
+//            Or "neutral": the card belongs to no faction, and every faction's deck can use it
+//   type     "unit" (goes on a row), "leader" (leader slot) or "special" (weather and the horn)
 //   row      "close", "ranged" or "siege": the row it goes in (this picks its row icon). Empty for leaders and specials
 //   power    a number, like 5. Empty for leaders and specials
 //   ability  an ability id from abilities.js (this picks its ability icon), or empty
@@ -42,18 +44,22 @@ export const CARDS = {
 		count: 3,
 		quote: "The desert belongs to those who cross it.",
 	},
-	ghoul: {
-		name: "Ghoul",
-		faction: "neutral",
+	
+	AssyrinSpearman:{
+		name:"spearnabenfetry",
+		faction: "mesopotamia",
 		type: "unit",
-		row: "close",
-		power: 4,
-		ability: "summon",
-		group: "ghouls",
-		image: "",
-		count: 3,
-		quote: "It wears the face of the last traveler it ate.",
-	},
+		row:"close",
+		power: 1,
+		ability: "",
+		group: "",
+		image: "Assyrian Spearman.png",
+		count: 2,
+		quote: "One breath. One arrow.",
+
+	} ,
+
+
 	archer: {
 		name: "Archer",
 		faction: "neutral",
@@ -240,4 +246,9 @@ export const CARDS = {
 		count: "",
 		quote: "A king listens only to victory.",
 	},
+
+	
+	
+
+
 };

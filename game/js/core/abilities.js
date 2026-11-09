@@ -29,13 +29,14 @@ export const ABILITIES = {
 		},
 	},
 
-	revive: {
-		name: "Revive",
+	// NOT FINISHED: the window where the player picks the card doesn't exist yet, so playing it does nothing for now.
+	resurrection: {
+		name: "Resurrection",
 		description: "Choose a unit card from your discard pile: it is played onto its row.",
 		onPlay(match, card, seat) {
 			const units = match[seat].discard.filter((c) => c.row);
 			if (units.length > 0) {
-				match.choice = { seat: seat, ability: "revive", cards: units.map((c) => c.uid) };
+				match.choice = { seat: seat, ability: "resurrection", cards: units.map((c) => c.uid) };
 			}
 		},
 		onChoose(match, chosen, seat) {

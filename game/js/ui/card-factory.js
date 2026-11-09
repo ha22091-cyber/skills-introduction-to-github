@@ -17,7 +17,7 @@ const ROW_ICONS = {
 // Ability icons: one per ability in core/abilities.js.
 const ABILITY_ICONS = {
 	summon: null,
-	revive: null,
+	resurrection: null,
 	spy: null,
 	reveal: null,
 	steal: null,
@@ -30,7 +30,7 @@ const ABILITY_ICONS = {
 
 // What a card shows while its ability has no icon yet.
 const ABILITY_PLACEHOLDERS = {
-	summon: "👥", revive: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
+	summon: "👥", resurrection: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
 	buff: "💪", sunstroke: "🥵", sandstorm: "🌪️", rain: "🌧️",
 };
 

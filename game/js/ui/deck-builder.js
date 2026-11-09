@@ -18,6 +18,7 @@ import { startMatch } from "./match-flow.js";
 import { hideEndScreen } from "./end-screen.js";
 import { playSound, setupHoverSound } from "./audio.js";
 import { openPicker } from "./picker.js";
+import { showWarning } from "./warning.js";
 
 const bankEl = document.getElementById("deck-builder-bank");
 const deckEl = document.getElementById("deck-builder-deck");
@@ -257,7 +258,8 @@ function onStart() {
 	const deckList = { name: FACTIONS[faction].name, faction: faction, leader: leader, cards: { ...draft } };
 	const problems = checkDeck(deckList);
 	if (problems.length > 0) {
-		alert(`This deck isn't legal yet:\n${problems.join("\n")}`);
+		// checkDeck's reasons start with a small letter ("it needs at least 22 unit cards"): one per line, capitalized.
+		showWarning("Your deck isn't ready yet", problems.map((p) => p[0].toUpperCase() + p.slice(1)));
 		return;
 	}
 	showScreen("board-screen");
