@@ -3,10 +3,16 @@
 // view says who sits where on the screen: { me: "p1", op: "p2" } puts p1 at the bottom. The zone ids in
 // index.html use these places ("me-close", "op-hand-count", ...), the state uses seats (match.p1, match.p2).
 // Also here: sortHand (the order you see your hand in) and holdToConfirm, for the board's buttons (Pass, Give up).
-import { createCardElement } from "./card-factory.js";
+import { createCardElement, createCardBack } from "./card-factory.js";
 import { ROWS } from "../core/cards.js";
 import { powerOf, other, weatherOn } from "../core/abilities.js";
 import { isAllowed, rowScore, totalScore } from "../core/game.js";
+
+// The fan of the opponent's hand (showFan below). Sizes in design pixels, like in the CSS.
+const FAN_TILT = 9; // how far its end cards lean, in degrees
+const FAN_RISE = 7; // how much higher the end cards sit than the middle ones
+const FAN_WIDTH = 132; // the widest the whole fan gets
+const FAN_CARD = 50; // one card's width: the same number as --card-w for #op-hand in css/board.css
 
 export function renderBoard(match, view) {
 	for (const place of ["me", "op"]) {
@@ -27,7 +33,9 @@ export function renderBoard(match, view) {
 		setText(`${place}-deck-name`, player.deckName);
 		setText(`${place}-hand-count`, player.hand.length);
 		setText(`${place}-deck-count`, player.deck.length);
-		document.getElementById(`${place}-deck`).classList.toggle("empty", player.deck.length === 0);
+		const deck = document.getElementById(`${place}-deck`);
+		deck.classList.toggle("empty", player.deck.length === 0);
+		deck.dataset.faction = player.faction; // the deck's back: that faction's color and emblem (css/factions.css)
 		showCards(`${place}-leader`, player.leader ? [player.leader] : []);
 		// The crown next to the leader is lit while the leader's ability can still be used.
 		document.getElementById(`${place}-leader-crown`).classList.toggle("ready", player.leaderReady);
@@ -46,7 +54,8 @@ export function renderBoard(match, view) {
 		gems.forEach((gem, i) => gem.classList.toggle("lost", i >= player.lives));
 	}
 	showCards("weather", match.weather);
-	showCards("me-hand", sortHand(match[view.me].hand)); // the opponent's hand stays hidden
+	showCards("me-hand", sortHand(match[view.me].hand));
+	showFan(match, view); // the opponent's hand: face down
 
 	// The buttons only work when the engine allows the move (Pass: only on your turn).
 	document.getElementById("pass-button").disabled = !isAllowed(match, { type: "pass", seat: view.me });
@@ -101,6 +110,39 @@ export function holdToConfirm(button, seconds, onDone) {
 // Replaces whatever is in a zone with these cards.
 function showCards(zoneId, cards) {
 	document.getElementById(zoneId).replaceChildren(...cards.map((card) => createCardElement(card)));
+}
+
+// The opponent's hand: one card back for each card they hold, spread like a fan (css/board.css). The backs are in
+// the order the cards were drawn, NOT sorted like your hand: sorted, their places would tell you which is which.
+// The fan glows while you can see their hand (Reveal): then a click on it shows the cards (match-flow.js).
+function showFan(match, view) {
+	const hand = match[view.op].hand;
+	// The end cards lean FAN_TILT degrees; a small hand opens less (2 cards leaning 9 degrees apart would look odd).
+	const lean = Math.min(FAN_TILT, 2.2 * (hand.length - 1));
+	const seen = match[view.me].seenCards; // single cards you've been shown (the Genie's wish for sight)
+	const backs = hand.map((card, i) => {
+		// A card you've been shown lies face up in their hand (right-click it to see it big). The others: a back.
+		if (seen.includes(card.uid)) {
+			const face = createCardElement(card);
+			face.classList.add("seen");
+			return face;
+		}
+		const el = createCardBack(card.uid, match[view.op].faction);
+		// Where this card is in the fan: -1 at the left end, 0 in the middle, 1 at the right end.
+		const t = hand.length > 1 ? (i / (hand.length - 1)) * 2 - 1 : 0;
+		// The opponent holds the cards from the far side, so the fan opens towards you: the left cards lean
+		// clockwise. The end cards also sit a little higher (t * t is 1 at both ends, 0 in the middle).
+		el.style.setProperty("--tilt", `${-t * lean}deg`);
+		el.style.setProperty("--rise", -t * t * FAN_RISE);
+		return el;
+	});
+	const zone = document.getElementById("op-hand");
+	zone.replaceChildren(...backs);
+	// How far apart two cards sit: a little apart for a few cards, closer together the more there are, so the
+	// whole fan never gets wider than FAN_WIDTH.
+	const step = Math.min(FAN_CARD * 0.6, (FAN_WIDTH - FAN_CARD) / Math.max(1, hand.length - 1));
+	zone.style.setProperty("--step", step);
+	zone.classList.toggle("revealed", match[view.me].seesOpponentHand);
 }
 
 // A row's cards. Each one shows the power it counts with right now (weather, buffs and the horn change it).

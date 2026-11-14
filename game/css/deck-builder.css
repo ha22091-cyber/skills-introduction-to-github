@@ -2,7 +2,7 @@
   DECK BUILDER (js/ui/deck-builder.js), laid out like the reference's deck screen: the faction on top with the two
   panel titles at its sides, then three columns - your collection, the leader/stats/Start game, your deck.
   The reference places every piece by hand with % and vw numbers; this is a grid instead, the same look, and it
-  doesn't break when a name gets longer. The picker and the faction shield are in css/picker.css.
+  doesn't break when a name gets longer. The picker is in css/picker.css, the faction's pennant in css/factions.css.
 */
 /* Same board picture as the board screen (css/board.css) under a dark scrim, like the reference's dark screen. */
 #deck-builder-screen {

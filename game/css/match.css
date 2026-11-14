@@ -6,7 +6,7 @@
 /* ---------- Windows over the board ---------- */
 
 /* They fill the game frame and dim the board behind them. They sit above the board and the flying cards
-   (z-index 40, js/ui/animate.js), under the banners (80) and the card view (100), so right-click still works. */
+   (z-index 40, js/ui/animate.js), under the banners (80) and the picker (90), so right-click still works. */
 .overlay {
 	position: absolute;
 	inset: 0;
@@ -137,6 +137,129 @@
 	box-shadow: 0 0 calc(16 * var(--px)) rgba(255, 214, 120, 0.95);
 }
 
+/* ---------- The Genie's wish (js/ui/wish.js) ---------- */
+
+/* Step 1, the window: the wishes side by side, each a big button with its name, what it does and its cost. */
+#wish-list {
+	display: flex;
+	gap: calc(24 * var(--px));
+}
+
+.wish-option {
+	width: calc(380 * var(--px));
+	padding: calc(24 * var(--px)) calc(22 * var(--px));
+	border: calc(2 * var(--px)) solid #c9a45c;
+	border-radius: calc(12 * var(--px));
+	background: rgba(13, 27, 42, 0.95);
+	color: var(--color-sand);
+	font: inherit;
+	cursor: pointer;
+	transition: box-shadow 0.15s, transform 0.1s;
+}
+
+.wish-option:hover:enabled {
+	box-shadow: 0 0 calc(18 * var(--px)) rgba(212, 167, 90, 0.9);
+	transform: translateY(calc(-4 * var(--px)));
+}
+
+/* A wish you can't pay for. */
+.wish-option:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* The wish's picture, at the top of its button, 3:2. Without a picture yet: a dashed frame with a short note.
+   (The picture file: `image` in WISHES, js/core/abilities.js.) */
+.wish-picture {
+	aspect-ratio: 3 / 2;
+	margin-bottom: calc(16 * var(--px));
+	display: grid;
+	place-items: center;
+	border: calc(2 * var(--px)) solid #c9a45c;
+	border-radius: calc(8 * var(--px));
+	background: rgba(0, 0, 0, 0.35) center / cover no-repeat;
+}
+
+.wish-picture span {
+	font-size: calc(18 * var(--px));
+	font-style: italic;
+	color: #9c8f7a;
+}
+
+/* No picture yet: the frame is dashed. */
+.wish-picture:has(span) {
+	border-style: dashed;
+	border-color: rgba(201, 164, 92, 0.5);
+}
+
+.wish-option h3 {
+	margin: 0 0 calc(12 * var(--px));
+	font-size: calc(32 * var(--px));
+}
+
+.wish-option p {
+	min-height: calc(90 * var(--px));
+	margin-bottom: calc(12 * var(--px));
+	font-size: calc(21 * var(--px));
+	line-height: 1.35;
+}
+
+/* Picture, name and text start at the top of every button; the cost sits at the bottom (margin-top: auto). */
+.wish-option {
+	display: flex;
+	flex-direction: column;
+}
+
+.wish-option > span {
+	margin-top: auto;
+}
+
+.wish-option span {
+	font-size: calc(24 * var(--px));
+	font-weight: bold;
+	color: #f0c96a;
+}
+
+/* Step 2, the bar under your hand: the wish, the sum so far, and the two buttons. Above the cards (and the
+   flying ones, z-index 40), under the windows. */
+#wish-bar {
+	position: absolute;
+	left: calc(578 * var(--px));
+	top: calc(976 * var(--px));
+	width: calc(936 * var(--px));
+	z-index: 45;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(18 * var(--px));
+	font-size: calc(26 * var(--px));
+	font-weight: bold;
+	text-shadow: 0 0 calc(8 * var(--px)) #000;
+}
+
+#wish-bar .overlay-button {
+	min-width: 0;
+	padding: calc(6 * var(--px)) calc(20 * var(--px));
+	font-size: calc(22 * var(--px));
+}
+
+#wish-bar .overlay-button:disabled {
+	opacity: 0.4;
+	box-shadow: none;
+}
+
+/* A unit chosen for the sacrifice: a red edge and a red glow, and its colors fade. */
+.card.chosen {
+	outline: calc(4 * var(--px)) solid #ff5a45;
+	box-shadow: 0 0 calc(20 * var(--px)) calc(4 * var(--px)) rgba(255, 70, 50, 0.9);
+	filter: grayscale(0.7);
+}
+
+/* The sum on the Genie card, where a card's power is: "3/6". It turns green (.up, css/card.css) when it's enough. */
+.power-badge.wish-sum {
+	font-size: calc(9.5 * var(--u));
+}
+
 /* ---------- The end screen ---------- */
 
 #end-title {
@@ -187,13 +310,30 @@
 	justify-content: center;
 }
 
+/* The strip: a pennant, the words, a pennant, side by side. (The pennants only show on a faction's banner.) */
 .banner-strip {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(46 * var(--px));
 	padding: calc(22 * var(--px)) 0;
 	border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
 	background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 20%, rgba(5, 8, 14, 0.93) 80%, transparent);
 	text-align: center;
 	/* --banner-ms: how long the banner stays (js/ui/banner.js sets it) */
 	animation: banner var(--banner-ms) ease-in-out both;
+}
+
+/* A streak of light that crosses the strip once: a wide see-through picture with one bright line in it, slid
+   from left to right. */
+.banner-strip::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(105deg, transparent 44%, rgba(255, 240, 200, 0.22) 50%, transparent 56%) no-repeat;
+	background-size: 300% 100%;
+	animation: banner-shine var(--banner-ms) ease-out both;
 }
 
 #banner-title {
@@ -212,6 +352,48 @@
 	display: none;
 }
 
+/* A FACTION'S BANNER (js/ui/banner.js writes data-faction and data-side on #banner): for a message about one
+   player, like "Your turn" or "Opponent passed". The strip takes the faction's colors (css/factions.css), its
+   pennant hangs at both ends, and it comes in from that player's side: yours from the left, the opponent's from
+   the right. color-mix() blends two colors: here the faction's color with a little black or see-through. */
+#banner[data-faction] .banner-strip {
+	border-color: #f0c96a;
+	background: linear-gradient(
+		to right,
+		transparent,
+		color-mix(in srgb, var(--f-dark) 94%, transparent) 16%,
+		color-mix(in srgb, var(--f-main) 78%, #05080e) 50%,
+		color-mix(in srgb, var(--f-dark) 94%, transparent) 84%,
+		transparent
+	);
+}
+
+#banner[data-faction] #banner-title {
+	color: #fff1cf;
+	text-shadow: 0 calc(2 * var(--px)) calc(8 * var(--px)) rgba(0, 0, 0, 0.8);
+}
+
+/* The pennants are bigger than the strip is tall, so they hang over its edges (the negative margins). */
+.banner-strip .faction-pennant {
+	display: none;
+	--pennant-w: calc(74 * var(--px));
+	margin-block: calc(-14 * var(--px)) calc(-34 * var(--px));
+	transform-origin: 50% 0; /* they swing from the top */
+	animation: pennant-drop var(--banner-ms) ease-out both;
+}
+
+#banner[data-faction] .faction-pennant {
+	display: inline-block;
+}
+
+#banner[data-side="me"] .banner-strip {
+	animation-name: banner-from-left;
+}
+
+#banner[data-side="op"] .banner-strip {
+	animation-name: banner-from-right;
+}
+
 @keyframes banner {
 	from {
 		opacity: 0;
@@ -227,13 +409,93 @@
 	}
 }
 
+@keyframes banner-from-left {
+	from {
+		opacity: 0;
+		transform: translateX(-16%);
+	}
+	15%,
+	85% {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		transform: translateX(5%);
+	}
+}
+
+@keyframes banner-from-right {
+	from {
+		opacity: 0;
+		transform: translateX(16%);
+	}
+	15%,
+	85% {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		transform: translateX(-5%);
+	}
+}
+
+@keyframes banner-shine {
+	from,
+	12% {
+		background-position: 150% 0;
+	}
+	60%,
+	to {
+		background-position: -50% 0;
+	}
+}
+
+/* The pennants drop in from above, then swing a little before they hang still. */
+@keyframes pennant-drop {
+	from {
+		transform: translateY(-120%);
+	}
+	16% {
+		transform: none;
+	}
+	28% {
+		transform: rotate(6deg);
+	}
+	42% {
+		transform: rotate(-4deg);
+	}
+	56% {
+		transform: rotate(2deg);
+	}
+	70%,
+	to {
+		transform: none;
+	}
+}
+
 /* ---------- Profile labels ---------- */
 
-/* Whose turn it is: their profile glows. */
+/* Whose turn it is: their profile glows, and the glow slowly breathes in and out. */
 .profile.active {
 	box-shadow:
 		inset 0 0 0 calc(2 * var(--px)) rgba(240, 201, 106, 0.9),
 		0 0 calc(22 * var(--px)) rgba(255, 200, 80, 0.7);
+	animation: turn-glow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes turn-glow {
+	from {
+		box-shadow:
+			inset 0 0 0 calc(2 * var(--px)) rgba(240, 201, 106, 0.9),
+			0 0 calc(10 * var(--px)) rgba(255, 200, 80, 0.4);
+	}
+	to {
+		box-shadow:
+			inset 0 0 0 calc(2 * var(--px)) rgba(240, 201, 106, 0.9),
+			0 0 calc(30 * var(--px)) rgba(255, 200, 80, 0.9);
+	}
 }
 
 /* "Passed", just above the profile, once that player has passed this round. */
@@ -261,8 +523,7 @@
 	text-decoration: underline dotted;
 }
 
-/* The warning box (js/ui/warning.js), e.g. "Your deck isn't ready yet". Over everything: the picker (90) and the
-   card view (100) too. */
+/* The warning box (js/ui/warning.js), e.g. "Your deck isn't ready yet". Over everything: the picker (90) too. */
 #warning {
 	z-index: 110;
 }

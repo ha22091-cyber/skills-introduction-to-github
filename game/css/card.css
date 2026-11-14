@@ -38,52 +38,89 @@
 	--card-h: 400;
 }
 
-/* The back of a card: the opponent's cards flying between their deck and their hand (js/ui/animate.js).
-   The same pattern as the deck (css/board.css). Your card-back picture can replace it later. */
-.card.card-back {
-	background: repeating-linear-gradient(45deg, #3b2a17 0 calc(6 * var(--px)), #24180c 0 calc(12 * var(--px)));
+/* The back of a card (.card.card-back): a card in the opponent's hand, or one flying face down out of a deck.
+   Its look - the faction's color and emblem - is in css/factions.css, with the faction colors of the ribbon. */
+
+/* A card turning over in flight (js/ui/animate.js): for the first half of the turn, the side it's showing lies on
+   top of it (a card back over a face-up card, or the other way around). It fills the card exactly, and nothing
+   that reacts to the mouse reaches it. */
+.card > .card-cover {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	translate: -50% -50%;
+	z-index: 5;
+	transform: none !important;
+	transition: none !important;
+	box-shadow: none;
+	pointer-events: none;
 }
 
-/* Faction colors. Add a line for each faction, e.g.  .card[data-faction="monsters"] { --faction: #7a1f2b; }
-   Later you can use a picture instead:  .card[data-faction="monsters"] .card-ribbon { background: url(...); } */
-.card[data-faction="neutral"] {
-	--faction: #7c828c;
+/* THE RIBBON AND ITS BADGES: the measurements, all in --u (1% of the card's width).
+   The sizes are the reference's large card's (2026-11-14): a ribbon 22% of the card wide, starting a little under
+   the top, a power disc and icons about 25% wide, all on one line down the card, near its left edge.
+   The reference's card is taller than ours (ours is 7:10, like its small cards), so the badges sit a little closer
+   together than on it. FOR A NEW CARD DESIGN, CHANGE THESE NUMBERS: */
+.card {
+	--ribbon-middle: 12.5; /* how far the middle of the ribbon (and of the badges) is from the card's left edge */
+	--ribbon-width: 22; /* the ribbon's width */
+	--ribbon-top: 5.6; /* where the ribbon starts, from the card's top (the power disc covers its top end) */
+	--ribbon-bottom: 100; /* where it ends, the tips of its swallowtail */
+	--badge-size: 25; /* the power disc, the row and ability icons, a special card's icon */
+	--badge-gap: 5; /* the space between two badges */
 }
 
-/* The faction ribbon down the left side. It holds power, row and ability, top to bottom. */
+/* The ribbon is two things: the column the badges sit in (this element), and the cloth behind them (::before).
+   They're separate so the cloth can start lower than the power disc, and be cut into a swallowtail without
+   cutting the badges. */
 .card-ribbon {
 	position: absolute;
 	top: 0;
-	left: calc(5 * var(--u));
-	width: calc(32 * var(--u));
-	height: calc(100 * var(--u));
-	padding-top: calc(2 * var(--u));
+	left: calc((var(--ribbon-middle) - var(--badge-size) / 2) * var(--u));
+	width: calc(var(--badge-size) * var(--u));
+	height: calc(var(--ribbon-bottom) * var(--u));
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: calc(3 * var(--u));
-	/* darker edges make it look like cloth */
+	gap: calc(var(--badge-gap) * var(--u));
+	isolation: isolate; /* the cloth (z-index -1, below) stays behind the badges, but in front of the card's picture */
+}
+
+/* The cloth. Three layers, top first:
+   1. the faction's ribbon picture (--f-band, css/factions.css), as wide as the cloth, from its top. It's taller
+      than the cloth, so its bottom is cut off. A faction without a picture (neutral) has none here.
+   2. darker edges, so a plain ribbon looks like cloth
+   3. the faction's color (--faction) */
+.card-ribbon::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	top: calc(var(--ribbon-top) * var(--u));
+	bottom: 0;
+	left: calc((var(--badge-size) - var(--ribbon-width)) / 2 * var(--u));
+	width: calc(var(--ribbon-width) * var(--u));
 	background:
+		var(--f-band) top / 100% auto no-repeat,
 		linear-gradient(to right, rgba(0, 0, 0, 0.4), transparent 30%, transparent 70%, rgba(0, 0, 0, 0.4)),
 		var(--faction);
 	/* the swallowtail cut at the bottom */
-	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%);
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
 }
 
 /* Power: the round badge at the top. Your power icon goes here later:
    background: url("../assets/icons/power.png") center / contain no-repeat; */
 .power-badge {
-	width: calc(30 * var(--u));
-	height: calc(30 * var(--u));
+	width: calc(var(--badge-size) * var(--u));
+	height: calc(var(--badge-size) * var(--u));
 	flex: none;
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
 	background: radial-gradient(circle at 35% 30%, #fff3d6, var(--color-sand) 65%);
-	box-shadow: inset 0 0 0 calc(1.5 * var(--u)) #6b4b1f;
+	box-shadow: inset 0 0 0 calc(1.3 * var(--u)) #6b4b1f;
 	color: #1a120a;
 	font-weight: bold;
-	font-size: calc(17 * var(--u));
+	font-size: calc(var(--badge-size) * 0.57 * var(--u));
 }
 
 /* On a row: green when the card counts for more than its own power (a horn, a buff), red when less (weather). */
@@ -95,22 +132,26 @@
 	color: #b3121f;
 }
 
-/* Row and ability badges. Without an icon file they show a placeholder symbol on a dark circle. */
+/* Row and ability badges, and a special card's one icon (the horn, weather: at the top, where a unit's power
+   would be). The same size as the power disc, like the reference's. Without an icon file they show a placeholder
+   symbol on a dark circle. */
 .row-badge,
-.ability-badge {
-	width: calc(24 * var(--u));
-	height: calc(24 * var(--u));
+.ability-badge,
+.special-badge {
+	width: calc(var(--badge-size) * var(--u));
+	height: calc(var(--badge-size) * var(--u));
 	flex: none;
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
 	background: rgba(0, 0, 0, 0.45);
-	font-size: calc(13 * var(--u));
+	font-size: calc(var(--badge-size) * 0.52 * var(--u));
 }
 
 /* With an icon file (the ICONS tables in js/ui/card-factory.js), the icon is the whole badge: no dark circle behind it. */
 .row-badge.has-icon,
-.ability-badge.has-icon {
+.ability-badge.has-icon,
+.special-badge.has-icon {
 	background-color: transparent;
 	background-size: contain;
 	background-position: center;
@@ -151,105 +192,4 @@
 	display: block;
 }
 
-/* CARD VIEW: right-click a card to see it big in the empty middle of the board's right side, with what its
-   ability does under it. The arrows (or ← →, or the wheel) go through the cards in the same place.
-   A click anywhere, a right-click away from the cards, or Esc closes it.
-   (Other screens, like the deck builder, can place it somewhere else later.) */
-#card-view {
-	position: absolute;
-	inset: 0;
-	z-index: 100;
-	pointer-events: none; /* clicks go through to the board underneath */
-}
-
-#view-card {
-	position: absolute;
-	left: calc(1550 * var(--px));
-	top: calc(232 * var(--px));
-	animation: slide-in 0.2s ease-out;
-}
-
-#view-card .card {
-	box-shadow: 0 calc(6 * var(--px)) calc(24 * var(--px)) rgba(0, 0, 0, 0.85);
-}
-
-#view-info {
-	position: absolute;
-	left: calc(1540 * var(--px));
-	top: calc(644 * var(--px));
-	width: calc(300 * var(--px));
-	padding: calc(12 * var(--px)) calc(14 * var(--px));
-	border: calc(1.5 * var(--px)) solid #c9a45c;
-	border-radius: calc(8 * var(--px));
-	background: rgba(10, 8, 6, 0.92);
-	box-shadow: 0 calc(4 * var(--px)) calc(16 * var(--px)) rgba(0, 0, 0, 0.7);
-	font-size: calc(16 * var(--px));
-	line-height: 1.35;
-	animation: slide-in 0.2s ease-out;
-}
-
-#view-info h3 {
-	margin: 0 0 calc(4 * var(--px));
-	font-size: calc(22 * var(--px));
-}
-
-#view-info p {
-	margin: 0;
-}
-
-#view-info .view-meta {
-	margin-bottom: calc(10 * var(--px));
-	color: #e8dcc0;
-}
-
-/* "2 / 5": which card of the place you right-clicked this is. With a label: "Your discard pile · 2 / 5". */
-#view-info .view-count {
-	display: block;
-	margin-bottom: calc(6 * var(--px));
-	text-align: right;
-	color: #e8dcc0;
-	font-size: calc(14 * var(--px));
-}
-
-/* The arrows beside the big card: the card before and after it in the same place. At the first or last card
-   that arrow disappears, but keeps its space so nothing jumps. */
-.view-arrow {
-	position: absolute;
-	top: calc(400 * var(--px));
-	width: calc(34 * var(--px));
-	height: calc(64 * var(--px));
-	padding: 0;
-	border: calc(1.5 * var(--px)) solid #c9a45c;
-	border-radius: calc(8 * var(--px));
-	background: rgba(10, 8, 6, 0.85);
-	color: var(--color-sand);
-	font: inherit;
-	font-size: calc(40 * var(--px));
-	line-height: 1;
-	pointer-events: auto; /* the rest of the view lets clicks through to the board; the arrows take them */
-	animation: slide-in 0.2s ease-out;
-}
-
-#view-prev {
-	left: calc(1512 * var(--px));
-}
-
-#view-next {
-	left: calc(1834 * var(--px));
-}
-
-.view-arrow:hover {
-	box-shadow: 0 0 calc(10 * var(--px)) rgba(212, 167, 90, 0.8);
-}
-
-.view-arrow:disabled {
-	visibility: hidden;
-}
-
-/* The card view slides in from the right. */
-@keyframes slide-in {
-	from {
-		transform: translateX(calc(60 * var(--px)));
-		opacity: 0;
-	}
-}
+/* THE CARD VIEW (right-click a card to see it big) is the picker now: css/picker.css, js/ui/card-view.js. */

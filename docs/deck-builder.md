@@ -63,8 +63,8 @@ its `faction` field in `cards.js` (`faction: "monsters"`), or to `"neutral"`, wh
 - `checkDeck` (`core/deck.js`) also checks it: a deck with a faction can't hold another faction's card or leader.
   `DEFAULT_DECK` has no faction, so it isn't checked for this. `core/create-card.js` checks, when the game loads,
   that every card's `faction` is `"neutral"` or an id in `factions.js`.
-- The shield is a **placeholder drawn in code** (gold, with the faction's first letter), since there's no picture
-  yet. A picture can replace it with one CSS line (see `.faction-shield` in `css/picker.css`).
+- The shield is now a **pennant** in the faction's color with its emblem (2026-11-13): `css/factions.css`,
+  explained in `docs/animations-and-banners.md`.
 - The deck is named after its faction, so the board shows "Arab" under your name instead of "Default deck".
 
 **The picker** (`ui/picker.js` + `css/picker.css`, new), like the reference's carousel:

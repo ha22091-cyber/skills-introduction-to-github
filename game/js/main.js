@@ -8,6 +8,7 @@ import { game, setupMatchFlow, startMatch, doMove } from "./ui/match-flow.js";
 import { setupDeckBuilder } from "./ui/deck-builder.js";
 import { setupPicker } from "./ui/picker.js";
 import { setupWarning } from "./ui/warning.js";
+import { setupWish } from "./ui/wish.js";
 import { showScreen } from "./ui/screens.js";
 
 console.log("Age of Mythology loaded");
@@ -22,6 +23,7 @@ if (location.search.includes("zones")) {
 }
 
 setupPlayCard(game, doMove);
+setupWish();
 setupMatchFlow();
 setupPicker();
 setupWarning();
@@ -37,10 +39,10 @@ holdToConfirm(document.getElementById("give-up-button"), 3, () => {
 	doMove({ type: "giveUp", seat: game.view.me });
 });
 
-// Open index.html?hotseat or ?sandstorm to jump straight onto the board with the default deck, skipping the
-// deck builder - the fast loop used to test the board itself. Otherwise you land on the deck builder first,
-// and a match only starts when its Play button is clicked (js/ui/deck-builder.js).
-if (location.search.includes("hotseat") || location.search.includes("sandstorm")) {
+// Open index.html?hotseat, ?sandstorm or ?abilities to jump straight onto the board with the default deck,
+// skipping the deck builder - the fast loop used to test the board itself. Otherwise you land on the deck
+// builder first, and a match only starts when its Play button is clicked (js/ui/deck-builder.js).
+if (["hotseat", "sandstorm", "abilities"].some((word) => location.search.includes(word))) {
 	showScreen("board-screen");
 	startMatch();
 }

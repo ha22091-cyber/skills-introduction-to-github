@@ -5,7 +5,8 @@
 // The sizes and colors are in css/card.css.
 
 // ICONS. To use a new icon, put the file in assets/icons/ and write its file name here.
-// null = no icon yet: the card shows a placeholder symbol.
+// null (or left out) = no icon yet: the card shows a placeholder symbol.
+// false = no icons on purpose: the card shows no ribbon at all, only its picture and name (the Decoy).
 
 // Row icons: which row a card goes in.
 const ROW_ICONS = {
@@ -14,24 +15,33 @@ const ROW_ICONS = {
 	siege: "card_row_siege.png",
 };
 
-// Ability icons: one per ability in core/abilities.js.
+// Ability icons on UNIT cards: one per ability in core/abilities.js. The files are the reference's, for the
+// abilities that work like a Gwent ability (2026-11-14). The Gwent name is on the right.
 const ABILITY_ICONS = {
-	summon: null,
-	resurrection: null,
-	spy: null,
-	reveal: null,
-	steal: null,
-	horn: null,
-	buff: null,
-	sunstroke: null,
-	sandstorm: null,
-	rain: null,
+	summon: "card_ability_muster.png", // Muster
+	resurrection: "card_ability_medic.png", // Medic
+	spy: "card_ability_spy.png", // Spy
+	buff: "card_ability_morale.png", // Morale Boost
+	bond: "card_ability_bond.png", // Tight Bond
+	reveal: null, // no Gwent twin
+	steal: null, // no Gwent twin
+	decoy: false,
+};
+
+// The one bigger icon a SPECIAL card shows, where a unit's power would be (like the reference's special cards).
+const SPECIAL_ICONS = {
+	horn: "card_special_horn.png", // Commander's Horn
+	rain: "card_weather_rain.png", // Torrential Rain: the siege-row weather, the same as ours
+	sandstorm: "card_weather_fog.png", // Impenetrable Fog: Gwent's ranged-row weather, the same as our Sandstorm
+	sunstroke: null, // works like Biting Frost (close row), but Frost's icon is a snowflake: not used on a sun card
+	wish: null, // no Gwent twin
+	decoy: false,
 };
 
 // What a card shows while its ability has no icon yet.
 const ABILITY_PLACEHOLDERS = {
 	summon: "👥", resurrection: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
-	buff: "💪", sunstroke: "🥵", sandstorm: "🌪️", rain: "🌧️",
+	buff: "💪", bond: "🤝", wish: "🧞", sunstroke: "🥵", sandstorm: "🌪️", rain: "🌧️",
 };
 
 // Remembers which card each element shows, so the card view knows what was right-clicked.
@@ -51,7 +61,8 @@ export function createCardElement(card, power = card.power) {
 	if (card.image) el.style.backgroundImage = `url("assets/sm/${card.image}")`;
 
 	// The faction ribbon: power (a crown for leaders), then the row icon, then the ability icon.
-	// Special cards (weather, the horn) have no power or row: only their ability.
+	// Special cards (weather, the horn) have no power or row: only their ability's bigger icon, at the top.
+	// The ribbon's picture is the faction's (css/factions.css).
 	const ribbon = part("div", "card-ribbon");
 	if (card.type === "leader") {
 		el.classList.add("leader");
@@ -65,7 +76,8 @@ export function createCardElement(card, power = card.power) {
 	}
 	if (card.ability) {
 		const placeholder = ABILITY_PLACEHOLDERS[card.ability] || "★";
-		ribbon.append(iconBadge("ability-badge", ABILITY_ICONS[card.ability], placeholder));
+		if (card.type === "special") ribbon.append(iconBadge("special-badge", SPECIAL_ICONS[card.ability], placeholder));
+		else ribbon.append(iconBadge("ability-badge", ABILITY_ICONS[card.ability], placeholder));
 	}
 
 	// Name and quote at the bottom (small cards hide the quote).
@@ -73,8 +85,21 @@ export function createCardElement(card, power = card.power) {
 	text.append(part("div", "card-name", card.name));
 	if (card.quote) text.append(part("div", "card-quote", `"${card.quote}"`));
 
-	el.append(ribbon, text);
+	if (ABILITY_ICONS[card.ability] === false) el.append(text); // no ribbon, no icons
+	else el.append(ribbon, text);
 	cardOf.set(el, card);
+	return el;
+}
+
+// THE BACK OF A CARD: what you see of a card you're not allowed to look at (the opponent's hand), or of one
+// flying face down out of a deck. It keeps the card's uid, so the animations can follow it, and the owner's
+// faction, which picks its color and emblem (css/factions.css). It doesn't know anything else about its card:
+// getCardData gives nothing for it, so a right-click on it shows nothing.
+export function createCardBack(uid, faction) {
+	const el = document.createElement("div");
+	el.className = "card card-back";
+	if (uid !== null) el.dataset.uid = uid;
+	el.dataset.faction = faction;
 	return el;
 }
 

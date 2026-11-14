@@ -19,12 +19,18 @@
 //   { type: "redraw", seat, uid }       swaps that card for the top card of the deck
 //   { type: "keepHand", seat }          done redrawing
 //   { type: "play", seat, uid, row }    row: only for the horn (the row the player chose)
+//   { type: "play", seat, uid, target } target: only for the decoy (the uid of the unit on your row it swaps with)
+//   { type: "play", seat, uid, wish, sacrifice }  only for the Genie: wish = a wish id (WISHES in abilities.js),
+//                                       sacrifice = the uids of the units on your rows that pay for it
+//   { type: "choose", seat, uid }       picks a card when an ability asks for one (Resurrection: a unit in your
+//                                       discard pile). match.choice says who must choose, and from which cards.
+//                                       Until then nobody can play or pass: the turn waits
 //   { type: "pass", seat }
 //   { type: "giveUp", seat }            loses the match right away
 //   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
 //                                       once it has shown the round's result
 import { ROWS } from "./cards.js";
-import { ABILITIES, other, powerOf, weatherOn } from "./abilities.js";
+import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
 import { newSeed, random } from "./random.js";
@@ -44,7 +50,7 @@ export function newMatch(players, seed = newSeed()) {
 		p1: null, // the players come next: building their decks already uses the seed
 		p2: null,
 		weather: [], // weather cards in play (their effect: powerOf in abilities.js)
-		choice: null, // set when a player must pick a card first (e.g. Resurrection)
+		choice: null, // set while a player must pick a card (Resurrection): { seat, ability, from, cards } (abilities.js)
 		phase: "coin",
 		coin: null, // how the coin landed: "heads" or "tails"
 		firstPlayer: null, // the seat that won the coin toss
@@ -68,6 +74,7 @@ function newPlayer(match, seat, name, deckList) {
 	const player = {
 		name: name,
 		deckName: deckList.name,
+		faction: deckList.faction || "neutral", // a faction id (factions.js): the screen colors this player's banners and card backs with it
 		deck: buildDeck(deckList, match),
 		hand: [],
 		rows: { close: [], ranged: [], siege: [] },
@@ -76,6 +83,7 @@ function newPlayer(match, seat, name, deckList) {
 		leader: createCard(match, deckList.leader),
 		leaderReady: true, // the crown stays lit until the leader's ability is used (milestone 2)
 		seesOpponentHand: false, // turned on by the Reveal ability, until the round ends
+		seenCards: [], // uids of single cards in the opponent's hand this player has been shown (the Genie's wish for sight)
 		lives: LIVES,
 		passed: false,
 		redrawsLeft: REDRAWS, // 0 once the player is done redrawing
@@ -104,10 +112,19 @@ export function isAllowed(match, action) {
 			);
 		case "keepHand":
 			return match.phase === "redraw" && player.redrawsLeft > 0;
+		// While a card must be chosen (match.choice), nobody can play or pass: only the choice can be made.
 		case "play":
-			return match.phase === "play" && match.turn === action.seat && canPlayCard(match, player, action);
+			return match.phase === "play" && !match.choice && match.turn === action.seat && canPlayCard(match, player, action);
 		case "pass":
-			return match.phase === "play" && match.turn === action.seat;
+			return match.phase === "play" && !match.choice && match.turn === action.seat;
+		case "choose":
+			// Only the player who was asked, and only one of the cards on offer.
+			return (
+				match.phase === "play" &&
+				Boolean(match.choice) &&
+				match.choice.seat === action.seat &&
+				match.choice.cards.includes(action.uid)
+			);
 		case "giveUp":
 			return match.phase !== "matchEnd";
 		case "nextRound":
@@ -139,7 +156,13 @@ export function applyAction(match, action) {
 			break;
 		case "play":
 			playCard(match, action);
-			giveTurn(match, other(action.seat));
+			// A card that asks for a choice (Resurrection) keeps the turn until the choice is made.
+			if (!match.choice) giveTurn(match, other(action.seat));
+			break;
+		case "choose":
+			chooseCard(match, action);
+			// The chosen card may ask for a choice of its own (a Resurrection brought back by a Resurrection).
+			if (!match.choice) giveTurn(match, other(action.seat));
 			break;
 		case "pass":
 			player.passed = true;
@@ -186,7 +209,36 @@ function canPlayCard(match, player, action) {
 	if (ability && ability.weatherRow) {
 		return !weatherOn(match, ability.weatherRow);
 	}
+	if (ability && ability.targetsOwnUnit) {
+		return Boolean(findOnRows(player, action.target));
+	}
+	if (ability && ability.needsWish) {
+		return Boolean(wishOf(match, action));
+	}
 	return true;
+}
+
+// The Genie's wish in a move, checked: { id, sacrifice: the unit cards that pay for it }, or null when the move
+// doesn't say a wish that exists, or the sacrifice isn't units from the player's own rows (each one once), or
+// their power doesn't reach the wish's cost. The power that counts is what each card shows on the board now.
+function wishOf(match, action) {
+	const wish = WISHES[action.wish];
+	if (!wish || !Array.isArray(action.sacrifice)) return null;
+	if (new Set(action.sacrifice).size !== action.sacrifice.length) return null;
+	const units = action.sacrifice.map((uid) => findOnRows(match[action.seat], uid));
+	if (units.some((unit) => !unit)) return null;
+	let paid = 0;
+	for (const unit of units) paid += powerOf(match, unit, action.seat);
+	return paid >= wish.cost ? { id: action.wish, sacrifice: units } : null;
+}
+
+// A unit on one of the player's own rows (a spy the opponent put there counts too), or undefined.
+// Another decoy on a row isn't a unit, so it can't be picked.
+function findOnRows(player, uid) {
+	for (const row of ROWS) {
+		const card = player.rows[row].find((c) => c.uid === uid && c.type === "unit");
+		if (card) return card;
+	}
 }
 
 function playCard(match, action) {
@@ -195,12 +247,19 @@ function playCard(match, action) {
 	const ability = ABILITIES[card.ability];
 
 	player.hand.splice(player.hand.indexOf(card), 1);
-	// A unit goes on its row: the player's own, or the opponent's for a spy. A special card is placed by its ability.
-	if (card.type === "unit") {
-		const owner = ability && ability.goesToOpponent ? match[other(action.seat)] : player;
-		owner.rows[card.row].push(card);
-	}
-	if (ability) ability.onPlay(match, card, action.seat, action.row);
+	const target = ability && ability.targetsOwnUnit ? findOnRows(player, action.target) : undefined;
+	const wish = ability && ability.needsWish ? wishOf(match, action) : undefined;
+	// The card goes on its row and its ability happens (abilities.js).
+	comeIntoPlay(match, card, action.seat, action.row, target, wish);
+}
+
+// The player picks the card an ability asked for (match.choice). The choice is emptied first: the chosen
+// card's own ability may ask for a new one.
+function chooseCard(match, action) {
+	const choice = match.choice;
+	match.choice = null;
+	const chosen = match[action.seat][choice.from].find((c) => c.uid === action.uid);
+	ABILITIES[choice.ability].onChoose(match, chosen, action.seat);
 }
 
 // The new card comes off the top of the deck first, then the old one goes back in at a random spot,
@@ -261,6 +320,7 @@ function endMatch(match, winner) {
 	match.phase = "matchEnd";
 	match.winner = winner;
 	match.turn = null;
+	match.choice = null; // someone gave up while a card was being chosen: nothing left to choose
 }
 
 // After the screen has shown the round's result: every card on a row (and every horn) goes to the discard pile on

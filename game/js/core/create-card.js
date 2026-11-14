@@ -38,8 +38,13 @@ for (const [id, card] of Object.entries(CARDS)) {
 	if (card.ability && !ability) problem(`there is no ability "${card.ability}" in abilities.js.`);
 	if (card.ability === "summon" && !card.group) problem('Summon needs a group, like group: "ghouls".');
 	if (card.ability === "buff" && card.type !== "unit") problem('a buff goes on unit cards: type: "unit".');
+	if (card.ability === "bond" && !card.group) problem('Bond needs a group, like group: "brothers" (the same on every card of the team).');
+	if (card.ability === "bond" && card.type !== "unit") problem('Bond goes on unit cards: type: "unit".');
+	if (card.ability === "resurrection" && card.type !== "unit") problem('Resurrection goes on unit cards: type: "unit".');
+	if (ability && ability.needsWish && card.type !== "special") problem('the wish goes on special cards: type: "special".');
 	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
 	if (ability && ability.chooseRow && card.type !== "special") problem('the horn goes on special cards: type: "special".');
+	if (ability && ability.targetsOwnUnit && card.type !== "special") problem('the decoy goes on special cards: type: "special".');
 	if (card.type !== "leader" && !(Number.isInteger(card.count) && card.count > 0)) {
 		problem("count must be how many copies you own, a whole number like count: 3.");
 	}

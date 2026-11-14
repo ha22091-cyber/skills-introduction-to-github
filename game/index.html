@@ -13,6 +13,8 @@
 	<link rel="stylesheet" href="css/weather-motion.css">
 	<link rel="stylesheet" href="css/deck-builder.css">
 	<link rel="stylesheet" href="css/picker.css">
+	<!-- Each faction's colors, emblem, pennant and card back. After the others: it colors what they laid out. -->
+	<link rel="stylesheet" href="css/factions.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
@@ -37,6 +39,8 @@
 			<!-- Opponent -->
 			<div class="zone" id="op-leader"></div>
 			<div class="zone leader-crown" id="op-leader-crown">👑</div>
+			<!-- The opponent's hand: a fan of card backs, one for each card they hold (css/board.css). -->
+			<div class="zone" id="op-hand"></div>
 			<div class="zone profile" id="op-profile">
 				<span class="profile-avatar" id="op-avatar"></span>
 				<span class="profile-name" id="op-name"></span>
@@ -102,12 +106,12 @@
 		     the faction on top, the leader, stats and Start game in the middle. -->
 		<section id="deck-builder-screen" class="screen">
 
-			<!-- The top: the two panels' titles at the sides; in the middle the faction (shield, name, its perk) and
-			     Change Faction, which opens the picker (js/ui/picker.js). -->
+			<!-- The top: the two panels' titles at the sides; in the middle the faction (pennant, name, its perk) and
+			     Change Faction, which opens the picker (js/ui/picker.js). The pennant: css/factions.css. -->
 			<header id="deck-builder-header">
 				<h2 class="deck-builder-title">Card Collection</h2>
 				<div id="deck-builder-faction">
-					<h1><span class="faction-shield" id="deck-builder-shield"></span><span id="deck-builder-faction-name"></span></h1>
+					<h1><span class="faction-pennant" id="deck-builder-pennant"></span><span id="deck-builder-faction-name"></span></h1>
 					<p id="deck-builder-faction-description"></p>
 					<button class="deck-builder-option" id="deck-builder-change-faction">Change Faction</button>
 				</div>
@@ -167,6 +171,20 @@
 			<button class="overlay-button" id="redraw-done">Done</button>
 		</div>
 
+		<!-- THE GENIE'S WISH (js/ui/wish.js). First this window with the wishes; then, back on the board, the bar
+		     under your hand that counts the power you're sacrificing. -->
+		<div id="wish" class="overlay" hidden>
+			<h2>Make a wish</h2>
+			<p id="wish-text"></p>
+			<div id="wish-list"></div>
+			<button class="overlay-button" id="wish-cancel">Never mind</button>
+		</div>
+		<div id="wish-bar" hidden>
+			<span id="wish-bar-text"></span>
+			<button class="overlay-button" id="wish-grant">Grant the wish</button>
+			<button class="overlay-button" id="wish-back">Cancel</button>
+		</div>
+
 		<!-- The end screen: who won, every round's score (js/ui/end-screen.js). -->
 		<div id="end-screen" class="overlay" hidden>
 			<h2 id="end-title"></h2>
@@ -178,24 +196,31 @@
 			</div>
 		</div>
 
-		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). -->
+		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). A banner about one player is in
+		     that player's faction colors, with the faction's pennant at each end (css/match.css, css/factions.css). -->
 		<div id="banner" hidden>
 			<div class="banner-strip">
-				<div id="banner-title"></div>
-				<div id="banner-text"></div>
+				<span class="faction-pennant"></span>
+				<div class="banner-words">
+					<div id="banner-title"></div>
+					<div id="banner-text"></div>
+				</div>
+				<span class="faction-pennant"></span>
 			</div>
 		</div>
 
-		<!-- THE PICKER: a big chooser over the whole screen, like the reference's carousel - the faction and the leader
-		     in the deck builder (js/ui/picker.js, css/picker.css). -->
+		<!-- THE PICKER: a big carousel over the whole screen, like the reference's. Two jobs (js/ui/picker.js,
+		     css/picker.css): choosing (the faction and the leader in the deck builder) and looking (the card view:
+		     right-click any card, js/ui/card-view.js). -->
 		<div id="picker" hidden>
 			<h2 id="picker-title"></h2>
 			<div id="picker-row"></div>
 			<div id="picker-info">
+				<p id="picker-meta"></p>
 				<h3 id="picker-name"></h3>
 				<p id="picker-text"></p>
 			</div>
-			<p id="picker-hint">Click the middle one to choose · click a side one, or ← →, to look · Esc to close</p>
+			<p id="picker-hint"></p>
 		</div>
 
 		<!-- THE WARNING BOX: a message inside the game instead of the browser's alert box, e.g. "Your deck isn't
@@ -204,16 +229,6 @@
 			<h2 id="warning-title"></h2>
 			<ul id="warning-list"></ul>
 			<button class="overlay-button" id="warning-ok">OK</button>
-		</div>
-
-		<!-- CARD VIEW: right-click any card to see it big on the right side, with what its ability does.
-		     The arrows (or ← →, or the mouse wheel) go through the cards in the same place
-		     (js/ui/card-view.js, css/card.css). -->
-		<div id="card-view" hidden>
-			<button class="view-arrow" id="view-prev">‹</button>
-			<div id="view-card"></div>
-			<button class="view-arrow" id="view-next">›</button>
-			<div id="view-info"></div>
 		</div>
 
 	</main>

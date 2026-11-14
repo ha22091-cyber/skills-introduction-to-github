@@ -4,6 +4,28 @@
 **Milestone 1 is finished:** a full match against the AI works, from the coin toss to the end screen, and the
 engine is ready for multiplayer. Claude did all of it while you were away (you asked for this on 2026-10-29).
 
+## New on 2026-11-13: a full review, and reports on your desktop
+No game code changed today. Claude read the whole project, ran the tests again (0 card mistakes, 300 of 300 AI
+matches, the clicked test), and wrote these, in **`Desktop\Age of Mythology - Reports 2026-11-13\`**:
+1. `1 - Code review.md`: what's good, and 17 improvements in order.
+2. `2 - Next steps.md`: where each required feature stands, a 5-week plan, what only you can decide.
+3. `3 - Presentation notes (code and algorithms).md`: the ideas, the algorithms, real code for slides.
+4. `4 - Going online (GitHub, Firebase, XAMPP, WAMP).md`: suggestion: Firebase Hosting + Authentication + Firestore.
+5. `5 - Project management suggestions.md`.
+
+And in **`Desktop\PR FILE\Characters found online (NOT in the game)\`**: 26 characters for the 4 factions, 23
+free-licensed pictures, and a card idea for each. Nothing from it is in the game.
+
+**The very next step:** play one Decoy, then "commit the Decoy and push", then "merge milestone-1 into main".
+**Ask your professor:** can the backend be Firebase, or must it be PHP and MySQL (XAMPP)?
+
+## New on 2026-11-09: the Decoy
+- A new special card in every deck (neutral, you own 3; the default deck has 2). Click it, then click one of your
+  units on the board: the unit comes back to your hand, the Decoy (power 0) takes its spot. Play the unit again to
+  use its ability again. No icons on the card. Full write-up: **`docs/decoy.md`**.
+- **Needs you:** play one Decoy and watch it (the glow, the two cards swapping places).
+- The picture is the reference's `special_decoy.jpg` (see Reminder below).
+
 ## New on 2026-11-08: saved to GitHub, the factions renamed
 - Everything is committed and pushed: branch `milestone-1` on GitHub (the repo is private). `main` is still old.
 - The 4 factions have your names now: **Old Mesopotamia** (`mesopotamia`), **Arabs** (`arabs`), **Monsters**
@@ -294,7 +316,8 @@ Your answers needed (Claude asked in the chat):
 ## Reminder
 From the reference (The Witcher 3 art): `game/assets/board/boardvd.jpg` (the board in use) and the 3 row icons in
 `game/assets/icons/` (`card_row_close.png`, `card_row_ranged.png`, `card_row_siege.png`), and the test
-picture `game/assets/sm/lyria_rivia_caldwell.jpg` (on the Swordsman).
+picture `game/assets/sm/lyria_rivia_caldwell.jpg` (on the Swordsman), and since 2026-11-09 `game/assets/sm/decoy.jpg`
+(the reference's `special_decoy.jpg`, byte for byte).
 Also from the reference, byte for byte: all 12 sounds in `game/assets/audio/sounds/` (`card`, `common1`, `common2`,
 `common3`, `explaining`, `pass`, `round1_start`, `round_win`, `turn_me`, `turn_op`, and since 2026-11-04 `menu_buy`,
 `discard`).

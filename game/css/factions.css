@@ -1,0 +1,124 @@
+/*
+  THE FACTIONS' LOOK. Each faction has 3 colors and an emblem, and they show in four places:
+    the pennant     the little cloth banner beside the faction's name (deck builder, faction picker, codex)
+    the banners     "Your turn", "Opponent passed", ... across the board, in that player's colors (css/match.css)
+    the card back   the decks on the board, the opponent's hand, a card flying face down
+    the ribbon      down the left side of every card (css/card.css): the faction's ribbon picture (--f-band)
+
+  How it works: an element with data-faction="kurds" gets that faction's colors, and so does everything inside
+  it. The code only writes data-faction; everything else is in this file.
+
+  TO CHANGE A COLOR: the --f- lines of that faction, just below.
+  TO CHANGE AN EMBLEM: replace its file in assets/factions/ with your own square picture (SVG or PNG), or change
+  the file name in its --f-emblem line. The 5 emblems were drawn for this game: they are not from the reference.
+  A NEW FACTION: copy a block, and add the faction to js/core/factions.js.
+*/
+
+/* No faction (neutral cards, the default deck): grey. It's also the look of anything without a data-faction.
+   No ribbon picture: like the reference, whose neutral cards have no faction ribbon. Its card ribbon is the plain
+   grey one drawn in css/card.css. */
+:root,
+[data-faction="neutral"] {
+	--f-main: #7c828c; /* the cloth */
+	--f-dark: #2b3038; /* its shadows */
+	--f-light: #d6dbe3; /* its highlights */
+	--f-emblem: url("../assets/factions/neutral.svg");
+	--f-band: none; /* the picture down the left side of its cards */
+}
+
+/* THE RIBBON PICTURES (--f-band) are the reference's faction bands (The Witcher 3 art, 2026-11-14), byte for byte,
+   in assets/icons/. The colors below match them, so a faction's cards, banners, pennant and card backs agree. */
+
+/* Old Mesopotamia: the lapis blue of the Ishtar Gate. Emblem: the star of Shamash over a ziggurat. */
+[data-faction="mesopotamia"] {
+	--f-main: #1f5aa8;
+	--f-dark: #0a2247;
+	--f-light: #8fc0f5;
+	--f-emblem: url("../assets/factions/mesopotamia.svg");
+	--f-band: url("../assets/icons/faction-band-realms.png"); /* blue */
+}
+
+/* Arabs: emerald green. Emblem: a crescent over two crossed scimitars. */
+[data-faction="arabs"] {
+	--f-main: #1d8754;
+	--f-dark: #08331f;
+	--f-light: #8be0b3;
+	--f-emblem: url("../assets/factions/arabs.svg");
+	--f-band: url("../assets/icons/faction-band-scoiatael.png"); /* green */
+}
+
+/* Monsters: blood red. Emblem: the jinn's fire with an eye in it. */
+[data-faction="monsters"] {
+	--f-main: #a3242a;
+	--f-dark: #3f0b0e;
+	--f-light: #f39185;
+	--f-emblem: url("../assets/factions/monsters.svg");
+	--f-band: url("../assets/icons/faction-band-monsters.png"); /* red */
+}
+
+/* Kurds: the orange gold of their sun. Emblem: the sun with 21 rays behind the mountains. */
+[data-faction="kurds"] {
+	--f-main: #c8701c;
+	--f-dark: #4a2508;
+	--f-light: #f7c47c;
+	--f-emblem: url("../assets/factions/kurds.svg");
+	--f-band: url("../assets/icons/faction-band-syndicate.png"); /* orange */
+}
+
+/* ---------- The ribbon on a card ---------- */
+
+/* Every card writes its faction in data-faction (js/ui/card-factory.js), so its ribbon takes that color and that
+   picture (--f-band, used in css/card.css). */
+.card[data-faction] {
+	--faction: var(--f-main);
+}
+
+/* ---------- The pennant ---------- */
+
+/* A cloth banner with a swallowtail cut at the bottom: gold trim, the faction's color, its emblem in the middle.
+   Its size is one number, --pennant-w (its width); everything else follows.
+   It's built from 3 layers: the element itself is the gold trim, ::before is the cloth lying on it (a little
+   smaller, so the gold shows around it), ::after is the emblem. clip-path cuts the shape out. */
+.faction-pennant {
+	--pennant-w: calc(44 * var(--px));
+	position: relative;
+	flex: none;
+	display: inline-block;
+	width: var(--pennant-w);
+	height: calc(var(--pennant-w) * 1.34);
+	background: linear-gradient(#f6dc98, #9a7230);
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%);
+}
+
+.faction-pennant::before {
+	content: "";
+	position: absolute;
+	inset: 6% 6% 4%;
+	/* darker edges make it look like hanging cloth */
+	background:
+		linear-gradient(to right, rgba(0, 0, 0, 0.42), transparent 30%, transparent 70%, rgba(0, 0, 0, 0.42)),
+		linear-gradient(var(--f-main), var(--f-dark));
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%);
+}
+
+.faction-pennant::after {
+	content: "";
+	position: absolute;
+	inset: 11% 13% 25%;
+	background: var(--f-emblem) center / contain no-repeat;
+}
+
+/* ---------- The back of a card ---------- */
+
+/* The faction's color with its emblem: a face-down card (js/ui/card-factory.js), the deck on the board
+   (css/board.css), and each card in the opponent's hand (also css/board.css).
+   Your own card-back picture can replace it later:  background: url("../assets/...") center / cover; */
+.card.card-back,
+.deck::before,
+#op-hand > .card-back::before {
+	background:
+		var(--f-emblem) center / 62% no-repeat,
+		radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.16), transparent 62%),
+		repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.2) 0 calc(5 * var(--px)), transparent 0 calc(10 * var(--px))),
+		linear-gradient(160deg, var(--f-main), var(--f-dark));
+}

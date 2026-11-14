@@ -14,7 +14,8 @@ export const MAX_SPECIALS = 10; // at most this many special cards (horns, weath
 // A deck list: a leader, plus card id -> number of copies.
 // THE DEFAULT DECK: a PLACEHOLDER, made of sample cards. The deck builder starts with it, the AI plays it, and
 // ?hotseat / ?sandstorm use it. 23 units + 10 specials (the most allowed), with Spy (Informant), Horn (War Horn),
-// Reveal (Falconer), Buff (War Drummer, Battle Poet, Siege Master) and the weather (Sunstroke, Sandstorm, Rain).
+// Reveal (Falconer), Buff (War Drummer, Battle Poet, Siege Master), the weather (Sunstroke, Sandstorm, Rain)
+// and the Decoy (2026-11-09: one Sandstorm and one Rain made room for it, specials are capped at 10).
 // No Summon card since the Ghoul was removed (2026-11-08).
 // IMPORTANT: every id here must exist in cards.js. If you delete a card there, take it out of here too.
 export const DEFAULT_DECK = {
@@ -24,7 +25,8 @@ export const DEFAULT_DECK = {
 		informant: 2, war_horn: 2, falconer: 2, swordsman: 3,
 		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
 		war_drummer: 1, battle_poet: 2, siege_master: 1,
-		sunstroke: 2, sandstorm: 3, rain: 3,
+		ghoul: 3, shield_brother: 3, hakim: 1, // Summon, Bond, Resurrection (2026-11-14): 30 units now
+		sunstroke: 2, sandstorm: 2, rain: 2, decoy: 2,
 	},
 };
 

@@ -1,7 +1,8 @@
 /*
-  THE PICKER (js/ui/picker.js): a big chooser over the whole game frame, like the reference's carousel. Five places
-  in a row, the middle one biggest and lit, what it is written out under it. Used by the deck builder for the
-  faction and the leader. Above the windows (70) and banners (80), under the card view (100).
+  THE PICKER (js/ui/picker.js): a big carousel over the whole game frame, like the reference's. Five places in a
+  row, the middle one biggest and lit, what it is written out under it. Two jobs: choosing (the deck builder's
+  faction and leader) and looking (the card view: right-click any card, js/ui/card-view.js).
+  Above the windows (70) and banners (80), under the warning box (110).
 */
 #picker {
 	position: absolute;
@@ -85,6 +86,15 @@
 
 .picker-slot.middle > * {
 	cursor: pointer;
+	/* each time another one comes to the middle, it grows into place */
+	animation: picker-pop 0.16s ease-out;
+}
+
+@keyframes picker-pop {
+	from {
+		transform: scale(0.93);
+		filter: brightness(0.75);
+	}
 }
 
 /* What the middle one is: its name and what it does. Like the reference's description box under its carousel. */
@@ -96,6 +106,18 @@
 	border-bottom: calc(1.5 * var(--px)) solid rgba(255, 255, 255, 0.34);
 	background: rgba(20, 20, 20, 0.95);
 	text-align: center;
+}
+
+/* A small line over the name: for a card, its row and power ("Close combat · Power 5"). Empty: no line. */
+#picker-meta {
+	margin: 0 0 calc(6 * var(--px));
+	font-size: calc(17 * var(--px));
+	letter-spacing: calc(1 * var(--px));
+	color: #9c8f7a;
+}
+
+#picker-meta:empty {
+	display: none;
 }
 
 #picker-name {
@@ -119,7 +141,8 @@
 
 /* ---------- A faction, drawn as a card (the picker, and the shield in the deck builder's title) ---------- */
 
-/* A faction "card": the same shape as a card, its shield in the middle, its name at the bottom. */
+/* A faction "card": the same shape as a card, the faction's pennant hanging from its top, its name at the
+   bottom, and a glow in the faction's color behind (--f-main: css/factions.css, from the card's data-faction). */
 .faction-card {
 	--card-w: 180;
 	--card-h: 257;
@@ -130,18 +153,19 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	gap: calc(10 * var(--u));
+	justify-content: space-between;
+	padding-bottom: calc(12 * var(--u));
 	border: calc(1.5 * var(--u)) solid #c9a45c;
 	border-radius: calc(5 * var(--u));
 	background:
-		radial-gradient(circle at 50% 38%, rgba(212, 167, 90, 0.22), transparent 62%),
+		radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--f-main) 55%, transparent), transparent 70%),
 		linear-gradient(160deg, #2c2116, #0d0905 80%);
 	box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.7);
 }
 
-.faction-card .faction-shield {
-	--shield-w: calc(56 * var(--u));
+/* The pennant (css/factions.css), sized to the card. */
+.faction-card .faction-pennant {
+	--pennant-w: calc(62 * var(--u));
 }
 
 .faction-card-name {
@@ -151,24 +175,4 @@
 	line-height: 1.15;
 	text-align: center;
 	color: var(--color-sand);
-}
-
-/* The shield: a placeholder in code (no picture yet) with the faction's first letter. Your shield pictures can
-   replace it later:  .faction-shield[data-faction="monsters"] { background: url("../assets/...") center / contain; } */
-.faction-shield {
-	--shield-w: calc(44 * var(--px));
-	flex: none;
-	display: inline-grid;
-	place-items: center;
-	width: var(--shield-w);
-	height: calc(var(--shield-w) * 1.18);
-	padding-bottom: calc(var(--shield-w) * 0.16);
-	clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
-	background:
-		radial-gradient(circle at 35% 25%, rgba(255, 243, 214, 0.75), transparent 55%),
-		linear-gradient(#d4a75a, #6b4b1f);
-	color: #1a120a;
-	font-size: calc(var(--shield-w) * 0.5);
-	font-weight: bold;
-	line-height: 1;
 }

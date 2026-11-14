@@ -171,6 +171,65 @@ export const CARDS = {
 		quote: "Every stone knows where it must fall.",
 	},
 
+	// SAMPLE cards for Summon, Bond and Resurrection (added 2026-11-14, so the abilities can be played).
+	// Replace them with your own, or change the name, power and picture. docs/abilities-demo.md explains each ability.
+
+	// SUMMON (Gwent's Muster): play one Ghoul, and every other card of the group "ghouls" comes out of your hand
+	// and your deck.
+	ghoul: {
+		name: "Ghoul",
+		faction: "neutral",
+		type: "unit",
+		row: "close",
+		power: 3,
+		ability: "summon",
+		group: "ghouls",
+		image: "",
+		count: 3,
+		quote: "Where there is one, count again.",
+	},
+	// BOND (Gwent's Tight Bond): Shield Brothers in the same row count double, three of them triple.
+	shield_brother: {
+		name: "Shield Brother",
+		faction: "neutral",
+		type: "unit",
+		row: "close",
+		power: 4,
+		ability: "bond",
+		group: "brothers",
+		image: "",
+		count: 3,
+		quote: "My shield covers his side. His covers mine.",
+	},
+	// RESURRECTION (Gwent's Medic): choose a unit in your discard pile, it is played at once.
+	hakim: {
+		name: "Hakim",
+		faction: "neutral",
+		type: "unit",
+		row: "siege",
+		power: 2,
+		ability: "resurrection",
+		group: "",
+		image: "",
+		count: 2,
+		quote: "Not every wound is the end.",
+	},
+
+	// THE GENIE (SAMPLE): only for Monsters. A special card with no power: it grants one of three wishes, paid
+	// for by sacrificing your own units (the wishes and their costs: WISHES in abilities.js).
+	genie: {
+		name: "Genie",
+		faction: "monsters",
+		type: "special",
+		row: "",
+		power: "",
+		ability: "wish",
+		group: "",
+		image: "",
+		count: 1,
+		quote: "Three wishes. None of them free.",
+	},
+
 	// SPECIAL CARDS: no row and no power; their ability is the whole card (weather, the horn).
 	war_horn: {
 		name: "War Horn",
@@ -183,6 +242,19 @@ export const CARDS = {
 		image: "",
 		count: 3,
 		quote: "When it sounds, every blade answers.",
+	},
+	// THE DECOY: neutral, so every faction's deck can use it. It shows no icons at all (card-factory.js).
+	decoy: {
+		name: "Decoy",
+		faction: "neutral",
+		type: "special",
+		row: "",
+		power: "",
+		ability: "decoy",
+		group: "",
+		image: "decoy.jpg",
+		count: 3,
+		quote: "Straw and an old helmet: from far away, it fights like anyone else.",
 	},
 	sunstroke: {
 		name: "Sunstroke",
@@ -204,7 +276,7 @@ export const CARDS = {
 		power: "",
 		ability: "sandstorm",
 		group: "",
-		image: "",
+		image: "sandstorm.jpg",
 		count: 3,
 		quote: "No archer can hit what no archer can see.",
 	},
@@ -216,7 +288,7 @@ export const CARDS = {
 		power: "",
 		ability: "rain",
 		group: "",
-		image: "",
+		image: "bad_wather.jpg",
 		count: 3,
 		quote: "Wet ropes, heavy stones, silent catapults.",
 	},

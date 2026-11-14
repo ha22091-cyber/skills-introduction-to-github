@@ -48,7 +48,7 @@ Paste it inside the big `CARDS = { ... };` box, before the last `};`.
 | Type | What it is | Row? | Power? | Count? |
 |---|---|---|---|---|
 | `"unit"` | A fighter. It goes on one of your rows and its power counts for your score. Most of a deck. | yes | yes | yes |
-| `"special"` | No row, no power: the ability is the whole card. Now: the horn and the 3 weathers. | `""` | `""` | yes |
+| `"special"` | No row, no power: the ability is the whole card. Now: the horn, the 3 weathers and the decoy. | `""` | `""` | yes |
 | `"leader"` | One per deck, in its own slot. Its ability works once per match. **Not usable yet** (milestone 2): shown only. | `""` | `""` | `""` |
 
 Deck rules: **at least 22 units**, **at most 10 specials**, and **1 leader** (it doesn't count in either).
@@ -80,7 +80,7 @@ Write the **id**, not the name: `faction: "mesopotamia"`, not `faction: "Old Mes
 A card with a faction id that doesn't exist shows up in **no** faction's collection.
 The list lives in `game/js/core/factions.js`.
 
-## 6. The abilities: 10 (9 ready, 1 not finished)
+## 6. The abilities: 11 (10 ready, 1 not finished)
 
 | `ability:` | Name | What it does | Goes on | Ready? |
 |---|---|---|---|---|
@@ -93,22 +93,17 @@ The list lives in `game/js/core/factions.js`.
 | `"sunstroke"` | Sunstroke | Every close card, on both sides, drops to power 1 until the round ends | special | yes |
 | `"sandstorm"` | Sandstorm | The same, for ranged cards | special | yes |
 | `"rain"` | Rain | The same, for siege cards | special | yes |
-| `"resurrection"` | Resurrection | Choose a unit from your discard pile (the graveyard): it comes back onto its row | unit | **no** (see below) |
+| `"decoy"` | Decoy | You choose a unit on one of your rows: it goes back to your hand, the decoy (power 0) takes its place. No icons on the card. Full write-up: `docs/decoy.md` | special | yes |
+| `"resurrection"` | Resurrection | Choose a unit from your discard pile (the graveyard): it is played at once, and its ability happens too | unit | yes |
+| `"bond"` | Bond | Bond cards with the same `group` in the same row: two count double, three triple (Gwent's Tight Bond) | unit (needs a `group`) | yes |
+| `"wish"` | Wish | The Genie: choose a wish, pay by sacrificing your own units | special | yes |
 
-The code for each one is in `game/js/core/abilities.js`. A new ability needs code there; a new card with an
-existing ability needs nothing but its block in `cards.js`.
+That makes 13. The last three and Summon are explained in `docs/abilities-demo.md` (open `index.html?abilities`
+to try them).
 
-### Resurrection: what's done and what's missing
-Like Gwent's Medic. Renamed from "Revive" on 2026-11-08 (your name for it).
-- **Done:** the rule. When it's played, the game finds the units in your discard pile and gets ready for you to
-  pick one. Then the picked card goes back onto its row.
-- **Missing:** the window where you pick the card, and the AI's choice. So right now **it does nothing** when
-  played. Don't give it to a card you want to test yet.
-- **Your decisions, before it's built:**
-  - Does the card that comes back use its own ability? (A Spy that comes back draws 2 again; a Resurrection
-    card that comes back resurrects again.) Gwent: yes.
-  - Only units, or special cards too? Now: only units. Gwent: only units.
-  - Only your own discard pile? Now: yes.
+The code for each one is in `game/js/core/abilities.js`. A new ability needs code there, and maybe one line
+for the AI (`docs/ai.md`, "A new ability and the AI"); a new card with an existing ability needs nothing but
+its block in `cards.js`.
 
 ## 7. Groups
 
@@ -127,6 +122,7 @@ with **right now**, in this order:
 3. A **horn** on its row: double all of that.
 
 Example: an archer (4) in a sandstorm with 2 buff units in the row and a horn: 1 + 2 = 3, then 3 x 2 = **6**.
+A **decoy** on a row always counts 0: buffs and horns skip it.
 The number turns green on the board when it's higher than the base, red when it's lower.
 The code: `powerOf` in `game/js/core/abilities.js`.
 

@@ -4,7 +4,8 @@
 // a fixed number of each card (`count` in core/cards.js): the number at the bottom of a collection card is how many
 // copies are left to add, and at the bottom of a deck card how many are in the deck. The two always add up to count.
 // A collection card with no copies left disappears, and comes back when a copy leaves the deck.
-// Click the leader to choose another one in the picker (js/ui/picker.js).
+// Click the leader to choose another one in the picker (js/ui/picker.js). Right-click any card to see it big, with
+// the rest of its panel at its sides (js/ui/card-view.js).
 // Sounds, like the reference: "card" when the mouse goes onto a card, "menu_buy" in, "discard" out.
 // core/deck.js has the rules (checkDeck, MIN_UNITS, MAX_SPECIALS); this file only renders the screen and reacts to
 // clicks, the same split as everywhere else (core/ = rules, ui/ = screen).
@@ -76,21 +77,15 @@ function cardElement(id) {
 
 // ---------- The faction ----------
 
-// The top of the screen: the faction's shield, name and perk.
+// The top of the screen: the faction's pennant, name and perk. The pennant's colors and emblem come from
+// data-faction alone (css/factions.css).
 function renderFaction() {
-	paintShield(document.getElementById("deck-builder-shield"), faction);
+	document.getElementById("deck-builder-pennant").dataset.faction = faction;
 	document.getElementById("deck-builder-faction-name").textContent = FACTIONS[faction].name;
 	document.getElementById("deck-builder-faction-description").textContent = FACTIONS[faction].description;
 }
 
-// A shield (css/picker.css): a placeholder drawn in code with the faction's first letter, until there's a picture.
-function paintShield(el, id) {
-	el.className = "faction-shield";
-	el.dataset.faction = id;
-	el.textContent = FACTIONS[id].name[0];
-}
-
-// Change Faction: every faction in the picker, as a card with its shield and name.
+// Change Faction: every faction in the picker, as a card with its pennant and name.
 function chooseFaction() {
 	openPicker("Choose your faction", {
 		items: FACTION_IDS,
@@ -104,12 +99,13 @@ function chooseFaction() {
 function factionCard(id) {
 	const el = document.createElement("div");
 	el.className = "faction-card";
-	const shield = document.createElement("span");
-	paintShield(shield, id);
+	el.dataset.faction = id; // the card's glow and the pennant inside it take this faction's colors
+	const pennant = document.createElement("span");
+	pennant.className = "faction-pennant";
 	const name = document.createElement("div");
 	name.className = "faction-card-name";
 	name.textContent = FACTIONS[id].name;
-	el.append(shield, name);
+	el.append(pennant, name);
 	return el;
 }
 
