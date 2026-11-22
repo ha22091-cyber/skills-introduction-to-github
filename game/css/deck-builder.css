@@ -73,6 +73,14 @@
 	cursor: pointer;
 }
 
+/* "‹ Main menu", in the top-left corner (outside the grid, so the layout doesn't move). */
+#deck-builder-menu {
+	position: absolute;
+	top: calc(30 * var(--px));
+	left: calc(36 * var(--px));
+	color: #a9a294;
+}
+
 .deck-builder-option:hover {
 	color: var(--color-sand);
 	text-shadow: 0 0 calc(10 * var(--px)) rgba(212, 167, 90, 0.8);

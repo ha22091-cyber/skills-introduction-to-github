@@ -8,25 +8,39 @@
 //   3. DECIDE (choosePlay)  a short list of rules, in order: when to pass, what to play
 //
 // TWO PLACES TO CHANGE IT, both just below:
-//   AI_SETTINGS   its numbers: how big a lead before it passes, when it lets a round go, ...
+//   AI_LEVELS     its numbers, for "hard" and "easy": how big a lead before it passes, when it lets a round go, ...
 //   PLANS         one line per ability, for what the score DOESN'T show (a spy's 2 new cards), or for a card
 //                 worth holding back (the horn). A NEW ABILITY GETS ITS LINE THERE: see the comment above it
 // The full story, with examples: docs/ai.md
 // Data and logic only, no HTML, like everything in core/.
-import { ROWS } from "./cards.js";
-import { ABILITIES, WISHES, other, powerOf } from "./abilities.js";
+import { ROWS, CARDS } from "./cards.js";
+import { ABILITIES, WISHES, other, powerOf, weakestUnits, sleepers } from "./abilities.js";
 import { applyAction, isAllowed, totalScore } from "./game.js";
 
 // THE AI'S NUMBERS. Change them to make it bolder or more careful. All of them are in points (card power),
 // except giveUpCards, which counts cards.
-export const AI_SETTINGS = {
-	cardWorth: 5, // what one extra card in its hand is worth to it (a spy brings 2)
-	holdUntil: 8, // a card it holds back (PLANS: hold) is played once it changes the score by this much
-	passLead: 12, // ahead by this much, with a life to spare: it passes and keeps its cards for later
-	giveUpCards: 3, // catching up would take this many cards, with a life to spare: it lets the round go
-	rescuePower: 5, // before it passes, its decoy takes back a unit at least this strong
-	redrawBelow: 5, // at the start of the match, it swaps plain units weaker than this
+export const AI_LEVELS = {
+	hard: {
+		cardWorth: 5, // what one extra card in its hand is worth to it (a spy brings 2)
+		holdUntil: 8, // a card it holds back (PLANS: hold) is played once it changes the score by this much
+		passLead: 12, // ahead by this much, with a life to spare: it passes and keeps its cards for later
+		giveUpCards: 3, // catching up would take this many cards, with a life to spare: it lets the round go
+		rescuePower: 5, // before it passes, its decoy takes back a unit at least this strong
+		redrawBelow: 5, // at the start of the match, it swaps plain units weaker than this
+		strongestFirst: false, // true: it plays its strongest unit each turn instead of saving it
+	},
+	easy: {
+		cardWorth: 2,
+		holdUntil: 3,
+		passLead: Infinity,
+		giveUpCards: Infinity,
+		rescuePower: Infinity,
+		redrawBelow: 3,
+		strongestFirst: true,
+	},
 };
+
+let settings = AI_LEVELS.hard;
 
 // WHAT THE AI KNOWS ABOUT EACH ABILITY, beyond the score.
 // An ability that only changes the score (Summon, Buff) needs NO line: trying the card out shows what it does.
@@ -37,26 +51,27 @@ export const AI_SETTINGS = {
 //                          option  the move being weighed: option.card (the card played), option.target (the
 //                                  card it's aimed at, for the decoy), option.gain (what it does to the score)
 //   hold: true           a card that's stronger the longer it waits (a horn doubles more units later). The AI
-//                        keeps it until it changes the score by AI_SETTINGS.holdUntil, or nothing else is left.
+//                        keeps it until it changes the score by settings.holdUntil, or nothing else is left.
+//   until: 10            with hold: this card's own number instead of settings.holdUntil
 //
 // ADDING AN ABILITY (after writing it in abilities.js). Ask what it does:
 //   it only changes powers or the score?        nothing to do here
 //   it brings cards, or tells you something?    extra: () => how many points that's worth
 //   it's stronger later in the round?           hold: true
 // If playing it needs a choice (a row, like the horn; a target, like the decoy), everyPlay must also try each
-// choice: see the two lines about `rows` and `targets` there.
+// choice: add it to rowChoices or targetChoices.
 const PLANS = {
 	// Two new cards, for a few points given to the opponent. Only as many as the deck still has.
-	spy: { extra: (now) => Math.min(2, now.deckLeft) * AI_SETTINGS.cardWorth },
+	spy: { extra: (now) => Math.min(2, now.deckLeft) * settings.cardWorth },
 	// One card off the top of the opponent's deck.
-	steal: { extra: (now) => (now.theirDeckLeft > 0 ? AI_SETTINGS.cardWorth : 0) },
-	// Seeing their hand: worth a little, once. (With it, the AI knows when its lead is safe: rule B1.)
-	reveal: { extra: (now) => (now.seesTheirHand ? 0 : 1) },
+	steal: { extra: (now) => (now.theirDeckLeft > 0 ? settings.cardWorth : 0) },
+	// Seeing one card of their hand: worth a little, while they hold a card it hasn't seen.
+	reveal: { extra: (now) => (now.unseenInTheirHand > 0 ? 1 : 0) },
 	// On the opponent's spy lying on our side: it comes to our hand, and next turn we play it back onto their
 	// side for 2 cards. (Its power then counts for them, so that's taken off.) Any other use: see lastTouch.
 	decoy: {
 		extra: (now, option) =>
-			isSpy(option.target) && now.deckLeft > 0 ? 2 * AI_SETTINGS.cardWorth - option.target.power : 0,
+			isSpy(option.target) && now.deckLeft > 0 ? 2 * settings.cardWorth - option.target.power : 0,
 	},
 	horn: { hold: true },
 	sunstroke: { hold: true },
@@ -69,16 +84,49 @@ const PLANS = {
 	wish: {
 		hold: true,
 		extra: (now, option) => {
-			if (option.move.wish === "steal") return now.theirDeckLeft > 0 ? AI_SETTINGS.cardWorth : 0;
-			if (option.move.wish === "sight") return now.seesTheirHand ? 0 : 1;
+			if (option.move.wish === "steal") return now.theirDeckLeft > 0 ? settings.cardWorth : 0;
+			if (option.move.wish === "sight") return now.unseenInTheirHand > 0 ? 1 : 0;
 			return 0;
 		},
 	},
-	// summon, buff, bond: no line. The score shows everything they do.
+	// The second batch (2026-11-16):
+	// The Old Man: only with someone to ride (then the move changes the score by 3: his own 2 and the first squeeze).
+	// The squeezes still to come are worth up to 3 more, and a little extra for a stronger card, so he picks their
+	// strongest. Without a target he waits in the hand.
+	burden: {
+		hold: true,
+		until: 3,
+		extra: (now, option) => (option.target ? Math.min(3, option.target.power - 1) + option.target.power / 100 : 0),
+	},
+	// Possessed: kept until it can take from a unit worth 6 or more (its own 2, plus 3 taken and 3 gained = 8).
+	// On an empty board it would only be a plain 2.
+	possess: { hold: true, until: 8 },
+	// The Avenger: the card it calls comes when it leaves the board, so it's worth playing early, for the NEXT round.
+	// Counted at half that card's power while a next round is sure (round 1), a quarter while it's possible, and
+	// nothing in a last round.
+	avenger: {
+		extra: (now, option) => {
+			const comer = CARDS[option.card.summons];
+			if (!comer) return 0;
+			if (now.lifeToSpare && now.theyHaveLifeToSpare) return Math.floor(comer.power / 2);
+			if (now.lifeToSpare || now.theyHaveLifeToSpare) return Math.floor(comer.power / 4);
+			return 0;
+		},
+	},
+	// Scorch gets better as the board fills up: kept until it changes the score by 8 or more.
+	scorch: { hold: true },
+	// Transformation: as soon as it turns one Shapeshifter (3 -> 9, that's 6).
+	transform: { hold: true, until: 6 },
+	// The Tablet of Destinies: the same, one card at a time (a Shapeshifter 3 -> 9 is 6).
+	destiny: { hold: true, until: 6 },
+	// Clear Weather: once the weather costs it 8 or more. (Without this line it would wait until its units are gone.)
+	clear: { hold: true },
+	// summon, buff, bond, agile, shapeshift: no line. The score shows everything they do.
 };
 
 // The move for `seat` right now, or null when it has nothing to do.
-export function chooseMove(match, seat) {
+export function chooseMove(match, seat, level = "hard") {
+	settings = AI_LEVELS[level] || AI_LEVELS.hard;
 	if (match.phase === "redraw") return chooseRedraw(match, seat);
 	// A card to choose first (Resurrection): that comes before anything else.
 	if (match.phase === "play" && match.choice) {
@@ -88,13 +136,13 @@ export function chooseMove(match, seat) {
 	return null;
 }
 
-// Redraw: swap the weakest plain unit (no ability) under AI_SETTINGS.redrawBelow, up to 2 times. Then keep the
+// Redraw: swap the weakest plain unit (no ability) under settings.redrawBelow, up to 2 times. Then keep the
 // hand. Nothing left in the deck to draw: keep the hand.
 function chooseRedraw(match, seat) {
 	const player = match[seat];
 	if (player.redrawsLeft === 0) return null;
 	if (player.deck.length === 0) return { type: "keepHand", seat: seat };
-	const weak = player.hand.filter((c) => c.type === "unit" && !c.ability && c.power < AI_SETTINGS.redrawBelow);
+	const weak = player.hand.filter((c) => c.type === "unit" && !c.ability && c.power < settings.redrawBelow);
 	weak.sort((a, b) => a.power - b.power);
 	if (weak.length > 0) return { type: "redraw", seat: seat, uid: weak[0].uid };
 	return { type: "keepHand", seat: seat };
@@ -113,24 +161,10 @@ function situation(match, seat) {
 		theyHaveLifeToSpare: them.lives > 1,
 		deckLeft: me.deck.length,
 		theirDeckLeft: them.deck.length,
-		seesTheirHand: me.seesOpponentHand, // after a Reveal, until the round ends
-		// The most the opponent could still add this round. Only known after a Reveal: otherwise null, the AI
-		// doesn't peek.
-		theirReach: me.seesOpponentHand ? reachOf(them.hand) : null,
+		// How many cards of their hand it hasn't been shown (Reveal, the wish for sight). Only how many: it never
+		// looks at what they are.
+		unseenInTheirHand: them.hand.filter((c) => !me.seenCards.includes(c.uid)).length,
 	};
-}
-
-// The most a hand could still add to its owner's score this round: its units' power, and 4 more for each unit
-// with an ability (a buff lifts the others). A special card in it (a horn, weather) could turn the whole board:
-// then there's no telling, Infinity.
-function reachOf(hand) {
-	let sum = 0;
-	for (const card of hand) {
-		if (card.type !== "unit") return Infinity;
-		if (isSpy(card)) continue; // a spy would count for us
-		sum += card.power + (card.ability ? 4 : 0);
-	}
-	return sum;
 }
 
 // How far ahead `seat` is: its total minus the opponent's (negative when behind).
@@ -154,9 +188,10 @@ function everyPlay(match, seat, now) {
 		const ability = ABILITIES[card.ability];
 		const plan = PLANS[card.ability] || {};
 		// A card that needs a choice is tried once for each choice (isAllowed below skips the ones that can't be):
-		// the horn on each row, the decoy on each card on our rows, the Genie with each wish.
-		const rows = ability && ability.chooseRow ? ROWS : [undefined];
-		const targets = ability && ability.targetsOwnUnit ? ROWS.flatMap((r) => match[seat].rows[r]) : [undefined];
+		// the horn on each row, Agile on each of its rows, Transformation on each row, the decoy on each card on our
+		// rows, Possessed and the Old Man on each unit on the opponent's side, the Genie with each wish.
+		const rows = rowChoices(ability);
+		const targets = targetChoices(match, seat, ability, card);
 		const wishes = ability && ability.needsWish ? Object.keys(WISHES) : [undefined];
 		for (const row of rows) {
 			for (const target of targets) {
@@ -173,12 +208,38 @@ function everyPlay(match, seat, now) {
 					const option = { move: move, card: card, target: target, gain: tried.gain, extra: tried.extra };
 					if (plan.extra) option.extra += plan.extra(now, option);
 					option.hold = Boolean(plan.hold);
+					option.until = plan.until || settings.holdUntil;
 					options.push(option);
 				}
 			}
 		}
 	}
 	return options;
+}
+
+// The rows a card could be played with: every row for the horn and Transformation, Agile's own rows, or
+// [undefined] when the card picks no row.
+function rowChoices(ability) {
+	if (ability && (ability.chooseRow || ability.targetsOwnRow)) return ROWS;
+	if (ability && ability.rows) return ability.rows;
+	return [undefined];
+}
+
+// The cards a card could pick: the units on our rows (the decoy), the units on the opponent's allowed rows
+// (Possessed, the Old Man, leaving out the ones it may not pick; with none left, [undefined]: it's played with no
+// pick), or [undefined]. card: the card being played.
+function targetChoices(match, seat, ability, card) {
+	if (ability && ability.targetsOwnUnit) return ROWS.flatMap((r) => match[seat].rows[r]);
+	// Lured Away: each of the opponent's weakest units (none: the engine won't allow it, so it isn't played).
+	if (ability && ability.luresWeakest) return weakestUnits(match, other(seat));
+	// Tablet of Destinies: each of our cards waiting to be activated.
+	if (ability && ability.targetsSleeper) return sleepers(match, seat);
+	if (ability && ability.targetsEnemyUnit) {
+		const allowed = (c) => c.type === "unit" && (!ability.canTarget || ability.canTarget(card, c));
+		const units = (ability.enemyRows || ROWS).flatMap((r) => match[other(seat)].rows[r].filter(allowed));
+		return units.length > 0 ? units : [undefined];
+	}
+	return [undefined];
 }
 
 // Tries a move on a COPY of the match (structuredClone), so the real match doesn't change. Gives back
@@ -249,12 +310,12 @@ function choosePlay(match, seat) {
 		// A1. Ahead: the round is won. Pass (after a last touch, if there's one: see lastTouch).
 		if (now.lead > 0) return lastTouch(options, now, 1, now.theyHaveLifeToSpare) || pass;
 		// A2. One card wins it: the weakest one that does.
-		const winning = options.filter((o) => now.lead + o.gain > 0).sort(weakestFirst);
+		const winning = bestOfEachCard(options).filter((o) => now.lead + o.gain > 0).sort(weakestFirst);
 		if (winning.length > 0) return winning[0].move;
 		// A3. It would take several cards. Let the round go if it can't be done at all, or if it costs too many
 		//     cards while there's a life to spare.
 		const cards = cardsToCatchUp(options, now.lead);
-		if (cards === Infinity || (now.lifeToSpare && cards >= AI_SETTINGS.giveUpCards)) {
+		if (cards === Infinity || (now.lifeToSpare && cards >= settings.giveUpCards)) {
 			return lastTouch(options, now, -Infinity, now.lifeToSpare) || pass;
 		}
 		// A4. Otherwise chase them: the strongest card first.
@@ -262,36 +323,33 @@ function choosePlay(match, seat) {
 	}
 
 	// B. THE OPPONENT IS STILL PLAYING.
-	// B1. A lead they can't catch any more (it has seen their hand): pass, the round is won.
-	if (now.theirReach !== null && now.lead > now.theirReach) {
-		return lastTouch(options, now, now.theirReach + 1, now.theyHaveLifeToSpare) || pass;
-	}
-	// B2. Too far behind, with a life to spare: let the round go, and keep the cards for the next one.
-	if (now.lifeToSpare && now.lead < 0 && cardsToCatchUp(options, now.lead) >= AI_SETTINGS.giveUpCards) {
+	// B1. Too far behind, with a life to spare: let the round go, and keep the cards for the next one.
+	if (now.lifeToSpare && now.lead < 0 && cardsToCatchUp(options, now.lead) >= settings.giveUpCards) {
 		return lastTouch(options, now, -Infinity, true) || pass;
 	}
-	// B3. A comfortable lead, with a life to spare: pass. Now they must spend cards to take the round.
-	if (now.lifeToSpare && now.lead >= AI_SETTINGS.passLead) {
-		return lastTouch(options, now, AI_SETTINGS.passLead, true) || pass;
+	// B2. A comfortable lead, with a life to spare: pass. Now they must spend cards to take the round.
+	if (now.lifeToSpare && now.lead >= settings.passLead) {
+		return lastTouch(options, now, settings.passLead, true) || pass;
 	}
 
-	// B4. A move worth more than its points (PLANS: extra): a spy, a decoy on their spy, a first Reveal.
+	// B3. A move worth more than its points (PLANS: extra): a spy, a decoy on their spy.
 	const worth = (o) => o.gain + o.extra;
 	const bonus = options.filter((o) => o.extra > 0 && worth(o) > 0);
 	if (bonus.length > 0) return best(bonus, worth).move;
 
-	// B5. A card it was holding back (PLANS: hold), once it changes the score enough.
-	const held = options.filter((o) => o.hold && o.gain >= AI_SETTINGS.holdUntil);
+	// B4. A card it was holding back (PLANS: hold), once it changes the score enough.
+	const held = options.filter((o) => o.hold && o.gain >= o.until);
 	if (held.length > 0) return strongest(held).move;
 
-	// B6. A unit: the weakest one that puts it ahead, or keeps it there. The strong ones are saved for when
+	// B5. A unit: the weakest one that puts it ahead, or keeps it there. The strong ones are saved for when
 	//     they're needed. If no unit can put it ahead, the strongest, to stay close.
-	const units = options.filter((o) => o.card.type === "unit" && !o.hold && o.gain > 0).sort(weakestFirst);
+	const units = bestOfEachCard(options).filter((o) => o.card.type === "unit" && !o.hold && o.gain > 0).sort(weakestFirst);
 	const enough = units.filter((o) => now.lead + o.gain > 0);
+	if (settings.strongestFirst && units.length > 0) return units[units.length - 1].move;
 	if (enough.length > 0) return enough[0].move;
 	if (units.length > 0) return units[units.length - 1].move;
 
-	// B7. Only special cards and cards it was holding back are left: the best one, if it helps at all.
+	// B6. Only special cards and cards it was holding back are left: the best one, if it helps at all.
 	//     Otherwise pass.
 	const last = strongest(options);
 	return last.gain > 0 ? last.move : pass;
@@ -311,9 +369,9 @@ function lastTouch(options, now, keep, roundToCome) {
 
 // What a last touch is worth: the cards it brings, or the power of the unit the decoy takes back.
 function touchWorth(option) {
-	if (option.extra >= AI_SETTINGS.cardWorth) return option.extra;
+	if (option.extra >= settings.cardWorth) return option.extra;
 	const unit = option.target;
-	if (unit && unit.type === "unit" && !isSpy(unit) && unit.power >= AI_SETTINGS.rescuePower) return unit.power;
+	if (unit && unit.type === "unit" && !isSpy(unit) && unit.power >= settings.rescuePower) return unit.power;
 	return 0;
 }
 
@@ -333,6 +391,18 @@ function cardsToCatchUp(options, lead) {
 		if (lead > 0) return count;
 	}
 	return Infinity;
+}
+
+// Each card only once: its best way to be played (Agile's better row, Possessed's best target, the horn's best row).
+// Rules A2 and B5 pick "the weakest card that's enough" by comparing CARDS. Without this, they'd also compare the ways
+// to play one card, and play it the weaker way: an Agile card on a row hit by weather (found by a test, 2026-11-16).
+function bestOfEachCard(options) {
+	const best = new Map(); // card uid -> its option with the biggest gain
+	for (const o of options) {
+		const top = best.get(o.card.uid);
+		if (!top || o.gain > top.gain) best.set(o.card.uid, o);
+	}
+	return [...best.values()];
 }
 
 // The option with the biggest gain.

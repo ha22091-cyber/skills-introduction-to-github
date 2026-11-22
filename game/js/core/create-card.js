@@ -7,6 +7,9 @@ import { FACTIONS } from "./factions.js";
 
 // Every card block in cards.js has exactly these fields, in this order.
 const FIELDS = ["name", "faction", "type", "row", "power", "ability", "group", "image", "count", "quote"];
+// And these only when its ability needs them (abilities.js): Avenger names the card that takes its place,
+// a Shapeshifter names its true form. Both are card ids from cards.js.
+const OPTIONAL_FIELDS = ["summons", "transformsInto"];
 const TYPES = ["unit", "leader", "special"];
 
 // Two "archer" cards in a deck are two separate objects with different uids, so the game can tell them apart.
@@ -26,7 +29,9 @@ for (const [id, card] of Object.entries(CARDS)) {
 		if (!(field in card)) problem(`the field "${field}" is missing (write ${field}: "" if it's empty).`);
 	}
 	for (const field in card) {
-		if (!FIELDS.includes(field)) problem(`"${field}" is not a card field (a typo?). Fields: ${FIELDS.join(", ")}.`);
+		if (!FIELDS.includes(field) && !OPTIONAL_FIELDS.includes(field)) {
+			problem(`"${field}" is not a card field (a typo?). Fields: ${FIELDS.join(", ")}, and when needed ${OPTIONAL_FIELDS.join(", ")}.`);
+		}
 	}
 
 	if (!card.name) problem("it needs a name.");
@@ -41,12 +46,32 @@ for (const [id, card] of Object.entries(CARDS)) {
 	if (card.ability === "bond" && !card.group) problem('Bond needs a group, like group: "brothers" (the same on every card of the team).');
 	if (card.ability === "bond" && card.type !== "unit") problem('Bond goes on unit cards: type: "unit".');
 	if (card.ability === "resurrection" && card.type !== "unit") problem('Resurrection goes on unit cards: type: "unit".');
+	// Reveal is for leaders (and legendary cards, once they exist): too strong for a normal card (2026-11-15).
+	if (card.ability === "reveal" && card.type !== "leader") problem('Reveal is for leader cards only: type: "leader".');
 	if (ability && ability.needsWish && card.type !== "special") problem('the wish goes on special cards: type: "special".');
 	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
 	if (ability && ability.chooseRow && card.type !== "special") problem('the horn goes on special cards: type: "special".');
 	if (ability && ability.targetsOwnUnit && card.type !== "special") problem('the decoy goes on special cards: type: "special".');
-	if (card.type !== "leader" && !(Number.isInteger(card.count) && card.count > 0)) {
-		problem("count must be how many copies you own, a whole number like count: 3.");
+	// The second batch (2026-11-16).
+	if (card.ability === "possess" && card.faction !== "monsters") problem('Possessed is for Monsters cards only: faction: "monsters".');
+	for (const id of ["possess", "burden", "agile", "avenger", "shapeshift"]) {
+		if (card.ability === id && card.type !== "unit") problem(`${ABILITIES[id].name} goes on unit cards: type: "unit".`);
+	}
+	for (const id of ["transform", "scorch", "clear", "lure", "destiny"]) {
+		if (card.ability === id && card.type !== "special") problem(`${ABILITIES[id].name} goes on special cards: type: "special".`);
+	}
+	if (card.ability === "agile" && !ability.rows.includes(card.row)) {
+		problem(`an Agile card's row must be one of ${ability.rows.join(" or ")}: the row it goes on when nobody chooses.`);
+	}
+	if (card.ability === "avenger" && !(CARDS[card.summons] && CARDS[card.summons].type === "unit")) {
+		problem('Avenger needs summons: the id of a unit card in cards.js, like summons: "anqa".');
+	}
+	if (card.ability === "shapeshift" && !(CARDS[card.transformsInto] && CARDS[card.transformsInto].type === "unit")) {
+		problem('a Shapeshifter needs transformsInto: the id of a unit card in cards.js, like transformsInto: "ghoul_unveiled".');
+	}
+	// count 0: nobody owns it; only an ability brings it into a match (Avenger, Transformation).
+	if (card.type !== "leader" && !(Number.isInteger(card.count) && card.count >= 0)) {
+		problem("count must be how many copies you own, a whole number like count: 3 (0: only an ability brings it).");
 	}
 
 	if (card.type !== "unit") continue; // leaders and specials have no row or power

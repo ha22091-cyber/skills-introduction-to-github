@@ -1,0 +1,155 @@
+/*
+  ABILITY EFFECTS (js/ui/ability-effects.js): Possessed and the Old Man of the Sea.
+  Two kinds of things here:
+    marks    stay on a card for as long as the ability holds it (the Old Man's token, the violet veil)
+    effects  fly over the board for a moment (.fx), then they're removed
+*/
+
+/* ---------- The Old Man of the Sea ---------- */
+
+/* His token, in the corner of the card he rides. The picture is our own drawing (assets/icons/rider.svg). */
+.rider-token {
+	position: absolute;
+	z-index: 4;
+	top: calc(3 * var(--u));
+	right: calc(3 * var(--u));
+	width: calc(34 * var(--u));
+	height: calc(34 * var(--u));
+	border-radius: 50%;
+	background: url("../assets/icons/rider.svg") center / contain no-repeat;
+	box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.85);
+	pointer-events: none;
+	animation: rider-sway 2.8s ease-in-out infinite;
+}
+
+@keyframes rider-sway {
+	0%,
+	100% {
+		transform: rotate(-7deg);
+	}
+	50% {
+		transform: rotate(7deg) translateY(calc(-1.5 * var(--u)));
+	}
+}
+
+/* The card he rides: a sea-green edge, and it hangs a little lower than its neighbours. */
+.card.ridden {
+	border-color: #3fb7a8;
+	box-shadow:
+		0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.7),
+		0 0 calc(7 * var(--u)) calc(1 * var(--u)) rgba(47, 160, 150, 0.75);
+}
+
+/* The Old Man's own card while he's away on someone's back: the same sea-green edge, so the two belong together. */
+.card.riding {
+	border-color: #3fb7a8;
+}
+
+/* ---------- Possessed ---------- */
+
+/* The veil over a card that had power taken from it. */
+.possess-mark {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	pointer-events: none;
+	background: radial-gradient(ellipse at 50% 45%, rgba(40, 0, 70, 0.1) 25%, rgba(45, 5, 80, 0.82) 100%);
+	box-shadow: inset 0 0 calc(9 * var(--u)) calc(2 * var(--u)) rgba(150, 70, 255, 0.85);
+	animation: possess-breathe 2.4s ease-in-out infinite;
+}
+
+/* The glow inside a card that holds stolen power. */
+.power-mark {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	pointer-events: none;
+	box-shadow: inset 0 0 calc(10 * var(--u)) calc(3 * var(--u)) rgba(190, 120, 255, 0.95);
+	animation: possess-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes possess-breathe {
+	0%,
+	100% {
+		filter: brightness(1);
+	}
+	50% {
+		filter: brightness(1.55);
+	}
+}
+
+.card.possessed {
+	border-color: #8e58d6;
+}
+
+.card.empowered {
+	border-color: #c9a0ff;
+}
+
+/* The marks sit over the picture, the badges stay readable above them. */
+.card.possessed .card-ribbon,
+.card.empowered .card-ribbon,
+.card.possessed .card-text,
+.card.empowered .card-text {
+	z-index: 4;
+}
+
+/* ---------- Effects that fly over the board ---------- */
+
+.fx {
+	position: absolute;
+	z-index: 45;
+	pointer-events: none;
+}
+
+/* Each effect is placed by its middle: its margin pulls it back by half its size. */
+
+/* The shadow that leaves the Qareen. */
+.fx-shade {
+	width: calc(70 * var(--px));
+	height: calc(70 * var(--px));
+	margin: calc(-35 * var(--px)) 0 0 calc(-35 * var(--px));
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(10, 0, 22, 0.97) 0%, rgba(55, 8, 100, 0.85) 42%, rgba(120, 40, 220, 0.35) 62%, transparent 72%);
+	filter: blur(calc(2 * var(--px)));
+}
+
+/* One wisp of stolen power. */
+.fx-wisp {
+	width: calc(20 * var(--px));
+	height: calc(20 * var(--px));
+	margin: calc(-10 * var(--px)) 0 0 calc(-10 * var(--px));
+	border-radius: 50%;
+	background: radial-gradient(circle, #ffffff 0%, #e2c4ff 22%, #a24dff 48%, rgba(90, 10, 170, 0) 72%);
+	box-shadow: 0 0 calc(12 * var(--px)) calc(3 * var(--px)) rgba(160, 80, 255, 0.75);
+}
+
+/* The Old Man in the air (leaping on, or falling off). Its size is set by the code, to match the token on the card. */
+.fx-rider {
+	border-radius: 50%;
+	background: url("../assets/icons/rider.svg") center / contain no-repeat;
+	box-shadow: 0 calc(3 * var(--px)) calc(8 * var(--px)) rgba(0, 0, 0, 0.8);
+}
+
+/* A floating number over a card. */
+.fx-float {
+	width: calc(120 * var(--px));
+	height: calc(40 * var(--px));
+	margin: calc(-20 * var(--px)) 0 0 calc(-60 * var(--px));
+	text-align: center;
+	font-weight: bold;
+	font-size: calc(34 * var(--px));
+	line-height: calc(40 * var(--px));
+	text-shadow:
+		0 0 calc(3 * var(--px)) #000,
+		0 0 calc(6 * var(--px)) #000,
+		0 calc(2 * var(--px)) calc(2 * var(--px)) #000;
+}
+
+.fx-float.up {
+	color: #8dffa6;
+}
+
+.fx-float.down {
+	color: #ff6a6a;
+}

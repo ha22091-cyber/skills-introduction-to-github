@@ -1,6 +1,6 @@
 /*
   MATCH SCREENS (js/ui/match-flow.js and the files it uses): the windows over the board (coin toss, redraw,
-  end screen), the banners, and the labels on the players' profiles (whose turn, Passed, a revealed hand).
+  end screen), the banners, and the labels on the players' profiles (whose turn, Passed).
 */
 
 /* ---------- Windows over the board ---------- */
@@ -310,30 +310,17 @@
 	justify-content: center;
 }
 
-/* The strip: a pennant, the words, a pennant, side by side. (The pennants only show on a faction's banner.) */
+/* The strip: black, with a gold line above and below, the words in the middle. It opens and fades in, stays,
+   then fades out (the "banner" animation, just below).
+   Every banner looks the same, whoever it's about. (js/ui/banner.js still writes on #banner whose banner it is,
+   as data-faction and data-side: a future design can style a player's banners from those, with CSS only.) */
 .banner-strip {
-	position: relative;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: calc(46 * var(--px));
 	padding: calc(22 * var(--px)) 0;
 	border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
 	background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 20%, rgba(5, 8, 14, 0.93) 80%, transparent);
 	text-align: center;
 	/* --banner-ms: how long the banner stays (js/ui/banner.js sets it) */
 	animation: banner var(--banner-ms) ease-in-out both;
-}
-
-/* A streak of light that crosses the strip once: a wide see-through picture with one bright line in it, slid
-   from left to right. */
-.banner-strip::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(105deg, transparent 44%, rgba(255, 240, 200, 0.22) 50%, transparent 56%) no-repeat;
-	background-size: 300% 100%;
-	animation: banner-shine var(--banner-ms) ease-out both;
 }
 
 #banner-title {
@@ -352,48 +339,6 @@
 	display: none;
 }
 
-/* A FACTION'S BANNER (js/ui/banner.js writes data-faction and data-side on #banner): for a message about one
-   player, like "Your turn" or "Opponent passed". The strip takes the faction's colors (css/factions.css), its
-   pennant hangs at both ends, and it comes in from that player's side: yours from the left, the opponent's from
-   the right. color-mix() blends two colors: here the faction's color with a little black or see-through. */
-#banner[data-faction] .banner-strip {
-	border-color: #f0c96a;
-	background: linear-gradient(
-		to right,
-		transparent,
-		color-mix(in srgb, var(--f-dark) 94%, transparent) 16%,
-		color-mix(in srgb, var(--f-main) 78%, #05080e) 50%,
-		color-mix(in srgb, var(--f-dark) 94%, transparent) 84%,
-		transparent
-	);
-}
-
-#banner[data-faction] #banner-title {
-	color: #fff1cf;
-	text-shadow: 0 calc(2 * var(--px)) calc(8 * var(--px)) rgba(0, 0, 0, 0.8);
-}
-
-/* The pennants are bigger than the strip is tall, so they hang over its edges (the negative margins). */
-.banner-strip .faction-pennant {
-	display: none;
-	--pennant-w: calc(74 * var(--px));
-	margin-block: calc(-14 * var(--px)) calc(-34 * var(--px));
-	transform-origin: 50% 0; /* they swing from the top */
-	animation: pennant-drop var(--banner-ms) ease-out both;
-}
-
-#banner[data-faction] .faction-pennant {
-	display: inline-block;
-}
-
-#banner[data-side="me"] .banner-strip {
-	animation-name: banner-from-left;
-}
-
-#banner[data-side="op"] .banner-strip {
-	animation-name: banner-from-right;
-}
-
 @keyframes banner {
 	from {
 		opacity: 0;
@@ -406,72 +351,6 @@
 	}
 	to {
 		opacity: 0;
-	}
-}
-
-@keyframes banner-from-left {
-	from {
-		opacity: 0;
-		transform: translateX(-16%);
-	}
-	15%,
-	85% {
-		opacity: 1;
-		transform: none;
-	}
-	to {
-		opacity: 0;
-		transform: translateX(5%);
-	}
-}
-
-@keyframes banner-from-right {
-	from {
-		opacity: 0;
-		transform: translateX(16%);
-	}
-	15%,
-	85% {
-		opacity: 1;
-		transform: none;
-	}
-	to {
-		opacity: 0;
-		transform: translateX(-5%);
-	}
-}
-
-@keyframes banner-shine {
-	from,
-	12% {
-		background-position: 150% 0;
-	}
-	60%,
-	to {
-		background-position: -50% 0;
-	}
-}
-
-/* The pennants drop in from above, then swing a little before they hang still. */
-@keyframes pennant-drop {
-	from {
-		transform: translateY(-120%);
-	}
-	16% {
-		transform: none;
-	}
-	28% {
-		transform: rotate(6deg);
-	}
-	42% {
-		transform: rotate(-4deg);
-	}
-	56% {
-		transform: rotate(2deg);
-	}
-	70%,
-	to {
-		transform: none;
 	}
 }
 
@@ -511,16 +390,6 @@
 	font-size: calc(22 * var(--px));
 	font-weight: bold;
 	letter-spacing: calc(1 * var(--px));
-}
-
-/* Reveal: an eye after "Hand" while the other player can see that hand. On the opponent's profile you can
-   click it to look at their cards (js/ui/match-flow.js). */
-.profile-hand.revealed::after {
-	content: " 👁️";
-}
-
-#op-profile .profile-hand.revealed {
-	text-decoration: underline dotted;
 }
 
 /* The warning box (js/ui/warning.js), e.g. "Your deck isn't ready yet". Over everything: the picker (90) too. */

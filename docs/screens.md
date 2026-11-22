@@ -6,22 +6,23 @@ that is shown or hidden, so fullscreen and music never get interrupted by a page
 ## The full flow (final game)
 
 ```
-[Loading] → [Sign in] → [Title: "Click to start"] → [Main menu]
-                                                      ├─ Single player → Choose faction & deck → Board (vs AI) → End screen → Main menu
-                                                      ├─ Multiplayer   → Lobby (create / join)  → Board (vs player) → End screen → Main menu
-                                                      ├─ Deck builder
-                                                      ├─ How to play
-                                                      ├─ Codex
-                                                      ├─ Leaderboard
-                                                      └─ Sign out → Sign in
+[Loading] → [Title: "Click to start"] → [Main menu]
+                                          ├─ Single player → Choose faction & deck → Board (vs AI) → End screen → Main menu
+                                          ├─ Multiplayer   → Sign in (first time only) → Lobby (host / join, leaderboard) → Board (vs player) → End screen → Lobby
+                                          ├─ Deck builder
+                                          ├─ Codex
+                                          └─ How to play
 ```
+**Sign in only for Multiplayer** (the user's decision, 2026-11-17): the nickname + password screen comes when the
+player clicks Multiplayer, not when the game opens. Everything else works without an account. Not built yet.
+The **Leaderboard** is not on the main menu any more: it lives in the lobby.
 
 | Screen | What's on it | Notes |
 |---|---|---|
 | Loading | Logo + progress bar | Lets the player in once the must-have files are loaded (see "Notes for later"). Can be the same screen as Title. |
-| Sign in | Nickname, password, **Sign in**, **Create account** | Checked by Firebase Authentication (an online accounts service), not by the GitHub repository. GitHub only stores code. |
-| Title | Game name, **Start** button | The Start click turns on fullscreen and starts the music. Browsers only allow both after a click. |
-| Main menu | Single player, Multiplayer, Deck builder, How to play, Codex, Leaderboard, Sign out | Buttons that aren't built yet show "Coming soon". The first version (Single player, How to play, Codex) was the user's idea. |
+| Sign in | Nickname, password, **Sign in**, **Create account** | Shown when Multiplayer is clicked and nobody is signed in yet. Checked by Firebase Authentication (an online accounts service), not by the GitHub repository. GitHub only stores code. Sign out goes in the lobby. |
+| Title | **Click to start** | The click turns on fullscreen and starts the music. Browsers only allow both after a click. |
+| Main menu | Single player, Multiplayer, Deck builder, Codex, How to play | Buttons that aren't built yet show "Coming soon". The first version (Single player, How to play, Codex) was the user's idea. |
 | How to play | The rules, explained for players | Text comes from `docs/rules.md`. |
 | Choose faction & deck | Faction list, deck picker | |
 | Board | The match | 16:9 game frame (see CLAUDE.md, "Game feel"). |
@@ -29,38 +30,68 @@ that is shown or hidden, so fullscreen and music never get interrupted by a page
 | Lobby | Create match / join match | Multiplayer only. |
 | Deck builder, Codex, Leaderboard | | Required features, built after the demo. |
 
-## Current state (2026-11-04)
+## Current state (2026-11-21): the menu is in the game
+`index.html` now opens on the **Title screen and Main menu** (`#menu-screen`; `js/ui/main-menu.js`,
+`css/menu.css`), moved in from `menu-demo.html`:
+- "Click to start" → fullscreen → the game's name and the buttons.
+- **Single player** and **Deck builder** → the deck builder screen (same page, fullscreen stays on). Its new
+  "‹ Main menu" (top left) goes back. **Start game** → the board. The end screen has a new **Main menu** button.
+- **Multiplayer** → Sign in (inside the menu screen) → `lobby-demo.html?name=...` (another page: fullscreen ends).
+  The lobby's "‹ Back to the menu" now opens `index.html`.
+- **Codex** → `codex-demo.html` (another page). **How to play** → "coming soon".
+- Every rule in `css/menu.css` starts with `#menu-screen` and its animations are called `menu-...`, so it can't
+  change the board (the board has its own `.gem`). `?hotseat` / `?sandstorm` / `?abilities` still skip the menu.
+- `menu-demo.html` stays as it was (a demo page); the game's copy is the one to change from now on.
+- Still to merge later: the lobby and the codex as screens of `index.html` (then fullscreen never breaks).
 
-Still no Title or Main menu. `index.html` opens straight on the **deck builder** (`docs/deck-builder.md`); its
-**Start game** button starts a match and switches to the board; the end screen's **Change deck** comes back to it.
-The old links at the top of the page (how to play, codex) are gone: the mode screen (Title → Main menu) will
-replace them. `index.html?hotseat` / `?sandstorm` skip the deck
-builder entirely, for fast testing. The screen system itself (`js/ui/screens.js`, `showScreen(id)`) is built and
-already used by these two screens, so adding Title and Main menu later is just adding more `.screen` sections -
-nothing about the deck builder or the board needs to change for that.
+## Demo pages (standalone, fake data)
+| Page | What it shows |
+|---|---|
+| `game/menu-demo.html` | The old copy of the Title + Main menu (v2). **Superseded** by `#menu-screen` in `index.html` (2026-11-21); kept only as a demo. History of the design: `history.md` (2026-11-17) |
+| `game/lobby-demo.html` | The lobby (open games, leaderboard, host/join), the deck screen before a match, and "Watch a game" (key W): live games and a viewer's screen with both hands face up (real engine matches, AI on both sides). Details: `multiplayer-plan.md` |
+| `game/codex-demo.html` | The codex layout |
 
-## Demo first (playable version)
+## UI systems (how the screens work)
+**Screens.** One page; `showScreen(id)` (`ui/screens.js`) shows one `.screen` section and hides the rest. Overlays
+(coin toss, redraw, wish, end screen, banner, picker, warning) are not `.screen`s: they sit on top.
 
-The first goal is a playable demo. The rest of the flow is added around it later.
+**Deck builder** (`#deck-builder-screen`, `ui/deck-builder.js`, `css/deck-builder.css`). 3-column grid: collection |
+faction (pennant, name, perk, Change Faction) + leader + 4 stats + Start game | deck. "‹ Main menu" top left.
+- Each **faction has its own deck** (`decks[faction]`), starting from `starterDeck(faction)` = `STARTER_DECK` +
+  `FACTION_STARTER_CARDS`. Kept while the page is open; not saved across reloads (comes with accounts).
+- A card's `count` = copies one deck may hold. Collection shows copies left; a card with none left is hidden.
+- Start game runs `checkDeck`; problems show in the in-game warning box (`ui/warning.js`), never `alert()` (alert
+  leaves fullscreen). The engine checks again before the match.
+- Sounds: hover `card`, add `menu_buy`, remove `discard`, picker opens `explaining`.
 
-```
-[Title: "Click to start"] → [Main menu] → Single player → [Board vs AI] → [End screen] → back to Main menu
-```
+**Picker** (`ui/picker.js`): a carousel (5 places, middle big). Used to choose (faction, leader, Resurrection's
+card) and to look (the card view: right-click any card; ← → / wheel / Esc).
 
-- The game opens straight on the Title screen. **Sign in is skipped** until accounts exist (Firebase, week 6).
-  It's then inserted in front of the Title screen, and nothing else has to change.
-- Main menu: only **Single player** works. The other buttons are visible but say "Coming soon",
-  so the demo already looks like the final game.
-- One fixed faction/deck for the demo, so the faction & deck screen can wait.
+**Board** (`#board-screen`, `ui/board.js` renderBoard, positions in `css/board.css` on the picture `boardvd.jpg`).
+`?zones` outlines every zone. Opponent's hand = a fan of card backs (each carries its uid).
 
-## Build order
+**Animations** (`ui/animate.js`): FLIP (remember positions → redraw → fly). Cards turn over in flight, long flights
+lift and flash on landing; `MOVE_MS` 500. Numbers change when the card lands (`ui/effects.js`, with a `late` list so
+a number can wait for its effect). Gems break on a lost life. Ability effects (`ui/ability-effects.js`): compare the
+match before/after a move (`takeAbilityLook` → `readAbilityEffects` → `playAbilityEffects`); Possessed (shadow,
+wisps, violet marks) and the Old Man (token `rider.svg`, squeeze, tumble off) are animated; other abilities aren't
+yet (ideas: Avenger rising from flames, Scorch flames, Clear Weather fading, transformation flash).
+While a weather card is held up, the rows it will hit pulse orange (Clear Weather: sky blue).
 
-1. Today: skeleton + `docs/rules.md`
-2. Screen system: one page, a way to switch screens, the 16:9 frame, the Title screen (fullscreen on Start), the Main menu with placeholder buttons
-3. Board + rules engine: playable match (hot-seat first, then vs a simple AI) → **demo done**
-4. Abilities, factions, sound/music, animations, codex, deck builder
-5. Firebase: **sign in**, leaderboard, multiplayer lobby + matches
+**Banners** (`ui/banner.js`): black strip with gold lines, plain fade (faction-colored banners were removed
+2026-11-15 at the user's request).
 
+**Faction looks** (`css/factions.css`): `data-faction="x"` sets `--f-main/--f-dark/--f-light`, the emblem (our SVGs in
+`assets/factions/`), the pennant, card backs and the card ribbon band. Old Mesopotamia lapis, Arabs emerald,
+Monsters red, Kurds orange gold, neutral grey.
+
+**Cards** (`ui/card-factory.js` createCardElement, `css/card.css`): 85×122 design px on the board (7:10), `.big`
+280×400; ribbon with power, row icon, ability icon; specials show one icon top-left, no ribbon; the Decoy no icons.
+Icon tables: `ABILITY_ICONS`, `SPECIAL_ICONS`, `ABILITY_PLACEHOLDERS` (emoji while there's no icon).
+
+**Mobile** (discussed 2026-11-18, not built): a second layout via media queries (shape/size), `--px` redefined for a
+4:3 frame, touch via `@media (pointer: coarse)` (tap to pick, long-press for the card view); iPhone Safari has no
+Fullscreen API (needs "Add to Home Screen"). Open: where the hand goes, upright vs sideways.
 ## Notes for later
 
 ### Smart loading screen (user's idea, 2026-10-22): build after the game loop, once images and sounds are chosen
@@ -73,6 +104,6 @@ The first goal is a playable demo. The rest of the flow is added around it later
 - How the reference does it: a "Loading..." text until `window.onload`, then a start button. No progress bar, and card pictures aren't preloaded, so they pop in.
 - Open question: what exactly counts as tier 1?
 
-## Open question
-- Keep a **"Play as guest"** button on the Sign in screen in the final game? (Single player only, no leaderboard.)
-  Recommended: yes. It's a safety net if the internet or Firebase fails during the course demo.
+## Answered
+- ~~Keep a "Play as guest" button on the Sign in screen?~~ Not needed any more: since sign-in only happens at
+  Multiplayer, single player always works without an account (and without the internet).

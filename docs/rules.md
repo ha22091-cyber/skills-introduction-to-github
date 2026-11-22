@@ -69,7 +69,8 @@
   (So a spy goes to the discard pile of the player it was spying on.)
 - Horns go to the discard pile too. Weather cards go to the discard pile of the player who played them.
 - Nobody draws new cards. The cards you used are gone for the rest of the match.
-- Reveal stops: you can't see the opponent's hand anymore.
+- A card of the opponent's hand you were shown (Reveal, the Genie's wish for sight) stays face up for you as long
+  as they hold it, also in the next rounds. (Until 2026-11-15, Reveal showed the whole hand until the round ended.)
 
 **Who starts the next round**
 - The winner of the round starts the next round.

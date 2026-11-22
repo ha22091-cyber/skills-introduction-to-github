@@ -1,7 +1,6 @@
 /*
-  THE FACTIONS' LOOK. Each faction has 3 colors and an emblem, and they show in four places:
+  THE FACTIONS' LOOK. Each faction has 3 colors and an emblem, and they show in three places:
     the pennant     the little cloth banner beside the faction's name (deck builder, faction picker, codex)
-    the banners     "Your turn", "Opponent passed", ... across the board, in that player's colors (css/match.css)
     the card back   the decks on the board, the opponent's hand, a card flying face down
     the ribbon      down the left side of every card (css/card.css): the faction's ribbon picture (--f-band)
 
@@ -27,7 +26,7 @@
 }
 
 /* THE RIBBON PICTURES (--f-band) are the reference's faction bands (The Witcher 3 art, 2026-11-14), byte for byte,
-   in assets/icons/. The colors below match them, so a faction's cards, banners, pennant and card backs agree. */
+   in assets/icons/. The colors below match them, so a faction's cards, pennant and card backs agree. */
 
 /* Old Mesopotamia: the lapis blue of the Ishtar Gate. Emblem: the star of Shamash over a ziggurat. */
 [data-faction="mesopotamia"] {

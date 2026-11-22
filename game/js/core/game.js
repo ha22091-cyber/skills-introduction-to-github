@@ -20,6 +20,9 @@
 //   { type: "keepHand", seat }          done redrawing
 //   { type: "play", seat, uid, row }    row: only for the horn (the row the player chose)
 //   { type: "play", seat, uid, target } target: only for the decoy (the uid of the unit on your row it swaps with)
+//   { type: "play", seat, uid, row }    also for Agile (which of its rows) and Transformation (which row it acts on)
+//   { type: "play", seat, uid, target } also for Possessed and the Old Man: a unit on the opponent's side. Without a
+//                                       target they take the strongest one by themselves
 //   { type: "play", seat, uid, wish, sacrifice }  only for the Genie: wish = a wish id (WISHES in abilities.js),
 //                                       sacrifice = the uids of the units on your rows that pay for it
 //   { type: "choose", seat, uid }       picks a card when an ability asks for one (Resurrection: a unit in your
@@ -30,7 +33,7 @@
 //   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
 //                                       once it has shown the round's result
 import { ROWS } from "./cards.js";
-import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay } from "./abilities.js";
+import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay, toDiscard, startOfTurn, isRidden, weakestUnits, sleepers } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
 import { newSeed, random } from "./random.js";
@@ -82,8 +85,7 @@ function newPlayer(match, seat, name, deckList) {
 		discard: [],
 		leader: createCard(match, deckList.leader),
 		leaderReady: true, // the crown stays lit until the leader's ability is used (milestone 2)
-		seesOpponentHand: false, // turned on by the Reveal ability, until the round ends
-		seenCards: [], // uids of single cards in the opponent's hand this player has been shown (the Genie's wish for sight)
+		seenCards: [], // uids of single cards in the opponent's hand this player has been shown (Reveal, the wish for sight)
 		lives: LIVES,
 		passed: false,
 		redrawsLeft: REDRAWS, // 0 once the player is done redrawing
@@ -198,7 +200,7 @@ function findInHand(player, uid) {
 }
 
 // Can this card be played from the player's hand? The horn needs one of their rows that has no horn yet, and
-// weather needs a row that has no weather yet.
+// weather needs a row that has no weather yet. Cards that pick something need a good pick.
 function canPlayCard(match, player, action) {
 	const card = findInHand(player, action.uid);
 	if (!card) return false;
@@ -206,16 +208,48 @@ function canPlayCard(match, player, action) {
 	if (ability && ability.chooseRow) {
 		return ROWS.includes(action.row) && !player.horns[action.row];
 	}
+	// Agile picks one of its rows; Transformation picks any of the player's rows.
+	if (ability && (ability.rows || ability.targetsOwnRow)) {
+		return (ability.rows || ROWS).includes(action.row);
+	}
 	if (ability && ability.weatherRow) {
 		return !weatherOn(match, ability.weatherRow);
 	}
+	// The decoy: a unit on their own rows, but not one the Old Man rides.
 	if (ability && ability.targetsOwnUnit) {
-		return Boolean(findOnRows(player, action.target));
+		const target = findOnRows(player, action.target);
+		return Boolean(target) && !isRidden(match, target);
+	}
+	// Possessed, the Old Man: no pick is fine (it takes the strongest by itself); a pick must be a unit on the
+	// opponent's allowed rows, that the ability may pick (the Old Man: not one he already rode).
+	if (ability && ability.targetsEnemyUnit) {
+		if (action.target === undefined) return true;
+		const target = enemyTarget(match, action, ability);
+		return Boolean(target) && (!ability.canTarget || ability.canTarget(card, target));
 	}
 	if (ability && ability.needsWish) {
 		return Boolean(wishOf(match, action));
 	}
+	// Tablet of Destinies: the pick must be one of your cards waiting to be activated.
+	if (ability && ability.targetsSleeper) {
+		return sleepers(match, action.seat).some((c) => c.uid === action.target);
+	}
+	// Lured Away (Majnoon): only with a unit on the opponent's side to lure; a pick must be one of the weakest.
+	if (ability && ability.luresWeakest) {
+		const weakest = weakestUnits(match, other(action.seat));
+		if (weakest.length === 0) return false;
+		return action.target === undefined || weakest.some((c) => c.uid === action.target);
+	}
 	return true;
+}
+
+// The unit a move picks on the opponent's side (Possessed, the Old Man), on the rows the ability allows, or undefined.
+function enemyTarget(match, action, ability) {
+	const rows = ability.enemyRows || ROWS;
+	for (const row of rows) {
+		const card = match[other(action.seat)].rows[row].find((c) => c.uid === action.target && c.type === "unit");
+		if (card) return card;
+	}
 }
 
 // The Genie's wish in a move, checked: { id, sacrifice: the unit cards that pay for it }, or null when the move
@@ -247,7 +281,11 @@ function playCard(match, action) {
 	const ability = ABILITIES[card.ability];
 
 	player.hand.splice(player.hand.indexOf(card), 1);
-	const target = ability && ability.targetsOwnUnit ? findOnRows(player, action.target) : undefined;
+	let target;
+	if (ability && ability.targetsOwnUnit) target = findOnRows(player, action.target);
+	if (ability && ability.targetsEnemyUnit) target = enemyTarget(match, action, ability);
+	if (ability && ability.luresWeakest) target = weakestUnits(match, other(action.seat)).find((c) => c.uid === action.target);
+	if (ability && ability.targetsSleeper) target = sleepers(match, action.seat).find((c) => c.uid === action.target);
 	const wish = ability && ability.needsWish ? wishOf(match, action) : undefined;
 	// The card goes on its row and its ability happens (abilities.js).
 	comeIntoPlay(match, card, action.seat, action.row, target, wish);
@@ -292,6 +330,7 @@ function giveTurn(match, seat) {
 	if (match.p1.passed && match.p2.passed) return endRound(match);
 	if (player.passed) return giveTurn(match, other(seat));
 	match.turn = seat;
+	startOfTurn(match, seat); // cards that act at the start of a turn (the Old Man squeezes): abilities.js
 }
 
 // Both have passed: the higher total wins the round. The loser loses a life; on a tie, both do.
@@ -329,14 +368,16 @@ function endMatch(match, winner) {
 function nextRound(match) {
 	for (const seat of SEATS) {
 		const player = match[seat];
+		// Every row is emptied first, then its cards go to the discard pile one by one (toDiscard, abilities.js).
+		// In that order, a card an Avenger calls lands on an empty row and stays for the next round.
+		const leaving = ROWS.flatMap((row) => player.rows[row]);
+		for (const row of ROWS) player.rows[row] = [];
+		for (const card of leaving) toDiscard(match, card, seat);
 		for (const row of ROWS) {
-			player.discard.push(...player.rows[row]);
-			player.rows[row] = [];
 			if (player.horns[row]) player.discard.push(player.horns[row]);
 			player.horns[row] = null;
 		}
 		player.passed = false;
-		player.seesOpponentHand = false; // Reveal lasts until the end of the round
 	}
 	for (const card of match.weather) match[card.owner].discard.push(card);
 	match.weather = [];

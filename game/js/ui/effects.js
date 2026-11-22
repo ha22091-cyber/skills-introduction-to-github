@@ -7,6 +7,8 @@
 //   3. showChanges: each number that changed shows its OLD value a moment longer, then pops to the new one
 // It only touches what's on the screen, never the match.
 
+import { getCardData } from "./card-factory.js";
+
 const POP_MS = 420; // how long a number's pop lasts
 const GEM_MS = 800; // how long a life gem takes to break
 const UP = "#0b6b1f"; // a number that went up flashes green...
@@ -27,7 +29,11 @@ export function takeLook(board) {
 }
 
 // After the board is drawn again. delay: when the played card lands, in ms: the numbers change then.
-export function showChanges(board, before, delay) {
+// late: changes that wait for an ability's effect instead (ability-effects.js), each { uid, zone, amount, at }:
+//   the card `uid`, lying in the row with the id `zone` ("op-close"), changes by `amount` at `at` ms from now.
+//   Its row's score and its side's total wait with it. Example: Possessed lands at 500; its victim's -4 shows at
+//   940, when the shadow grips it, and the Qareen's +4 at 1400, when the stolen power arrives.
+export function showChanges(board, before, delay, late = []) {
 	moveNumber++;
 	const thisMove = moveNumber;
 
@@ -35,30 +41,73 @@ export function showChanges(board, before, delay) {
 	// write into them any more: that's what thisMove is checked for.
 	for (const el of board.querySelectorAll(".row-score, .total-score")) {
 		const old = before.scores.get(el.id);
-		const now = el.textContent;
-		if (old === undefined || old === "" || old === now) continue;
+		if (old === undefined || old === "") continue;
+		const mine = late.filter((l) => el.id === `${l.zone}-score` || el.id === `${l.zone.split("-")[0]}-total`);
+		const steps = stepsTo(Number(el.textContent), delay, mine);
 		el.textContent = old;
-		later(delay, () => {
-			if (thisMove !== moveNumber) return;
-			el.textContent = now;
-			pop(el, Number(now) > Number(old));
+		playSteps(el, Number(old), steps, (value) => {
+			if (thisMove !== moveNumber) return false;
+			el.textContent = value;
+			return true;
 		});
 	}
 
 	// The power on each card. These badges are new elements (the board makes new cards every time it draws),
 	// so a late timer only ever writes into its own move's cards.
 	for (const badge of board.querySelectorAll(".row-cards .card[data-uid] .power-badge")) {
-		const old = before.powers.get(badge.closest(".card").dataset.uid);
-		const now = { text: badge.textContent, className: badge.className };
-		if (!old || old.text === now.text) continue;
-		badge.textContent = old.text;
-		badge.className = old.className;
-		later(delay, () => {
-			badge.textContent = now.text;
-			badge.className = now.className;
-			pop(badge, Number(now.text) > Number(old.text));
+		const card = badge.closest(".card");
+		const old = before.powers.get(card.dataset.uid);
+		const mine = late.filter((l) => String(l.uid) === card.dataset.uid);
+		if (!old && mine.length === 0) continue;
+		const now = { value: Number(badge.textContent), className: badge.className };
+		const own = getCardData(card).power; // the card's own power: a number above it shows green, below it red
+		const steps = stepsTo(now.value, delay, mine);
+		const write = (value, className) => {
+			badge.textContent = value;
+			badge.className = className;
+		};
+		// A card that's new on its row (the Qareen) has no old number: it starts at the first step's.
+		if (old) write(old.text, old.className);
+		else write(steps[0].value, colorOf(steps[0].value, own));
+		playSteps(badge, old ? Number(old.text) : steps[0].value, steps, (value) => {
+			write(value, value === now.value ? now.className : colorOf(value, own));
+			return true;
 		});
 	}
+}
+
+// The values a number goes through to reach `now`: at `delay` everything except the late changes, then each late
+// change at its own time. Gives back [{ at, value }, ...].
+function stepsTo(now, delay, late) {
+	const ordered = [...late].sort((a, b) => a.at - b.at);
+	let value = now;
+	for (const l of ordered) value -= l.amount;
+	const steps = [{ at: delay, value: Math.max(0, value) }];
+	for (const l of ordered) {
+		value += l.amount;
+		steps.push({ at: Math.max(delay, l.at), value: Math.max(0, value) });
+	}
+	return steps;
+}
+
+// Shows each step at its time, with a pop, skipping a step that changes nothing. shown: the number on the screen
+// now. write(value) puts a number on the screen; it gives back false when it must not (a newer move took over).
+function playSteps(el, shown, steps, write) {
+	for (const step of steps) {
+		if (step.value === shown) continue;
+		const up = step.value > shown;
+		shown = step.value;
+		later(step.at, () => {
+			if (write(step.value)) pop(el, up);
+		});
+	}
+}
+
+// A power badge's class for a number: green above the card's own power, red below it.
+function colorOf(value, own) {
+	if (value > own) return "power-badge up";
+	if (value < own) return "power-badge down";
+	return "power-badge";
 }
 
 // A player just lost a life: their gem number `index` (0 or 1) on the profile at `place` ("me" or "op") has gone

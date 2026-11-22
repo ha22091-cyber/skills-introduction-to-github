@@ -1,5 +1,8 @@
 # Age of Mythology: project brief
 
+**Project knowledge for Claude is in `docs/`. Read `docs/README.md` first**: it's the index (which file owns which
+topic), the current state, the user's conventions, asset licensing and open questions. Keep it up to date.
+
 Browser card game for an IT Project Management course (team of 2). The user writes the code and is new to JavaScript
 (knows HTML/CSS, some Java). Theme: Arab culture and mythology.
 Row-based card battler: best of 3 rounds, passing, highest total power wins the round.
@@ -10,7 +13,8 @@ Required by the deadline (mid/late December 2026): single player + multiplayer, 
 codex, deck management, simple animations, accounts (nickname + password), leaderboard.
 
 Tech: plain HTML/CSS/JavaScript with ES modules, no framework. Run with VS Code Live Server. Firebase later
-(auth, Firestore, hosting). Keep the rules engine (`game/js/core/`) free of DOM code: the state is a plain object and moves
+(auth, Firestore, hosting). **Multiplayer / accounts / leaderboard / Firebase / Vercel / XAMPP: read
+`docs/multiplayer-plan.md` first** (decisions, open questions, the planned design; written for Claude). Keep the rules engine (`game/js/core/`) free of DOM code: the state is a plain object and moves
 are action objects applied by one function, so multiplayer can reuse it.
 
 Game feel (required, like the reference): it must feel like a video game, not a web page.

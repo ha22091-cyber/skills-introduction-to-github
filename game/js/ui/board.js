@@ -4,8 +4,9 @@
 // index.html use these places ("me-close", "op-hand-count", ...), the state uses seats (match.p1, match.p2).
 // Also here: sortHand (the order you see your hand in) and holdToConfirm, for the board's buttons (Pass, Give up).
 import { createCardElement, createCardBack } from "./card-factory.js";
+import { markCard } from "./ability-effects.js";
 import { ROWS } from "../core/cards.js";
-import { powerOf, other, weatherOn } from "../core/abilities.js";
+import { powerOf, weatherOn } from "../core/abilities.js";
 import { isAllowed, rowScore, totalScore } from "../core/game.js";
 
 // The fan of the opponent's hand (showFan below). Sizes in design pixels, like in the CSS.
@@ -45,9 +46,6 @@ export function renderBoard(match, view) {
 		const profile = document.getElementById(`${place}-profile`);
 		profile.classList.toggle("active", match.turn === seat);
 		profile.classList.toggle("passed", player.passed);
-		// An eye next to "Hand" when the other player can see this hand (Reveal).
-		const opponent = match[other(seat)];
-		document.getElementById(`${place}-hand-count`).parentElement.classList.toggle("revealed", opponent.seesOpponentHand);
 
 		// A lit gem for every life left.
 		const gems = document.querySelectorAll(`#${place}-profile .gem`);
@@ -114,12 +112,12 @@ function showCards(zoneId, cards) {
 
 // The opponent's hand: one card back for each card they hold, spread like a fan (css/board.css). The backs are in
 // the order the cards were drawn, NOT sorted like your hand: sorted, their places would tell you which is which.
-// The fan glows while you can see their hand (Reveal): then a click on it shows the cards (match-flow.js).
+// A card you've been shown (Reveal, the Genie's wish for sight) lies face up among the backs.
 function showFan(match, view) {
 	const hand = match[view.op].hand;
 	// The end cards lean FAN_TILT degrees; a small hand opens less (2 cards leaning 9 degrees apart would look odd).
 	const lean = Math.min(FAN_TILT, 2.2 * (hand.length - 1));
-	const seen = match[view.me].seenCards; // single cards you've been shown (the Genie's wish for sight)
+	const seen = match[view.me].seenCards; // single cards you've been shown (Reveal, the Genie's wish for sight)
 	const backs = hand.map((card, i) => {
 		// A card you've been shown lies face up in their hand (right-click it to see it big). The others: a back.
 		if (seen.includes(card.uid)) {
@@ -142,13 +140,16 @@ function showFan(match, view) {
 	// whole fan never gets wider than FAN_WIDTH.
 	const step = Math.min(FAN_CARD * 0.6, (FAN_WIDTH - FAN_CARD) / Math.max(1, hand.length - 1));
 	zone.style.setProperty("--step", step);
-	zone.classList.toggle("revealed", match[view.me].seesOpponentHand);
 }
 
 // A row's cards. Each one shows the power it counts with right now (weather, buffs and the horn change it).
 function showRow(match, seat, zoneId, row) {
 	const cards = match[seat].rows[row];
-	const elements = cards.map((card) => createCardElement(card, powerOf(match, card, seat)));
+	const elements = cards.map((card) => {
+		const el = createCardElement(card, powerOf(match, card, seat));
+		markCard(el, match, card); // the Old Man's token, the violet mark of Possessed (ability-effects.js)
+		return el;
+	});
 	document.getElementById(zoneId).replaceChildren(...elements);
 }
 

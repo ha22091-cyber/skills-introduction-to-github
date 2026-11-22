@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// THE DATABASE'S RULES: who may read and write what in Firestore. Firebase checks every read and write against
+// them, on its own servers; the game's code can't skip them. This is what really protects the data (the
+// firebaseConfig in the game is public on purpose).
+//
+// HOW TO USE THEM: copy this whole file into the console, Build > Firestore Database > Rules, then Publish.
+// (Test mode lets anyone read and write everything, and stops working after 30 days: these replace it.)
+// Each time this file changes, publish it again the same way. firebase/README.md explains the rest.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Is someone signed in?
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // PLAYERS: one document per account, players/{uid}: { nickname, wins, losses, createdAt }.
+    match /players/{uid} {
+      // Everyone can read them: the leaderboard and the lobby show nicknames and wins.
+      allow read: if true;
+
+      // Made once, by the player themself, at sign-up: their own nickname (the one their account was made with:
+      // js/net/accounts.js turns "DuneWalker" into dunewalker@aom.local), starting at 0 wins and 0 losses.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["nickname", "wins", "losses", "createdAt"])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.matches("^[A-Za-z0-9_]{3,16}$")
+        && request.resource.data.nickname.lower() + "@aom.local" == request.auth.token.email
+        && request.resource.data.wins == 0
+        && request.resource.data.losses == 0;
+
+      // Afterwards, only the player can change it, and only wins and losses, by at most 1 at a time.
+      // (Known limit, docs/multiplayer-plan.md: the player's own game writes its result, so someone clever could
+      // add wins by hand. Fine for a course project; a real fix needs a server.)
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["wins", "losses"])
+        && request.resource.data.wins >= resource.data.wins
+        && request.resource.data.wins <= resource.data.wins + 1
+        && request.resource.data.losses >= resource.data.losses
+        && request.resource.data.losses <= resource.data.losses + 1;
+
+      // Nobody deletes a player (you can, by hand, in the console).
+      allow delete: if false;
+    }
+
+    // THE CONNECTION TEST (game/firebase-test.html): a signed-in test account writes a note, reads it, deletes it.
+    match /connectionTest/{id} {
+      allow read, write: if signedIn();
+    }
+
+    // Everything else: closed. (The lobby's games and the matches' moves get their own rules when they're built.)
+  }
+}

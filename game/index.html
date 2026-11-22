@@ -11,8 +11,10 @@
 	<link rel="stylesheet" href="css/weather.css">
 	<!-- The sandstorm in motion (css/weather-motion.css). Delete this one line to get the still picture back. -->
 	<link rel="stylesheet" href="css/weather-motion.css">
+	<link rel="stylesheet" href="css/ability-effects.css">
 	<link rel="stylesheet" href="css/deck-builder.css">
 	<link rel="stylesheet" href="css/picker.css">
+	<link rel="stylesheet" href="css/menu.css">
 	<!-- Each faction's colors, emblem, pennant and card back. After the others: it colors what they laid out. -->
 	<link rel="stylesheet" href="css/factions.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
@@ -104,7 +106,9 @@
 		<!-- DECK BUILDER SCREEN: build a deck from your card collection and play it (js/ui/deck-builder.js,
 		     css/deck-builder.css). Laid out like the reference's deck screen: collection left, your deck right,
 		     the faction on top, the leader, stats and Start game in the middle. -->
-		<section id="deck-builder-screen" class="screen">
+		<section id="deck-builder-screen" class="screen" hidden>
+			<!-- Back to the main menu (js/ui/main-menu.js: showMenu). -->
+			<button class="deck-builder-option" id="deck-builder-menu">‹ Main menu</button>
 
 			<!-- The top: the two panels' titles at the sides; in the middle the faction (pennant, name, its perk) and
 			     Change Faction, which opens the picker (js/ui/picker.js). The pennant: css/factions.css. -->
@@ -193,19 +197,16 @@
 			<div class="coin-buttons">
 				<button class="overlay-button" id="play-again">Play again</button>
 				<button class="overlay-button" id="end-change-deck">Change deck</button>
+				<button class="overlay-button" id="end-main-menu">Main menu</button>
 			</div>
 		</div>
 
-		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). A banner about one player is in
-		     that player's faction colors, with the faction's pennant at each end (css/match.css, css/factions.css). -->
+		<!-- Banners: "Round 1", "Your turn", "Opponent passed" (js/ui/banner.js). A black strip with gold lines
+		     (css/match.css). -->
 		<div id="banner" hidden>
 			<div class="banner-strip">
-				<span class="faction-pennant"></span>
-				<div class="banner-words">
-					<div id="banner-title"></div>
-					<div id="banner-text"></div>
-				</div>
-				<span class="faction-pennant"></span>
+				<div id="banner-title"></div>
+				<div id="banner-text"></div>
 			</div>
 		</div>
 
@@ -230,6 +231,73 @@
 			<ul id="warning-list"></ul>
 			<button class="overlay-button" id="warning-ok">OK</button>
 		</div>
+
+		<!-- THE TITLE SCREEN AND THE MAIN MENU: what the game opens on (js/ui/main-menu.js, css/menu.css). First
+		     "Click to start" (that click turns on fullscreen), then the game's name and the buttons.
+		     Each button says where it goes: data-screen = a screen of this page, data-go = another page,
+		     data-sign-in = Sign in first, data-soon = "coming soon". --i = its place in the arrival animation. -->
+		<section id="menu-screen" class="screen">
+			<div id="embers"></div>
+
+			<div id="start-screen">
+				<span class="start-line"></span>
+				<span id="start-text">Click to start</span>
+				<span class="start-line"></span>
+			</div>
+			<div id="burst"></div>
+
+			<nav id="menu-box">
+				<header id="game-name">
+					<span class="small">Age of</span>
+					<h1>Mythology</h1>
+					<div class="menu-divider name-line" style="--i: 0"><i class="mini-star"></i></div>
+				</header>
+				<button class="menu-item primary" style="--i: 0" data-screen="deck-builder-screen" data-desc="Choose your deck, then play a match against the computer.">Single player</button>
+				<button class="menu-item primary" style="--i: 1" data-go="lobby-demo.html" data-sign-in data-desc="Sign in, then host a match, join one, or watch one, online.">Multiplayer</button>
+				<div class="menu-divider" style="--i: 2"><i class="mini-star"></i></div>
+				<button class="menu-item" style="--i: 3" data-screen="deck-builder-screen" data-desc="Choose your faction and build each faction's deck.">Deck builder</button>
+				<button class="menu-item" style="--i: 4" data-go="codex-demo.html" data-desc="Every card and ability, faction by faction.">Codex</button>
+				<button class="menu-item" style="--i: 5" data-soon="How to play" data-desc="The rules, step by step.">How to play</button>
+				<div id="menu-desc"></div>
+			</nav>
+
+			<div id="sparks"></div>
+			<div id="menu-toast" hidden></div>
+
+			<!-- SIGN IN: Multiplayer asks for your nickname and password first (docs/multiplayer-plan.md: only
+			     Multiplayer needs an account). No database yet: nothing is checked or saved. -->
+			<div id="sign-in" hidden>
+				<div id="sign-in-card">
+					<i class="mini-star corner tl"></i><i class="mini-star corner tr"></i>
+					<i class="mini-star corner bl"></i><i class="mini-star corner br"></i>
+					<small class="sign-in-kicker">Multiplayer</small>
+					<h2 id="sign-in-title">Sign in</h2>
+					<p id="sign-in-lead">Online matches need an account, so your wins count on the leaderboard.</p>
+					<form id="sign-in-form" novalidate>
+						<label class="field" id="nickname-field">
+							<span>Nickname</span>
+							<input id="nickname" autocomplete="username" maxlength="16" spellcheck="false">
+						</label>
+						<label class="field" id="password-field">
+							<span>Password</span>
+							<input id="password" type="password" autocomplete="current-password">
+						</label>
+						<label class="field" id="password2-field" hidden>
+							<span>Password, again</span>
+							<input id="password2" type="password" autocomplete="new-password">
+						</label>
+						<div id="sign-in-message" role="alert"></div>
+						<button class="menu-item selected" id="sign-in-go" type="submit">Sign in</button>
+					</form>
+					<div class="sign-in-switch">
+						<span id="switch-text">New here?</span>
+						<button type="button" id="switch-mode">Create an account</button>
+					</div>
+					<button type="button" id="sign-in-back">‹ Back to the menu</button>
+					<small class="sign-in-demo">No database yet: any nickname and password that follow the rules get in; nothing is saved.</small>
+				</div>
+			</div>
+		</section>
 
 	</main>
 </body>

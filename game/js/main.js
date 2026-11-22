@@ -1,5 +1,6 @@
-// ENTRY POINT: the only script index.html loads. It sets up every screen, then shows the deck builder -
-// that's what you're greeted by (docs/screens.md: the Title and Main menu come later, in front of this).
+// ENTRY POINT: the only script index.html loads. It sets up every screen. The game opens on the Title screen
+// ("Click to start"), then the Main menu (ui/main-menu.js, 2026-11-21); Single player leads to the deck builder,
+// and its Start game to the board (docs/screens.md).
 // The match itself runs in ui/match-flow.js (the screen) and core/game.js (the rules).
 import { setupCardView } from "./ui/card-view.js";
 import { setupPlayCard } from "./ui/play-card.js";
@@ -10,6 +11,8 @@ import { setupPicker } from "./ui/picker.js";
 import { setupWarning } from "./ui/warning.js";
 import { setupWish } from "./ui/wish.js";
 import { showScreen } from "./ui/screens.js";
+import { setupMainMenu, showMenu } from "./ui/main-menu.js";
+import { hideEndScreen } from "./ui/end-screen.js";
 
 console.log("Age of Mythology loaded");
 
@@ -28,6 +31,14 @@ setupMatchFlow();
 setupPicker();
 setupWarning();
 setupDeckBuilder();
+setupMainMenu();
+
+// Back to the main menu: from the deck builder, and from the end screen after a match.
+document.getElementById("deck-builder-menu").addEventListener("click", showMenu);
+document.getElementById("end-main-menu").addEventListener("click", () => {
+	hideEndScreen();
+	showMenu();
+});
 
 // Pass and Give up: hold for 3 seconds. Pass = you're done for this round; the opponent keeps playing until they
 // pass too. Give up = you lose the match right away. They're moves like any other, so the engine checks them
@@ -40,8 +51,8 @@ holdToConfirm(document.getElementById("give-up-button"), 3, () => {
 });
 
 // Open index.html?hotseat, ?sandstorm or ?abilities to jump straight onto the board with the default deck,
-// skipping the deck builder - the fast loop used to test the board itself. Otherwise you land on the deck
-// builder first, and a match only starts when its Play button is clicked (js/ui/deck-builder.js).
+// skipping the menu and the deck builder - the fast loop used to test the board itself. Otherwise you land on the
+// Title screen (the menu screen is the one index.html shows first).
 if (["hotseat", "sandstorm", "abilities"].some((word) => location.search.includes(word))) {
 	showScreen("board-screen");
 	startMatch();

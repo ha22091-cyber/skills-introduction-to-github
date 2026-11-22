@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<!-- THE TABLET OF DESTINIES (our own drawing, 2026-11-20): a clay tablet with cuneiform wedges and a star. -->
+	<defs>
+		<radialGradient id="bg" cx="50%" cy="40%" r="75%">
+			<stop offset="0" stop-color="#2a4f9a"/>
+			<stop offset="1" stop-color="#0a1a3c"/>
+		</radialGradient>
+		<radialGradient id="glow" cx="50%" cy="50%" r="50%">
+			<stop offset="0" stop-color="#ffd27a" stop-opacity="0.6"/>
+			<stop offset="1" stop-color="#ffd27a" stop-opacity="0"/>
+		</radialGradient>
+		<linearGradient id="clay" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#e9c48a"/>
+			<stop offset="0.55" stop-color="#c08a4e"/>
+			<stop offset="1" stop-color="#7f5428"/>
+		</linearGradient>
+	</defs>
+	<circle cx="32" cy="32" r="30" fill="url(#bg)" stroke="#e0bb62" stroke-width="3.5"/>
+	<circle cx="32" cy="33" r="24" fill="url(#glow)"/>
+	<!-- the tablet, a little tilted -->
+	<g transform="rotate(-8 32 33)">
+		<rect x="19" y="13" width="26" height="38" rx="5" fill="url(#clay)" stroke="#5a3818" stroke-width="1.5"/>
+		<rect x="21.5" y="15.5" width="21" height="33" rx="3.5" fill="none" stroke="#f3dcae" stroke-width="0.8" opacity="0.6"/>
+		<!-- the eight-pointed star of the gods at the top -->
+		<path d="M32 18 l1.6 3.4 l3.6 -1.2 l-1.2 3.6 l3.4 1.6 l-3.4 1.6 l1.2 3.6 l-3.6 -1.2 l-1.6 3.4 l-1.6 -3.4 l-3.6 1.2 l1.2 -3.6 l-3.4 -1.6 l3.4 -1.6 l-1.2 -3.6 l3.6 1.2z" fill="#fff0bf" stroke="#9a6a2a" stroke-width="0.6"/>
+		<!-- cuneiform wedges: three lines of writing -->
+		<g fill="#5a3818">
+			<path d="M23 36 l4 -1.5 l-4 -1.5z"/><path d="M29 36 l4 -1.5 l-4 -1.5z"/><path d="M36 33 l1.5 4 l1.5 -4z"/>
+			<path d="M23 41 l1.5 4 l1.5 -4z"/><path d="M28 43 l4 -1.5 l-4 -1.5z"/><path d="M34 43 l4 -1.5 l-4 -1.5z"/>
+			<path d="M24 48 l4 -1.5 l-4 -1.5z"/><path d="M30 45 l1.5 4 l1.5 -4z"/><path d="M35 48 l4 -1.5 l-4 -1.5z"/>
+		</g>
+	</g>
+</svg>

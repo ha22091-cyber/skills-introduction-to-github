@@ -1,0 +1,324 @@
+// THE TITLE SCREEN AND THE MAIN MENU (index.html #menu-screen, css/menu.css). Moved into the game on 2026-11-21 from
+// the demo page menu-demo.html.
+// 1. THE TITLE: "Click to start". The click (or Enter / Space) turns on fullscreen, with a burst of light and sparks.
+//    Browsers only allow fullscreen and sound after a click: that's why the game starts with one.
+// 2. THE MENU: Single player, Multiplayer, then Deck builder, Codex, How to play. The mouse or the arrow keys choose,
+//    a click or Enter / Space opens. The chosen button catches fire (css/menu.css).
+//      Single player, Deck builder  -> the deck builder screen, in this page (fullscreen stays on)
+//      Multiplayer                   -> Sign in (below), then the lobby demo page (lobby-demo.html)
+//      Codex                         -> the codex demo page (codex-demo.html)
+//      How to play                   -> "coming soon"
+//    Opening ANOTHER PAGE leaves fullscreen (the browser does that): it stops once the lobby and the codex become
+//    screens of this page too.
+// 3. SIGN IN (Multiplayer): nickname + password, or "Create an account". No database yet: a nickname and password
+//    that follow the rules get in, nothing is saved (docs/multiplayer-plan.md).
+// showMenu() (exported) brings the menu back from another screen (the deck builder's and the end screen's buttons).
+import { playSound } from "./audio.js";
+import { showScreen } from "./screens.js";
+
+const menu = document.getElementById("menu-screen");
+const items = [...document.querySelectorAll("#menu-box .menu-item")]; // the menu's buttons (not Sign in's)
+const desc = document.getElementById("menu-desc");
+let started = false; // the title's click happened
+let leaving = false; // a button was opened: the menu ignores the mouse and the keys until it's shown again
+let selected = -1;
+
+// main.js calls this once.
+export function setupMainMenu() {
+	items.forEach(dressButton);
+	dressButton(document.getElementById("sign-in-go"));
+	makeEmbers();
+
+	menu.addEventListener("click", (event) => {
+		if (!started) return start();
+		if (event.target.closest("#sign-in")) return; // Sign in's own clicks (below)
+		const item = event.target.closest(".menu-item");
+		if (item && !leaving) choose(items.indexOf(item));
+	});
+	// A click doesn't give a menu button the keyboard's focus; otherwise Space or Enter would press it a second time,
+	// on top of the key handling below. (Not in Sign in: its boxes need the focus to be typed in.)
+	menu.addEventListener("mousedown", (event) => {
+		if (!event.target.closest("#sign-in")) event.preventDefault();
+	});
+	items.forEach((item, i) => item.addEventListener("mouseenter", () => started && !leaving && select(i)));
+	document.addEventListener("keydown", onKey);
+	setupSignIn();
+
+	// Coming back with the browser's Back button (from the lobby or the codex page): the browser can show this page
+	// exactly as it was left, in the middle of opening a page. Make the menu usable again.
+	window.addEventListener("pageshow", (event) => {
+		if (event.persisted && !menu.hidden) showMenu();
+	});
+}
+
+// Shows the menu (open, not the title again) and makes it usable.
+export function showMenu() {
+	showScreen("menu-screen");
+	leaving = false;
+	items.forEach((item) => item.classList.remove("chosen"));
+	document.getElementById("sign-in-go").classList.remove("chosen");
+	closeSignIn(false);
+}
+
+function onKey(event) {
+	if (menu.hidden) return; // another screen is showing: its keys aren't ours
+	// While Sign in is open, the keys are for typing. Esc closes it (Enter sends the form by itself).
+	if (signing) {
+		if (event.key === "Escape") closeSignIn();
+		return;
+	}
+	if (!started) {
+		if (event.key === "Enter" || event.key === " ") start();
+		return;
+	}
+	if (leaving) return;
+	if (event.key === "ArrowDown") select((selected + 1) % items.length);
+	if (event.key === "ArrowUp") select((selected - 1 + items.length) % items.length);
+	if (event.key === "Enter" || event.key === " ") {
+		event.preventDefault();
+		choose(selected);
+	}
+}
+
+// ---------- The buttons ----------
+
+// Puts the layers inside a button, around its words (see "ONE BUTTON" in css/menu.css). The HTML stays short:
+// <button class="menu-item">Codex</button> is enough.
+function dressButton(button) {
+	const words = button.textContent.trim();
+	button.innerHTML = `
+		<span class="glow"></span>
+		<span class="beam"></span>
+		<span class="star left"><i></i></span>
+		<span class="star right"><i></i></span>
+		<span class="plate"></span>
+		<span class="rim"></span>
+		<span class="line"></span>
+		<span class="face">
+			<span class="fire"></span>
+			<span class="shine"></span>
+			<span class="gem left"></span>
+			<span class="label"></span>
+			<span class="gem right"></span>
+		</span>`;
+	button.querySelector(".label").textContent = words;
+	button.dataset.name = words;
+}
+
+// ---------- The title ----------
+
+// The first click: fullscreen, a sound, a burst, and the menu.
+function start() {
+	if (started) return;
+	started = true;
+	if (window.self === window.top) document.documentElement.requestFullscreen?.().catch(() => {});
+	playSound("round1_start");
+	menu.classList.add("open");
+	sparkBurst(960, 540, 44, { spreadX: 520, up: 460, down: 160, life: 1.8 });
+	setTimeout(() => select(0, false), 950);
+	sparkLoop();
+}
+
+// ---------- The menu ----------
+
+// Sets a button on fire and says what it does under the menu.
+function select(index, sound = true) {
+	if (index === selected) return;
+	selected = index;
+	items.forEach((item, i) => item.classList.toggle("selected", i === index));
+	desc.textContent = items[index].dataset.desc;
+	desc.classList.remove("changed");
+	void desc.offsetWidth; // starts the fade-in again (the browser has to notice the class was gone)
+	desc.classList.add("changed");
+	if (sound) playSound("card");
+	sparksFrom(items[index], 6, 1);
+}
+
+// Opens a button: a screen of this page (data-screen), another page (data-go), Sign in first (data-sign-in), or
+// "coming soon".
+function choose(index) {
+	const item = items[index];
+	if ("signIn" in item.dataset) return openSignIn(item);
+	if (item.dataset.screen || item.dataset.go) {
+		leaving = true;
+		playSound("menu_buy");
+		item.classList.add("chosen");
+		sparksFrom(item, 30, 2.2);
+		setTimeout(() => {
+			if (item.dataset.screen) showScreen(item.dataset.screen);
+			else location.href = new URL(item.dataset.go, document.baseURI).href; // next to this page
+		}, 500);
+		return;
+	}
+	playSound("discard");
+	item.classList.remove("no");
+	void item.offsetWidth;
+	item.classList.add("no");
+	toast(`${item.dataset.soon}: coming soon.`);
+}
+
+function toast(text) {
+	const box = document.getElementById("menu-toast");
+	box.textContent = text;
+	box.hidden = false;
+	clearTimeout(toast.timer);
+	toast.timer = setTimeout(() => (box.hidden = true), 2000);
+}
+
+// ---------- Sparks ----------
+// Positions are in design pixels (the 1920 x 1080 frame), like every size in the CSS. Math.random is fine here:
+// sparks are only for the eye, never part of a match.
+
+function spark(x, y, dx, dy, life, size) {
+	const el = document.createElement("span");
+	el.className = "spark";
+	el.style.left = `calc(${x} * var(--px))`;
+	el.style.top = `calc(${y} * var(--px))`;
+	el.style.width = el.style.height = `calc(${size} * var(--px))`;
+	el.style.setProperty("--dx", `calc(${dx} * var(--px))`);
+	el.style.setProperty("--dy", `calc(${dy} * var(--px))`);
+	el.style.setProperty("--life", `${life}s`);
+	el.addEventListener("animationend", () => el.remove());
+	document.getElementById("sparks").append(el);
+}
+
+const between = (low, high) => low + Math.random() * (high - low);
+
+// Many sparks at once, thrown out from one point.
+function sparkBurst(x, y, count, { spreadX, up, down, life }) {
+	for (let i = 0; i < count; i++) {
+		spark(x + between(-60, 60), y + between(-30, 30), between(-spreadX, spreadX), between(-up, down), between(life * 0.55, life), between(2, 5));
+	}
+}
+
+// Sparks from a button: from anywhere along its top half, flying up. power: how far they go.
+function sparksFrom(button, count, power) {
+	const frame = menu.getBoundingClientRect();
+	if (frame.width === 0) return; // the menu isn't showing
+	const scale = frame.width / 1920; // screen pixels per design pixel
+	const box = button.getBoundingClientRect();
+	for (let i = 0; i < count; i++) {
+		const x = (box.left - frame.left + between(0.12, 0.88) * box.width) / scale;
+		const y = (box.top - frame.top + between(0.15, 0.5) * box.height) / scale;
+		spark(x, y, between(-40, 40) * power, between(-160, -60) * power, between(0.8, 1.5), between(2, 4));
+	}
+}
+
+// While a button is chosen, it keeps throwing a spark now and then (only while the menu is on the screen).
+function sparkLoop() {
+	if (selected >= 0 && !leaving && !menu.hidden && !document.hidden) sparksFrom(items[selected], 1, 1);
+	setTimeout(sparkLoop, 130);
+}
+
+// The embers drifting up behind everything.
+function makeEmbers() {
+	const box = document.getElementById("embers");
+	for (let i = 0; i < 34; i++) {
+		const ember = document.createElement("span");
+		ember.className = "ember";
+		const size = 2 + Math.random() * 4;
+		ember.style.width = ember.style.height = `calc(${size} * var(--px))`;
+		ember.style.left = `${6 + Math.random() * 88}%`;
+		ember.style.setProperty("--drift", `calc(${Math.round(Math.random() * 160 - 80)} * var(--px))`);
+		ember.style.animationDuration = `${9 + Math.random() * 9}s`;
+		ember.style.animationDelay = `${-Math.random() * 18}s`;
+		box.append(ember);
+	}
+}
+
+// ---------- Sign in (Multiplayer) ----------
+// Multiplayer asks for a nickname and a password first. "Create an account" adds a second password field.
+// No database yet (that comes with Firebase): a nickname and password that follow the rules below are enough. Then
+// the lobby demo opens, with your nickname (?name=...).
+
+const signInBox = document.getElementById("sign-in");
+const form = document.getElementById("sign-in-form");
+const message = document.getElementById("sign-in-message");
+let signing = false; // Sign in is open
+let creating = false; // "Create an account" instead of "Sign in"
+let lobbyPage = ""; // where to go once you're in
+
+function setupSignIn() {
+	form.addEventListener("submit", (event) => {
+		event.preventDefault(); // the page stays: we decide what happens
+		if (leaving) return;
+		const wrong = problem();
+		if (wrong) {
+			const [field, text] = wrong;
+			showMessage(text);
+			document.getElementById(field).classList.add("bad");
+			document.querySelector(`#${field} input`).focus();
+			playSound("discard");
+			const card = document.getElementById("sign-in-card");
+			card.classList.remove("no");
+			void card.offsetWidth; // restarts the shake, even on a second try
+			card.classList.add("no");
+			return;
+		}
+		const nickname = document.getElementById("nickname").value.trim();
+		leaving = true;
+		playSound("menu_buy");
+		showMessage(creating ? `Account made. Welcome, ${nickname}!` : `Welcome back, ${nickname}!`, true);
+		document.getElementById("sign-in-go").classList.add("chosen");
+		const page = new URL(lobbyPage, document.baseURI);
+		page.searchParams.set("name", nickname);
+		setTimeout(() => (location.href = page.href), 900);
+	});
+	document.getElementById("switch-mode").addEventListener("click", () => {
+		playSound("card");
+		setMode(!creating);
+		document.getElementById("nickname").focus();
+	});
+	document.getElementById("sign-in-back").addEventListener("click", () => closeSignIn());
+	// A click on the dark space around the card closes it too.
+	signInBox.addEventListener("click", (event) => {
+		if (event.target === signInBox && !leaving) closeSignIn();
+	});
+}
+
+function openSignIn(item) {
+	signing = true;
+	lobbyPage = item.dataset.go;
+	playSound("explaining");
+	setMode(false);
+	form.reset();
+	showMessage("");
+	signInBox.hidden = false;
+	setTimeout(() => document.getElementById("nickname").focus(), 50);
+}
+
+function closeSignIn(sound = true) {
+	if (!signing) return;
+	signing = false;
+	signInBox.hidden = true;
+	if (sound) playSound("discard");
+}
+
+// Sign in, or Create an account: the title, the second password field, the button and the link change.
+function setMode(create) {
+	creating = create;
+	document.getElementById("sign-in-title").textContent = create ? "Create account" : "Sign in";
+	document.getElementById("password2-field").hidden = !create;
+	document.getElementById("password").autocomplete = create ? "new-password" : "current-password";
+	document.querySelector("#sign-in-go .label").textContent = create ? "Create account" : "Sign in";
+	document.getElementById("switch-text").textContent = create ? "Already have an account?" : "New here?";
+	document.getElementById("switch-mode").textContent = create ? "Sign in" : "Create an account";
+	showMessage("");
+}
+
+// What's wrong with what was typed: [the field, the message], or null when it's all fine.
+function problem() {
+	const nickname = document.getElementById("nickname").value.trim();
+	const password = document.getElementById("password").value;
+	if (!/^[A-Za-z0-9_]{3,16}$/.test(nickname)) return ["nickname-field", "Nickname: 3 to 16 letters, numbers or _ (no spaces)."];
+	// Any password, any length (your rule, 2026-11-18). Only an empty one is refused.
+	if (password.length === 0) return ["password-field", "Type a password (any length)."];
+	if (creating && document.getElementById("password2").value !== password) return ["password2-field", "The two passwords are not the same."];
+	return null;
+}
+
+function showMessage(text, welcome = false) {
+	message.textContent = text;
+	message.classList.toggle("welcome", welcome);
+	document.querySelectorAll("#sign-in .field").forEach((field) => field.classList.remove("bad"));
+}

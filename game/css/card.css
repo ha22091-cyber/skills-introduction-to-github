@@ -107,6 +107,12 @@
 	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
 }
 
+/* A special card (weather, the horn, Scorch...) has no ribbon cloth, like Gwent's: only its icon, in the top-left
+   corner (js/ui/card-factory.js gives it the class "special"). */
+.card.special .card-ribbon::before {
+	display: none;
+}
+
 /* Power: the round badge at the top. Your power icon goes here later:
    background: url("../assets/icons/power.png") center / contain no-repeat; */
 .power-badge {

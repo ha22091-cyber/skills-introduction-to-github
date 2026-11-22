@@ -12,23 +12,54 @@ export const MIN_UNITS = 22; // at least this many unit cards
 export const MAX_SPECIALS = 10; // at most this many special cards (horns, weather)
 
 // A deck list: a leader, plus card id -> number of copies.
-// THE DEFAULT DECK: a PLACEHOLDER, made of sample cards. The deck builder starts with it, the AI plays it, and
-// ?hotseat / ?sandstorm use it. 23 units + 10 specials (the most allowed), with Spy (Informant), Horn (War Horn),
-// Reveal (Falconer), Buff (War Drummer, Battle Poet, Siege Master), the weather (Sunstroke, Sandstorm, Rain)
-// and the Decoy (2026-11-09: one Sandstorm and one Rain made room for it, specials are capped at 10).
-// No Summon card since the Ghoul was removed (2026-11-08).
+// THE DEFAULT DECK: the AI plays it, and ?hotseat / ?sandstorm use it. (The deck builder starts with STARTER_DECK,
+// below.) Since the clean-up of 2026-11-20: every neutral unit there is (25 units) + 10 specials (the most allowed).
 // IMPORTANT: every id here must exist in cards.js. If you delete a card there, take it out of here too.
 export const DEFAULT_DECK = {
 	name: "Default deck",
 	leader: "scheherazade", // shown only: leader abilities come with factions (milestone 2)
 	cards: {
-		informant: 2, war_horn: 2, falconer: 2, swordsman: 3,
-		camel_rider: 3, archer: 3, roc: 1, catapult: 3, ifrit: 2,
-		war_drummer: 1, battle_poet: 2, siege_master: 1,
-		ghoul: 3, shield_brother: 3, hakim: 1, // Summon, Bond, Resurrection (2026-11-14): 30 units now
-		sunstroke: 2, sandstorm: 2, rain: 2, decoy: 2,
+		swordsman: 3, camel_rider: 5, archer: 5, roc: 2, catapult: 5, ifrit: 3, desert_stranger: 2,
+		majnoon: 2, decoy: 1, sandstorm: 2, rain: 1, clear_weather: 1, genie: 1, water_of_life: 1, tablet_of_destinies: 1,
 	},
 };
+
+// THE STARTER DECK: what the deck builder shows the first time, so a new player can press Start right away.
+// Since the clean-up of 2026-11-20: all 25 neutral units, and only specials that help you (Decoys, one Majnoon to
+// lure a weak enemy unit over, a Water of Life and a Tablet of Destinies for the Desert Strangers, one Clear
+// Weather). No weather: it hits both sides. 31 cards.
+// All its cards are neutral, so it fits every faction. Each faction's starter deck is this one plus that faction's
+// own cards (FACTION_STARTER_CARDS, below): see starterDeck.
+export const STARTER_DECK = {
+	name: "Starter deck",
+	leader: "scheherazade",
+	cards: {
+		swordsman: 3, camel_rider: 5, archer: 5, roc: 2, catapult: 5, ifrit: 3, desert_stranger: 2,
+		decoy: 2, majnoon: 1, clear_weather: 1, water_of_life: 1, tablet_of_destinies: 1,
+	},
+};
+
+// THE FACTIONS' OWN CARDS in their starter decks: faction id -> card id -> copies. They're added to STARTER_DECK's
+// cards. When you write a faction's real cards in cards.js, put the ones a new player should start with here.
+// A faction with no cards here starts with STARTER_DECK alone. A mistake here (a card that doesn't exist, more
+// copies than you own) shows in the Console when the game loads (checkStarterDecks, at the end of this file).
+export const FACTION_STARTER_CARDS = {
+	mesopotamia: { AssyrinSpearman: 2, assyrian_archer: 2, assyrian_horseman: 2 },
+	arabs: {},
+	monsters: { old_man_of_the_sea: 1 },
+	kurds: {},
+};
+
+// The deck a faction starts with in the deck builder: STARTER_DECK's cards and leader, plus the faction's own
+// cards. It's a new object every time, so changing it never changes STARTER_DECK.
+export function starterDeck(faction) {
+	return {
+		name: FACTIONS[faction].name,
+		faction: faction,
+		leader: STARTER_DECK.leader,
+		cards: { ...STARTER_DECK.cards, ...FACTION_STARTER_CARDS[faction] },
+	};
+}
 
 // Checks a deck list against the deck rules. Gives back a list of problems, in words; an empty list means the
 // deck is fine. The engine checks every deck before a match starts; the deck builder will show these as warnings.
@@ -103,3 +134,14 @@ export function returnToDeck(deck, card, match) {
 	const spot = randomInt(match, deck.length + 1);
 	deck.splice(spot, 0, card);
 }
+
+// When the game loads: every faction's starter deck must follow the deck rules, so a new player can always press
+// Start. A problem shows in the Console (F12), like a mistake in cards.js does.
+function checkStarterDecks() {
+	for (const faction of Object.keys(FACTIONS)) {
+		for (const problem of checkDeck(starterDeck(faction))) {
+			console.error(`deck.js, the ${FACTIONS[faction].name} starter deck: ${problem}`);
+		}
+	}
+}
+checkStarterDecks();

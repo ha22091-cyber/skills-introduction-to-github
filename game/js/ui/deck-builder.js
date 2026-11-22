@@ -4,6 +4,7 @@
 // a fixed number of each card (`count` in core/cards.js): the number at the bottom of a collection card is how many
 // copies are left to add, and at the bottom of a deck card how many are in the deck. The two always add up to count.
 // A collection card with no copies left disappears, and comes back when a copy leaves the deck.
+// Every faction has its own deck (see `decks` below): the copies you put in one faction's deck don't count for another.
 // Click the leader to choose another one in the picker (js/ui/picker.js). Right-click any card to see it big, with
 // the rest of its panel at its sides (js/ui/card-view.js).
 // Sounds, like the reference: "card" when the mouse goes onto a card, "menu_buy" in, "discard" out.
@@ -12,7 +13,7 @@
 import { CARDS } from "../core/cards.js";
 import { ABILITIES } from "../core/abilities.js";
 import { FACTIONS } from "../core/factions.js";
-import { DEFAULT_DECK, checkDeck, MIN_UNITS, MAX_SPECIALS } from "../core/deck.js";
+import { starterDeck, checkDeck, MIN_UNITS, MAX_SPECIALS } from "../core/deck.js";
 import { createCardElement } from "./card-factory.js";
 import { showScreen } from "./screens.js";
 import { startMatch } from "./match-flow.js";
@@ -31,12 +32,23 @@ const leaderCardEl = document.getElementById("deck-builder-leader-card");
 
 const FACTION_IDS = Object.keys(FACTIONS);
 
-// The deck being edited right now: its faction, its leader, and card id -> how many copies. It starts as the first
-// faction with DEFAULT_DECK's cards and leader (all neutral, so they fit any faction), so you're greeted by an
-// already-legal, already-playable deck instead of an empty one.
+// EVERY FACTION HAS ITS OWN DECK, like in Gwent: faction id -> { leader, cards: card id -> how many copies }.
+// Changing faction doesn't carry your cards over: it puts the deck you were editing away and takes out the other
+// faction's, just as you left it. A faction you open for the first time gets its starter deck (starterDeck in
+// core/deck.js), so you're always greeted by a deck that's ready to play.
+// The decks are kept while the page is open. (Saving them for good comes with accounts: Firebase.)
+const decks = {};
 let faction = FACTION_IDS[0];
-let leader = DEFAULT_DECK.leader;
-let draft = { ...DEFAULT_DECK.cards };
+let deck = deckOf(faction); // the deck on the screen: always decks[faction]
+
+// A faction's deck, made from its starter deck the first time it's asked for.
+function deckOf(id) {
+	if (!decks[id]) {
+		const starter = starterDeck(id);
+		decks[id] = { leader: starter.leader, cards: starter.cards };
+	}
+	return decks[id];
+}
 
 // Every collection card's element, by card id, so a click can update just that one card (no re-render of
 // the whole collection panel for a single copy moved).
@@ -109,15 +121,12 @@ function factionCard(id) {
 	return el;
 }
 
-// A new faction: the cards and the leader of another faction leave the deck (neutral ones stay), and the
-// collection now shows the new faction's cards.
+// A new faction: its own deck comes out (the one you were editing stays with its faction), and the collection now
+// shows the new faction's cards.
 function changeFaction(id) {
 	if (id === faction) return;
 	faction = id;
-	for (const cardId of Object.keys(draft)) {
-		if (!fits(cardId)) delete draft[cardId];
-	}
-	if (!fits(leader)) leader = leaderChoices()[0];
+	deck = deckOf(id);
 	renderFaction();
 	renderLeader();
 	renderBank();
@@ -127,7 +136,7 @@ function changeFaction(id) {
 // ---------- The leader ----------
 
 function renderLeader() {
-	leaderCardEl.replaceChildren(cardElement(leader));
+	leaderCardEl.replaceChildren(cardElement(deck.leader));
 }
 
 // Click the leader: every leader you can choose, big, in the picker, with its ability written out under it.
@@ -135,7 +144,7 @@ function chooseLeader() {
 	const choices = leaderChoices();
 	openPicker("Choose your leader", {
 		items: choices,
-		start: choices.indexOf(leader),
+		start: choices.indexOf(deck.leader),
 		render: (id) => {
 			const el = cardElement(id);
 			el.classList.add("big"); // the big card design (with its quote), sized by css/picker.css
@@ -146,7 +155,7 @@ function chooseLeader() {
 			return { name: CARDS[id].name, text: ability ? `${ability.name}: ${ability.description}` : "No ability yet." };
 		},
 		onPick: (id) => {
-			leader = id;
+			deck.leader = id;
 			renderLeader();
 		},
 	});
@@ -172,7 +181,7 @@ function renderBank() {
 
 // How many copies of a card are still in the collection: the ones you own minus the ones in the deck.
 function copiesLeft(id) {
-	return CARDS[id].count - (draft[id] || 0);
+	return CARDS[id].count - (deck.cards[id] || 0);
 }
 
 // A collection card's number. With no copies left it's hidden (the element stays, ready to come back), the same
@@ -187,7 +196,7 @@ function updateBankCard(id) {
 // Click a collection card: one copy moves into the deck, if you have one left.
 function addToDeck(id) {
 	if (copiesLeft(id) <= 0) return;
-	draft[id] = (draft[id] || 0) + 1;
+	deck.cards[id] = (deck.cards[id] || 0) + 1;
 	playSound("menu_buy");
 	updateBankCard(id);
 	refresh();
@@ -195,8 +204,8 @@ function addToDeck(id) {
 
 // The mirror: one copy moves back to the collection.
 function removeFromDeck(id) {
-	if (!draft[id]) return;
-	draft[id]--;
+	if (!deck.cards[id]) return;
+	deck.cards[id]--;
 	playSound("discard");
 	updateBankCard(id);
 	refresh();
@@ -213,7 +222,7 @@ function addCountBadge(el, text = "") {
 
 function renderDeckPanel() {
 	deckEl.replaceChildren();
-	for (const [id, count] of Object.entries(draft)) {
+	for (const [id, count] of Object.entries(deck.cards)) {
 		if (count <= 0) continue;
 		const el = cardElement(id);
 		addCountBadge(el, `x${count}`);
@@ -230,7 +239,7 @@ function refresh() {
 	let units = 0;
 	let specials = 0;
 	let strength = 0;
-	for (const [id, count] of Object.entries(draft)) {
+	for (const [id, count] of Object.entries(deck.cards)) {
 		if (CARDS[id].type === "unit") {
 			units += count;
 			strength += CARDS[id].power * count;
@@ -251,7 +260,7 @@ function refresh() {
 // whichever deck was last played (match-flow.js remembers it). The deck is named after its faction (the board shows
 // it under your name).
 function onStart() {
-	const deckList = { name: FACTIONS[faction].name, faction: faction, leader: leader, cards: { ...draft } };
+	const deckList = { name: FACTIONS[faction].name, faction: faction, leader: deck.leader, cards: { ...deck.cards } };
 	const problems = checkDeck(deckList);
 	if (problems.length > 0) {
 		// checkDeck's reasons start with a small letter ("it needs at least 22 unit cards"): one per line, capitalized.

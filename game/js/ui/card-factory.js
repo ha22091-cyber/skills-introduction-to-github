@@ -23,10 +23,19 @@ const ABILITY_ICONS = {
 	spy: "card_ability_spy.png", // Spy
 	buff: "card_ability_morale.png", // Morale Boost
 	bond: "card_ability_bond.png", // Tight Bond
+	avenger: "card_ability_avenger.png", // Avenger (2026-11-16; this file is really a WebP picture with a .png name)
+	shapeshift: "card_ability_berserker.png", // Berserker (2026-11-16)
+	agile: "card_ability_agile.png", // Agile (2026-11-16): the two arrows. Its row badge: AGILE_ROW_ICON, below
 	reveal: null, // no Gwent twin
 	steal: null, // no Gwent twin
+	possess: null, // no Gwent twin
+	burden: null, // no Gwent twin
 	decoy: false,
 };
+
+// An Agile card's ROW badge: Gwent's sword-and-bow icon, so you can see it goes on close OR ranged (like the
+// reference, which shows this one and the two arrows). On the board, where it lies shows which row it took.
+const AGILE_ROW_ICON = "card_row_agile.png";
 
 // The one bigger icon a SPECIAL card shows, where a unit's power would be (like the reference's special cards).
 const SPECIAL_ICONS = {
@@ -34,7 +43,12 @@ const SPECIAL_ICONS = {
 	rain: "card_weather_rain.png", // Torrential Rain: the siege-row weather, the same as ours
 	sandstorm: "card_weather_fog.png", // Impenetrable Fog: Gwent's ranged-row weather, the same as our Sandstorm
 	sunstroke: null, // works like Biting Frost (close row), but Frost's icon is a snowflake: not used on a sun card
+	scorch: "card_special_scorch.png", // Scorch (2026-11-16)
+	clear: "card_weather_clear.png", // Clear Weather (2026-11-16)
+	transform: "water_of_life.svg", // the Water of Life (2026-11-20, our own drawing; was Gwent's Mardroeme icon)
+	destiny: "tablet_of_destinies.svg", // the Tablet of Destinies (2026-11-20, our own drawing)
 	wish: null, // no Gwent twin
+	lure: null, // Lured Away (Majnoon, 2026-11-20): no Gwent twin
 	decoy: false,
 };
 
@@ -42,6 +56,8 @@ const SPECIAL_ICONS = {
 const ABILITY_PLACEHOLDERS = {
 	summon: "👥", resurrection: "✨", spy: "🕵️", reveal: "👁️", steal: "🖐️", horn: "📯",
 	buff: "💪", bond: "🤝", wish: "🧞", sunstroke: "🥵", sandstorm: "🌪️", rain: "🌧️",
+	possess: "👻", burden: "🧓", avenger: "🔁", shapeshift: "🐺", transform: "🌕", scorch: "🔥", clear: "☀️",
+	lure: "🌀", destiny: "📜",
 };
 
 // Remembers which card each element shows, so the card view knows what was right-clicked.
@@ -61,8 +77,8 @@ export function createCardElement(card, power = card.power) {
 	if (card.image) el.style.backgroundImage = `url("assets/sm/${card.image}")`;
 
 	// The faction ribbon: power (a crown for leaders), then the row icon, then the ability icon.
-	// Special cards (weather, the horn) have no power or row: only their ability's bigger icon, at the top.
-	// The ribbon's picture is the faction's (css/factions.css).
+	// Special cards (weather, the horn, Scorch...) have no power or row, and no ribbon cloth (2026-11-16): only their
+	// ability's icon, in the top-left corner. The ribbon's picture is the faction's (css/factions.css).
 	const ribbon = part("div", "card-ribbon");
 	if (card.type === "leader") {
 		el.classList.add("leader");
@@ -72,7 +88,10 @@ export function createCardElement(card, power = card.power) {
 		if (power > card.power) badge.classList.add("up");
 		if (power < card.power) badge.classList.add("down");
 		ribbon.append(badge);
-		ribbon.append(iconBadge("row-badge", ROW_ICONS[card.row], "?"));
+		const rowIcon = card.ability === "agile" ? AGILE_ROW_ICON : ROW_ICONS[card.row];
+		ribbon.append(iconBadge("row-badge", rowIcon, "?"));
+	} else if (card.type === "special") {
+		el.classList.add("special"); // no ribbon cloth behind its icon, like Gwent's special cards (css/card.css)
 	}
 	if (card.ability) {
 		const placeholder = ABILITY_PLACEHOLDERS[card.ability] || "★";

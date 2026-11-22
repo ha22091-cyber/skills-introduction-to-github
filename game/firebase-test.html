@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Firebase connection test - Age of Mythology</title>
+	<!--
+	  FIREBASE CONNECTION TEST. Open it with Live Server: game/firebase-test.html
+	  It checks, one step at a time, that the game can talk to your Firebase project, and says what to fix if not:
+	    1. js/net/firebase-config.js is filled in
+	    2. Authentication works (Email/Password is switched on): it makes a test account, then deletes it again
+	    3. Firestore works (the database exists and its rules let us in): it writes a test note, reads it, deletes it
+	  Nothing stays behind in your project. Run it again any time something online stops working.
+	-->
+	<style>
+		body {
+			margin: 0;
+			padding: 40px;
+			background: #0b0806;
+			color: #e8dcc0;
+			font: 18px/1.5 "Palatino Linotype", "Book Antiqua", Palatino, serif;
+		}
+
+		h1 {
+			margin: 0 0 6px;
+			font-weight: normal;
+			color: #f0d79a;
+		}
+
+		p.lead {
+			margin: 0 0 28px;
+			color: #a9a294;
+		}
+
+		ol {
+			max-width: 900px;
+			padding: 0;
+			list-style: none;
+		}
+
+		li {
+			margin-bottom: 14px;
+			padding: 14px 18px;
+			border: 1.5px solid #3a342b;
+			border-left: 6px solid #5a554c;
+			border-radius: 8px;
+			background: #14110d;
+		}
+
+		li.ok {
+			border-left-color: #4cd57a;
+		}
+
+		li.bad {
+			border-left-color: #f0705f;
+		}
+
+		li b {
+			display: block;
+			color: #f3e3bd;
+		}
+
+		li small {
+			display: block;
+			margin-top: 4px;
+			color: #bdb6a6;
+			white-space: pre-line;
+		}
+
+		code {
+			color: #f6dc98;
+		}
+	</style>
+</head>
+<body>
+	<h1>Firebase connection test</h1>
+	<p class="lead">Checks that the game can reach your Firebase project. Nothing is left behind in it.</p>
+	<ol id="steps"></ol>
+
+	<script type="module">
+		const steps = document.getElementById("steps");
+
+		// One line of the report. state: "ok", "bad" or "" (working on it).
+		function step(title, state = "", text = "") {
+			const li = document.createElement("li");
+			li.className = state;
+			const b = document.createElement("b");
+			b.textContent = (state === "ok" ? "✔ " : state === "bad" ? "✘ " : "… ") + title;
+			const small = document.createElement("small");
+			small.textContent = text;
+			li.append(b, small);
+			steps.append(li);
+			return li;
+		}
+
+		// What a Firebase error means, in plain words.
+		function explain(error) {
+			const code = error.code || "";
+			if (code.includes("api-key")) return "The apiKey in js/net/firebase-config.js is wrong. Copy the firebaseConfig block from the console again.";
+			if (code === "auth/operation-not-allowed") return "Email/Password sign-in is switched off. Console > Build > Authentication > Sign-in method > Email/Password > Enable > Save.\n(Players never see an email: the code makes one up from the nickname.)";
+			if (code === "auth/configuration-not-found") return "Authentication isn't set up yet. Console > Build > Authentication > Get started, then switch on Email/Password.";
+			if (code === "auth/network-request-failed" || code === "unavailable") return "No connection to Google's servers. Check the internet connection.";
+			if (code === "permission-denied") return "Firestore said no: its rules don't let us in. Console > Build > Firestore Database > Rules: start in test mode (or ask Claude for the rules).";
+			if (code === "not-found" || String(error.message).includes("database (default) does not exist")) return "There's no Firestore database yet. Console > Build > Firestore Database > Create database > test mode.";
+			return `${code || "Error"}: ${error.message}`;
+		}
+
+		// 1. The config.
+		let net;
+		try {
+			net = await import("./js/net/firebase.js");
+		} catch (error) {
+			step("Loading Firebase", "bad", `Firebase couldn't be loaded from Google's servers (is the internet on?).\n${error.message}`);
+			throw error;
+		}
+		if (!net.configured) {
+			step("js/net/firebase-config.js is filled in", "bad",
+				"It still says PASTE_... . Console > your project > the gear (Project settings) > Your apps > the </> app > copy the firebaseConfig values into game/js/net/firebase-config.js.");
+		} else {
+			step("js/net/firebase-config.js is filled in", "ok", `Project: ${(await import("./js/net/firebase-config.js")).firebaseConfig.projectId}`);
+			await testAuthAndDatabase(net);
+		}
+
+		async function testAuthAndDatabase({ auth, db }) {
+			const { createUserWithEmailAndPassword, deleteUser } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+			const { doc, setDoc, getDoc, deleteDoc, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+
+			// 2. Authentication: a throwaway account, deleted at the end.
+			const name = `connectiontest${Date.now()}`;
+			let user = null;
+			const authLine = step("Authentication (accounts)");
+			try {
+				user = (await createUserWithEmailAndPassword(auth, `${name}@aom.local`, "test-password-123")).user;
+				authLine.remove();
+				step("Authentication (accounts)", "ok", "A test account was made (it's deleted again at the end).");
+			} catch (error) {
+				authLine.remove();
+				step("Authentication (accounts)", "bad", explain(error));
+			}
+
+			// 3. Firestore: write a note, read it back, delete it.
+			const dbLine = step("Firestore (the database)");
+			try {
+				const note = doc(db, "connectionTest", name);
+				await setDoc(note, { from: "firebase-test.html", at: serverTimestamp() });
+				const back = await getDoc(note);
+				if (!back.exists()) throw new Error("The note was written but couldn't be read back.");
+				await deleteDoc(note);
+				dbLine.remove();
+				step("Firestore (the database)", "ok", "A test note was written, read back and deleted.");
+			} catch (error) {
+				dbLine.remove();
+				step("Firestore (the database)", "bad", explain(error));
+			}
+
+			// Clean up the test account.
+			if (user) {
+				try {
+					await deleteUser(user);
+				} catch (error) {
+					step("Deleting the test account", "bad", `Delete it by hand: Authentication > Users > ${name}@aom.local.\n${explain(error)}`);
+				}
+			}
+			const bad = steps.querySelectorAll("li.bad").length;
+			step(bad === 0 ? "Connected! The game can use your Firebase project." : "Not connected yet: fix the red line(s), then reload this page.", bad === 0 ? "ok" : "bad");
+		}
+	</script>
+</body>
+</html>

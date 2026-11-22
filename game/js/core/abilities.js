@@ -18,13 +18,36 @@
 //                                    cards    the uids that can be chosen
 //                                  The turn waits. The player sends { type: "choose", seat, uid }, and the engine
 //                                  empties match.choice and calls onChoose (core/game.js).
+//   onTurnStart(match, card, side, turn)
+//                                  for a card lying on the board: called at the start of every turn.
+//                                  side = the side it lies on, turn = whose turn starts (the Old Man's squeeze)
 // Settings the engine and the board read:
 //   goesToOpponent: true           the unit goes on the opponent's row (the spy)
-//   chooseRow: true                the player picks one of their rows for it (the horn)
+//   chooseRow: true                the player picks one of their rows for it, beside the row (the horn)
+//   rows: ["close", "ranged"]      the player picks which of these rows the unit goes on (Agile)
+//   targetsOwnRow: true            the player picks one of their rows for it to act on (Transformation)
 //   targetsOwnUnit: true           the player picks a unit on one of their rows (the decoy)
+//   targetsEnemyUnit: true         the player picks a unit on the opponent's side (Possessed, the Old Man).
+//                                  enemyRows: only on these rows. With no card picked, it takes the strongest.
+//                                  canTarget(card, target): false for a unit it may not pick (the Old Man: one he
+//                                  already rode)
+//   playsAnywhere: true            a special card with nothing to pick: any of your rows plays it (Scorch)
+//   luresWeakest: true             the player clicks one of the opponent's weakest units (Lured Away, Majnoon)
+//   targetsSleeper: true           the player picks a card on their rows that needs activation (Tablet of Destinies)
+//   activate(match, unit, row)     on a unit's ability: what happens when it's activated (the Shapeshifter)
+//   clearsWeather: true            played on the weather box (Clear Weather)
 //   needsWish: true                the player picks a wish and the units that pay for it (the Genie)
 //   weatherRow: "close"            the row a weather card hits
+//
+// Fields a card can carry during a match (they're not in cards.js; they go away when it leaves the board):
+//   boost      a number added to its power at the very end (Possessed steals with it, the Old Man squeezes)
+//   ridesOn    the Old Man: the uid of the card he rides on; squeezed: how much he took from it so far
+//   rode       the Old Man: every uid he has ridden (kept in the hand after a Decoy, forgotten in the discard pile)
+// Two optional fields in cards.js (only on the cards that need them):
+//   summons         Avenger: the id of the card that takes its place
+//   transformsInto  Shapeshifter: the id of its true form
 import { randomInt } from "./random.js";
+import { CARDS, ROWS } from "./cards.js";
 
 export const ABILITIES = {
 	// SUMMON (Gwent's Muster): the card calls every unit of its group (the `group` field in cards.js) out of your
@@ -77,11 +100,16 @@ export const ABILITIES = {
 		},
 	},
 
+	// REVEAL: you see ONE card of your opponent's hand, picked at random. Not the whole hand: that was too strong
+	// (your call, 2026-11-15). The card stays face up for you, in their hand on the board, for as long as they hold
+	// it. It works like the Genie's wish for sight (seeCards, below).
+	// It's for a LEADER (or a legendary card, once they exist), not a normal unit: the card check
+	// (create-card.js) says so if a unit gets it.
 	reveal: {
 		name: "Reveal",
-		description: "Lets you see your opponent's hand.",
+		description: "You see one card of your opponent's hand, picked at random. It stays face up for you while they hold it.",
 		onPlay(match, card, seat) {
-			match[seat].seesOpponentHand = true; // until the round ends (the engine turns it off)
+			seeCards(match, seat, 1);
 		},
 	},
 
@@ -135,7 +163,7 @@ export const ABILITIES = {
 			for (const unit of wish.sacrifice) {
 				const cards = player.rows[unit.row];
 				cards.splice(cards.indexOf(unit), 1);
-				player.discard.push(unit);
+				toDiscard(match, unit, seat);
 			}
 			player.discard.push(card); // the Genie is used up
 			WISHES[wish.id].grant(match, seat);
@@ -156,7 +184,172 @@ export const ABILITIES = {
 			const player = match[seat];
 			const cards = player.rows[target.row];
 			cards.splice(cards.indexOf(target), 1, card); // the decoy takes the unit's exact spot in the row
+			leaveBoard(match, target); // back in the hand: what happened to it on the board is over
 			player.hand.push(target);
+		},
+	},
+
+	// ---------- The second batch (2026-11-16) ----------
+
+	// POSSESSED (Monsters only, the card check says so): a unit with its own power. You pick a unit on your
+	// opponent's side: it loses HALF the power it counts with right now (rounded down, boosts included), and this card
+	// gains that half. Example: their 6, doubled by a horn to 12, drops to 6, and this card gets +6.
+	// The amount is fixed when it's played: if their horn goes away later, the +6 and the -6 stay.
+	// With no card picked (brought back by Resurrection), it takes from their strongest unit.
+	possess: {
+		name: "Possessed",
+		description: "Pick a unit on your opponent's side: it loses half its power (rounded down), and this card gains that half.",
+		targetsEnemyUnit: true,
+		onPlay(match, card, seat, row, target) {
+			const side = other(seat);
+			const victim = target || strongestUnit(match, side, ROWS);
+			if (!victim) return; // nothing on their side: it's just a unit
+			const half = Math.floor(powerOf(match, victim, side) / 2);
+			victim.boost = (victim.boost || 0) - half;
+			card.boost = (card.boost || 0) + half;
+		},
+	},
+
+	// THE OLD MAN OF THE SEA (Sindbad's fifth voyage), "the Burden": a unit with its own power. You pick a unit on
+	// your opponent's CLOSE-COMBAT row, and he climbs on its back. At the start of each of your opponent's turns, that
+	// unit loses 1 power (never below 0). While he rides it, its owner can't take it back with a Decoy.
+	// HIS SQUEEZE ONLY LASTS WHILE HE'S ON THE BOARD (your call, 2026-11-16): when he leaves it (taken back with a
+	// Decoy, burned by Scorch, sacrificed), the card he rode gets back every point he squeezed out of it (letGo, below).
+	// Played again, he must climb on a card he hasn't ridden yet; he forgets them when he goes to the discard pile.
+	// The squeezing also stops when your opponent passes (they get no more turns).
+	// With no card picked (brought back by Resurrection), he climbs on their strongest close-combat unit.
+	// Fields on his card: ridesOn (the uid he rides now), squeezed (how much he took from it), rode (every uid he rode).
+	burden: {
+		name: "The Burden",
+		description: "Pick a unit on your opponent's close-combat row: he climbs on its back. It loses 1 power at the start of each of their turns, and can't be taken back with a Decoy. If he leaves the board, it gets its power back.",
+		targetsEnemyUnit: true,
+		enemyRows: ["close"],
+		// Not a card he already rode.
+		canTarget(card, target) {
+			return !(card.rode || []).includes(target.uid);
+		},
+		onPlay(match, card, seat, row, target) {
+			const rode = card.rode || [];
+			const victim = target || strongestUnit(match, other(seat), ["close"], rode);
+			card.ridesOn = victim ? victim.uid : null;
+			card.squeezed = 0;
+			if (victim) card.rode = [...rode, victim.uid];
+		},
+		onTurnStart(match, card, side, turn) {
+			if (turn === side || !card.ridesOn) return; // only at the start of the other player's turns
+			const victim = findUnit(match, turn, card.ridesOn);
+			if (victim && powerOf(match, victim, turn) > 0) {
+				victim.boost = (victim.boost || 0) - 1;
+				card.squeezed++;
+			}
+		},
+	},
+
+	// AGILE (Gwent's Agile): a unit you can put on your close-combat row OR your ranged row. The move says which
+	// ({ type: "play", seat, uid, row: "ranged" }). Its `row` in cards.js is where it goes when nobody chooses
+	// (Summon, Resurrection).
+	agile: {
+		name: "Agile",
+		description: "You choose: it goes on your close-combat row or your ranged row.",
+		rows: ["close", "ranged"],
+		onPlay() {},
+	},
+
+	// AVENGER (Gwent's Avenger): when this card leaves the board (at the end of the round, burned by Scorch,
+	// sacrificed for a wish), the card named in its `summons` field appears on that card's own row, on the same side.
+	// That card is new: it comes from nowhere, not from the deck. (See toDiscard, below.)
+	avenger: {
+		name: "Avenger",
+		description: "When this card leaves the board, another card takes its place.",
+		onPlay() {},
+	},
+
+	// SHAPESHIFTER (Gwent's Berserker): a unit that turns into its true form (its `transformsInto` field) when a
+	// Transformation card is played on its row. Nothing happens when it's played.
+	// A CARD THAT NEEDS ACTIVATION has an `activate` function: what happens when it's woken up by the Water of Life
+	// (its whole row) or the Tablet of Destinies (just this card). Today only the Shapeshifter has one. A new kind of
+	// card that waits to be activated: give its ability an activate(match, unit, row), and both cards work on it.
+	shapeshift: {
+		name: "Shapeshifter",
+		description: "Waits to be activated (Water of Life, Tablet of Destinies): then it turns into its true form.",
+		onPlay() {},
+		activate(match, unit, row) {
+			if (CARDS[unit.transformsInto]) becomeCard(unit, unit.transformsInto, row);
+		},
+	},
+
+	// TRANSFORMATION, "the Water of Life" (Gwent's Mardroeme): a special card. You pick one of your rows: EVERY card in
+	// it that needs activation is activated (a Shapeshifter turns into its true form, and stays that form). Then the
+	// card goes to your discard pile. (In Gwent it stays beside the row; ours is used once.)
+	transform: {
+		name: "Water of Life",
+		description: "Pick one of your rows: every card in it that needs activation is activated.",
+		targetsOwnRow: true,
+		onPlay(match, card, seat, row) {
+			for (const unit of [...match[seat].rows[row]]) activateUnit(match, unit, row);
+			match[seat].discard.push(card);
+		},
+	},
+
+	// THE TABLET OF DESTINIES (2026-11-20): a special card. You pick ONE card on your rows that needs activation: it is
+	// activated. Then the tablet goes to your discard pile. It can't be played while you have no such card on the board.
+	destiny: {
+		name: "Tablet of Destinies",
+		description: "Pick one card on your rows that needs activation: it is activated.",
+		targetsSleeper: true, // the move says which card: { ..., target: its uid }
+		onPlay(match, card, seat, row, target) {
+			if (target) activateUnit(match, target, target.row);
+			match[seat].discard.push(card);
+		},
+	},
+
+	// LURED AWAY (Majnoon, 2026-11-20, your idea): a special card. Your opponent's WEAKEST unit goes mad and walks
+	// over to your side, onto the same row: its power now counts for you, and stops counting for them.
+	// "Weakest" is the power it counts with right now (weather, horns, boosts included). If several are equally weak,
+	// you pick which one (the move's target); with no pick (the AI's way, or brought back somehow), the match's own
+	// random numbers pick, so both computers agree online. Only units: a Decoy on their row isn't lured.
+	// It can't be played while your opponent has no unit on the board. Then the card goes to your discard pile.
+	// The lured unit keeps what happened to it (a Possessed's loss, an Old Man's squeeze). At the end of the round it
+	// goes to YOUR discard pile, like a spy does on the side it lies on.
+	lure: {
+		name: "Lured Away",
+		description: "The weakest unit on your opponent's side comes over to your side, on the same row. If several are equally weak, you pick one.",
+		luresWeakest: true, // the move may say which of the equally weak units: { ..., target: its uid }
+		onPlay(match, card, seat, row, target) {
+			const side = other(seat);
+			const weakest = weakestUnits(match, side);
+			const victim = target && weakest.includes(target) ? target : weakest[randomInt(match, weakest.length)];
+			if (victim) {
+				const from = match[side].rows[victim.row];
+				from.splice(from.indexOf(victim), 1);
+				match[seat].rows[victim.row].push(victim);
+			}
+			match[seat].discard.push(card);
+		},
+	},
+
+	// SCORCH (Gwent's Scorch): a special card. The strongest unit on the board is destroyed; if several are equally
+	// strong, all of them, on both sides (scorch, below). Then the card goes to your discard pile.
+	scorch: {
+		name: "Scorch",
+		description: "The strongest unit on the board is destroyed. If several are equally strong, all of them, on both sides.",
+		playsAnywhere: true,
+		onPlay(match, card, seat) {
+			scorch(match);
+			match[seat].discard.push(card);
+		},
+	},
+
+	// CLEAR WEATHER (Gwent's Clear Weather): a special card. Every weather card leaves the board (to the discard pile
+	// of whoever played it), then this card goes to your discard pile.
+	clear: {
+		name: "Clear Weather",
+		description: "All the weather leaves the board, on both sides.",
+		clearsWeather: true,
+		onPlay(match, card, seat) {
+			for (const w of match.weather) match[w.owner].discard.push(w);
+			match.weather = [];
+			match[seat].discard.push(card);
 		},
 	},
 
@@ -222,8 +415,8 @@ export const WISHES = {
 
 // SEEING SINGLE CARDS: `seat` gets to see `count` cards of the opponent's hand, picked at random among the ones
 // it can't see yet. Their uids go in player.seenCards, and the board shows those cards face up in the
-// opponent's hand for as long as they're held. (Reveal is the other thing: the WHOLE hand, until the round ends.)
-// The Genie's wish for sight shows 1; a leader ability can call this with 2.
+// opponent's hand for as long as they're held. Nothing in the game shows the WHOLE hand any more (2026-11-15).
+// Reveal and the Genie's wish for sight show 1; a leader ability can call this with 2.
 // The picking uses the match's own random numbers (random.js), so it's the same card on both computers online.
 // Gives back the cards that were shown.
 export function seeCards(match, seat, count) {
@@ -253,12 +446,141 @@ export function scorch(match) {
 	if (units.length === 0) return [];
 	const highest = Math.max(...units.map((u) => u.power));
 	const burned = units.filter((u) => u.power === highest);
+	// All of them leave first, then each goes to the discard pile: an Avenger's new card must not be burned too.
 	for (const { card, seat } of burned) {
 		const cards = match[seat].rows[card.row];
 		cards.splice(cards.indexOf(card), 1);
-		match[seat].discard.push(card);
 	}
+	for (const { card, seat } of burned) toDiscard(match, card, seat);
 	return burned.map((u) => u.card);
+}
+
+// A CARD LEAVES THE BOARD for the discard pile on `side` (the side it lay on). Every way a unit leaves the board
+// comes through here: the end of the round (core/game.js), Scorch, a wish's sacrifice. The caller has already taken
+// it off its row. Here:
+//   - what happened to it on the board is forgotten (leaveBoard), so Resurrection brings back a fresh card. The Old
+//     Man also forgets which cards he rode
+//   - an Avenger calls its card: a new card, on that card's own row, same side
+export function toDiscard(match, card, side) {
+	leaveBoard(match, card);
+	delete card.rode;
+	match[side].discard.push(card);
+	if (card.ability === "avenger" && CARDS[card.summons]) {
+		const comer = makeCard(match, card.summons, card.owner);
+		match[side].rows[comer.row].push(comer);
+	}
+}
+
+// A card leaves the board (back to the hand, or to the discard pile): what it got there is taken away. If it's the
+// Old Man, he lets go first, and the card he rode gets its power back.
+function leaveBoard(match, card) {
+	letGo(match, card);
+	delete card.boost;
+	delete card.ridesOn;
+	delete card.squeezed;
+	const ability = ABILITIES[card.ability];
+	if (ability && ability.rows && CARDS[card.id]) card.row = CARDS[card.id].row;
+}
+
+// The Old Man lets go: the card he rides gets back every point he squeezed out of it, if it's still on the board.
+// (Not what Possessed took from it: that's a separate amount, and stays.)
+function letGo(match, card) {
+	if (!card.ridesOn || !card.squeezed) return;
+	for (const side of ["p1", "p2"]) {
+		const victim = findUnit(match, side, card.ridesOn);
+		if (!victim) continue;
+		victim.boost = (victim.boost || 0) + card.squeezed;
+		if (victim.boost === 0) delete victim.boost;
+	}
+}
+
+// A new card for the match, from its id in cards.js, numbered like every other card (match.nextUid).
+// The same as createCard in create-card.js: that file can't be imported here, because it imports this one.
+function makeCard(match, id, owner) {
+	return { ...CARDS[id], id: id, uid: match.nextUid++, owner: owner };
+}
+
+// A card turns into another card from cards.js (Transformation). It keeps who it is in the match (its uid, its
+// owner) and the row it's on, so it stays where it is; everything else becomes the new card's.
+function becomeCard(card, id, row) {
+	delete card.transformsInto;
+	delete card.summons;
+	Object.assign(card, CARDS[id], { id: id, row: row });
+}
+
+// The strongest unit on `side`'s rows (only these rows), by the power it counts with now, leaving out the uids in
+// `skip`. null when there's none.
+function strongestUnit(match, side, rows, skip = []) {
+	let best = null;
+	for (const row of rows) {
+		for (const card of match[side].rows[row]) {
+			if (card.type !== "unit" || skip.includes(card.uid)) continue;
+			if (!best || powerOf(match, card, side) > powerOf(match, best, side)) best = card;
+		}
+	}
+	return best;
+}
+
+// Does this card wait to be activated? (Its ability has an activate function: the Shapeshifter.)
+export function needsActivation(card) {
+	const ability = ABILITIES[card.ability];
+	return card.type === "unit" && Boolean(ability && ability.activate);
+}
+
+// The cards on `seat`'s rows that wait to be activated (what the Tablet of Destinies can pick).
+export function sleepers(match, seat) {
+	return ROWS.flatMap((row) => match[seat].rows[row].filter(needsActivation));
+}
+
+// Wakes one card up, if it waits to be activated.
+function activateUnit(match, unit, row) {
+	if (needsActivation(unit)) ABILITIES[unit.ability].activate(match, unit, row);
+}
+
+// The weakest units on `side`'s rows, by the power they count with now: all the ones that share the lowest power
+// (several when they tie), in row order. [] when there's no unit. (Lured Away, the screen and the AI use it.)
+export function weakestUnits(match, side) {
+	const units = ROWS.flatMap((row) => match[side].rows[row].filter((c) => c.type === "unit"));
+	if (units.length === 0) return [];
+	const lowest = Math.min(...units.map((c) => powerOf(match, c, side)));
+	return units.filter((c) => powerOf(match, c, side) === lowest);
+}
+
+// The unit with this uid on `side`'s rows, or undefined.
+function findUnit(match, side, uid) {
+	for (const row of ROWS) {
+		const card = match[side].rows[row].find((c) => c.uid === uid && c.type === "unit");
+		if (card) return card;
+	}
+}
+
+// The Old Man riding this card, or null.
+export function riderOf(match, card) {
+	for (const side of ["p1", "p2"]) {
+		for (const row of ROWS) {
+			const rider = match[side].rows[row].find((c) => c.ridesOn === card.uid);
+			if (rider) return rider;
+		}
+	}
+	return null;
+}
+
+// Is the Old Man riding this card? (Then its owner can't take it back with a Decoy.)
+export function isRidden(match, card) {
+	return Boolean(riderOf(match, card));
+}
+
+// THE START OF A TURN (core/game.js calls this when `turn` gets the turn): every card on the board whose ability
+// does something then (onTurnStart) does it.
+export function startOfTurn(match, turn) {
+	for (const side of ["p1", "p2"]) {
+		for (const row of ROWS) {
+			for (const card of [...match[side].rows[row]]) {
+				const ability = ABILITIES[card.ability];
+				if (ability && ability.onTurnStart) ability.onTurnStart(match, card, side, turn);
+			}
+		}
+	}
 }
 
 // A CARD COMES INTO PLAY for `seat`: a unit goes on its row (a spy: on the opponent's row), then its ability
@@ -268,6 +590,8 @@ export function scorch(match) {
 // the Genie's wish as { id, sacrifice: the units that pay for it }).
 export function comeIntoPlay(match, card, seat, row, target, wish) {
 	const ability = ABILITIES[card.ability];
+	// Agile: it goes on the row the player chose, and from now on that's its row.
+	if (card.type === "unit" && ability && ability.rows && ability.rows.includes(row)) card.row = row;
 	if (card.type === "unit") {
 		const side = ability && ability.goesToOpponent ? other(seat) : seat;
 		match[side].rows[card.row].push(card);
@@ -291,8 +615,9 @@ export function weatherOn(match, row) {
 //   2. a bond card: times the number of bond cards of its group in the row (itself included)
 //   3. buff units in its row: +1 for each one (a buff unit doesn't count itself)
 //   4. a horn on its row: double all of that
+//   5. its boost (Possessed, the Old Man): added at the very end. It never goes below 0
 // So in a sandstorm with 2 buff units in the row, an archer counts 1 + 2 = 3, and with a horn 3 x 2 = 6.
-// The same order as Gwent's.
+// Steps 1 to 4 are Gwent's order. Step 5 comes last so a stolen amount stays the same whatever happens later.
 export function powerOf(match, card, seat) {
 	if (card.type !== "unit") return 0; // a decoy on a row counts nothing
 	const row = match[seat].rows[card.row];
@@ -303,7 +628,8 @@ export function powerOf(match, card, seat) {
 	for (const c of row) {
 		if (c.ability === "buff" && c !== card) power++;
 	}
-	return match[seat].horns[card.row] ? power * 2 : power;
+	if (match[seat].horns[card.row]) power *= 2;
+	return Math.max(0, power + (card.boost || 0));
 }
 
 // The other seat: "p2" for "p1", "p1" for "p2".
