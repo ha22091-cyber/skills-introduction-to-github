@@ -33,7 +33,9 @@ const redrawHand = document.getElementById("redraw-hand");
 
 // The match on screen. match: the state (core/game.js). view: which seat sits where on the screen.
 // busy: true while animations and banners run. Moves sent then are ignored (except Give up, see doMove).
-export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false };
+// gm: true while a Game Master is logged in in this browser (ui/game-master.js sets it); his next match marks his
+// seat as a Game Master (the engine then allows his moves), and he sees the opponent's hand (view.seeAll).
+export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false, gm: false };
 
 // What the screen has announced already, so each banner shows once.
 let shown = { round: 0, turn: null, results: 0 };
@@ -79,7 +81,7 @@ export async function startMatch(playerDeck) {
 	if (tryAbilities && !playerDeck) currentDeck = TEST_DECK;
 	const names = hotseat ? { p1: "Player 1", p2: "Player 2" } : { p1: "You", p2: "Opponent" };
 	game.match = newMatch({
-		p1: { name: names.p1, deck: currentDeck },
+		p1: { name: names.p1, deck: currentDeck, gm: game.gm }, // you (the bottom player) are p1
 		p2: { name: names.p2, deck: opponentDeck(currentDeck) },
 	});
 	// ...and you're dealt the ability cards: both Desert Strangers with the Water of Life and the Tablet of Destinies to
@@ -95,7 +97,7 @@ export async function startMatch(playerDeck) {
 		putOnTop(game.match.p1.deck, ["sandstorm", "archer", "archer", "archer", "roc", "roc"]);
 	}
 	aiLevel = new URLSearchParams(location.search).get("ai") || (Math.random() < 0.5 ? "easy" : "hard");
-	game.view = { me: "p1", op: "p2" };
+	game.view = { me: "p1", op: "p2", seeAll: game.gm };
 	game.busy = false;
 	shown = { round: 0, turn: null, results: 0 };
 	waitingGiveUp = null;
@@ -347,7 +349,7 @@ async function turnTo(seat) {
 }
 
 function turnAround(seat) {
-	game.view = { me: seat, op: other(seat) };
+	game.view = { me: seat, op: other(seat), seeAll: game.view.seeAll };
 	renderBoard(game.match, game.view);
 }
 

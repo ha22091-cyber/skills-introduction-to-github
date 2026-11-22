@@ -112,9 +112,11 @@ async function makeProfile(uid, nickname) {
 function playerError(error) {
 	const messages = {
 		"auth/email-already-in-use": ["taken", "That nickname is taken. Choose another one."],
-		"auth/invalid-credential": ["wrong", "Wrong nickname or password."],
-		"auth/wrong-password": ["wrong", "Wrong nickname or password."],
-		"auth/user-not-found": ["wrong", "Wrong nickname or password."],
+		// Firebase gives the same answer for "no such account" and "wrong password" (so nobody can find out which
+		// nicknames exist): the message covers both, and points new players to Create an account.
+		"auth/invalid-credential": ["wrong", "Wrong nickname or password. New here? Create an account first."],
+		"auth/wrong-password": ["wrong", "Wrong nickname or password. New here? Create an account first."],
+		"auth/user-not-found": ["wrong", "No account with this nickname yet. Click \"Create an account\" below."],
 		"auth/too-many-requests": ["busy", "Too many tries. Wait a minute, then try again."],
 		"auth/network-request-failed": ["offline", "No connection to the internet."],
 		"auth/operation-not-allowed": ["setup", "Accounts are switched off in Firebase (Email/Password)."],

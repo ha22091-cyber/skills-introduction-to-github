@@ -89,6 +89,8 @@
 			<!-- Your buttons, right of your leader. Only your side has them (online, each player sees their own). -->
 			<button class="zone board-button" id="pass-button">Pass</button>
 			<button class="zone board-button give-up" id="give-up-button">Give up</button>
+			<!-- Only on a Game Master's board (js/ui/game-master.js): opens the Game Master panel (or press G). -->
+			<button class="zone board-button" id="gm-button" hidden>👑 GM</button>
 			<div class="zone" id="me-discard"></div>
 			<div class="zone deck" id="me-deck"><span class="deck-count" id="me-deck-count">0</span></div>
 			<div class="zone" id="me-hand"></div>
@@ -224,6 +226,29 @@
 			<p id="picker-hint"></p>
 		</div>
 
+		<!-- THE GAME MASTER'S PANEL (js/ui/game-master.js): his powers during a match. Each button is switched off when
+		     the engine wouldn't allow it now. -->
+		<div id="gm-panel" class="overlay" hidden>
+			<h2>👑 Game Master</h2>
+			<p id="gm-turn"></p>
+			<p id="gm-counts"></p>
+			<div class="gm-group">
+				<h3>Cards</h3>
+				<button class="overlay-button" data-gm="hand">Their hand</button>
+				<button class="overlay-button" data-gm="their-deck">Their deck: take a card</button>
+				<button class="overlay-button" data-gm="my-deck">My deck: take a card</button>
+				<button class="overlay-button" data-gm="any">Any card of the game</button>
+			</div>
+			<div class="gm-group">
+				<h3>Match</h3>
+				<button class="overlay-button" data-gm="win-round">Win this round</button>
+				<button class="overlay-button" data-gm="lose-round">Lose this round</button>
+				<button class="overlay-button" data-gm="life">Get a life back</button>
+				<button class="overlay-button" data-gm="end">End the match: I win</button>
+			</div>
+			<button class="overlay-button" id="gm-close">Close</button>
+		</div>
+
 		<!-- THE WARNING BOX: a message inside the game instead of the browser's alert box, e.g. "Your deck isn't
 		     ready yet" (js/ui/warning.js, css/match.css). -->
 		<div id="warning" class="overlay" hidden>
@@ -271,9 +296,17 @@
 					<i class="mini-star corner tl"></i><i class="mini-star corner tr"></i>
 					<i class="mini-star corner bl"></i><i class="mini-star corner br"></i>
 					<small class="sign-in-kicker">Multiplayer</small>
-					<h2 id="sign-in-title">Sign in</h2>
+					<h2 id="sign-in-title">Play online</h2>
 					<p id="sign-in-lead">Online matches need an account, so your wins count on the leaderboard.</p>
-					<form id="sign-in-form" novalidate>
+
+					<!-- STEP 1: new or returning? Two buttons. -->
+					<div id="sign-in-choice">
+						<button type="button" class="menu-item selected" id="choose-create">Create new account</button>
+						<button type="button" class="menu-item" id="choose-login">Log in</button>
+					</div>
+
+					<!-- STEP 2: the form for the chosen one (Create: a second password field). -->
+					<form id="sign-in-form" novalidate hidden>
 						<label class="field" id="nickname-field">
 							<span>Nickname</span>
 							<input id="nickname" autocomplete="username" maxlength="16" spellcheck="false">
@@ -287,14 +320,14 @@
 							<input id="password2" type="password" autocomplete="new-password">
 						</label>
 						<div id="sign-in-message" role="alert"></div>
-						<button class="menu-item selected" id="sign-in-go" type="submit">Sign in</button>
+						<button class="menu-item selected" id="sign-in-go" type="submit">Log in</button>
+						<div class="sign-in-switch">
+							<span id="switch-text">New here?</span>
+							<button type="button" id="switch-mode">Create an account</button>
+						</div>
 					</form>
-					<div class="sign-in-switch">
-						<span id="switch-text">New here?</span>
-						<button type="button" id="switch-mode">Create an account</button>
-					</div>
 					<button type="button" id="sign-in-back">‹ Back to the menu</button>
-					<small class="sign-in-demo">No database yet: any nickname and password that follow the rules get in; nothing is saved.</small>
+					<small class="sign-in-demo">Your nickname is your account: no email needed. Any password length.</small>
 				</div>
 			</div>
 		</section>

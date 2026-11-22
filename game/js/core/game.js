@@ -32,7 +32,17 @@
 //   { type: "giveUp", seat }            loses the match right away
 //   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
 //                                       once it has shown the round's result
-import { ROWS } from "./cards.js";
+//
+// GAME MASTER MOVES (2026-11-21): only for a seat marked as a Game Master when the match was made (match.gm, from
+// the account's role in Firebase), only on his own turn. Taking or adding a card does NOT end his turn.
+//   { type: "gm", seat, op: "take", from: "p1"|"p2", uid }   a card from that player's DECK goes into his hand
+//   { type: "gm", seat, op: "spawn", id }                     a new copy of any card in cards.js (not a leader) into his hand
+//   { type: "gm", seat, op: "round", winner: "p1"|"p2" }      the round ends now, won by that seat (lives as usual)
+//   { type: "gm", seat, op: "life" }                          he gets back one lost life
+//   { type: "gm", seat, op: "end" }                           the match ends now: he wins
+// They're moves like any other, so online both computers can carry them out the same way (each one checks, from
+// Firebase, that the other player really is a Game Master before marking his seat).
+import { ROWS, CARDS } from "./cards.js";
 import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay, toDiscard, startOfTurn, isRidden, weakestUnits, sleepers } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
@@ -43,7 +53,8 @@ const HAND_SIZE = 10;
 const REDRAWS = 2;
 const LIVES = 2;
 
-// A new match, waiting for the coin toss. players: { p1: { name, deck }, p2: { name, deck } }, deck = a deck list.
+// A new match, waiting for the coin toss. players: { p1: { name, deck, gm }, p2: { name, deck, gm } }, deck = a deck
+// list, gm = true for a Game Master (left out: a normal player).
 // seed: where the match's random numbers start (random.js). Leave it out for a new random one; online, both
 // computers pass the same seed, so they shuffle the same way.
 export function newMatch(players, seed = newSeed()) {
@@ -63,6 +74,7 @@ export function newMatch(players, seed = newSeed()) {
 		rounds: [], // every finished round: { p1: score, p2: score, winner: a seat, or null for a tie }
 		winner: null,
 		gaveUp: null, // the seat that gave up, if one did
+		gm: { p1: Boolean(players.p1.gm), p2: Boolean(players.p2.gm) }, // which seats are Game Masters
 	};
 	match.p1 = newPlayer(match, "p1", players.p1.name, players.p1.deck);
 	match.p2 = newPlayer(match, "p2", players.p2.name, players.p2.deck);
@@ -131,9 +143,62 @@ export function isAllowed(match, action) {
 			return match.phase !== "matchEnd";
 		case "nextRound":
 			return match.phase === "roundEnd";
+		case "gm":
+			return gmAllowed(match, action);
 	}
 	console.error("The engine doesn't know this move:", action);
 	return false;
+}
+
+// A Game Master move: only his seat, only on his turn (and not while a card must be chosen), and each kind has its
+// own check (a card that's really in that deck, a card id that exists, a life to give back...).
+function gmAllowed(match, action) {
+	const player = match[action.seat];
+	if (!match.gm || !match.gm[action.seat]) return false;
+	if (match.phase !== "play" || match.choice || match.turn !== action.seat) return false;
+	switch (action.op) {
+		case "take":
+			return SEATS.includes(action.from) && match[action.from].deck.some((c) => c.uid === action.uid);
+		case "spawn":
+			return Boolean(CARDS[action.id]) && CARDS[action.id].type !== "leader";
+		case "round":
+			return SEATS.includes(action.winner);
+		case "life":
+			return player.lives < LIVES;
+		case "end":
+			return true;
+	}
+	return false;
+}
+
+// Carries out a Game Master move (gmAllowed has checked it).
+function gmMove(match, action) {
+	const player = match[action.seat];
+	switch (action.op) {
+		case "take": {
+			const deck = match[action.from].deck;
+			const card = deck.find((c) => c.uid === action.uid);
+			deck.splice(deck.indexOf(card), 1);
+			card.owner = action.seat; // his now: a weather card goes back to HIS discard pile
+			player.hand.push(card);
+			break;
+		}
+		case "spawn": {
+			const card = createCard(match, action.id);
+			card.owner = action.seat;
+			player.hand.push(card);
+			break;
+		}
+		case "round":
+			endRound(match, action.winner);
+			break;
+		case "life":
+			player.lives++;
+			break;
+		case "end":
+			endMatch(match, action.seat);
+			break;
+	}
 }
 
 // Carries out a move if it's allowed, and returns true. A move that isn't allowed changes nothing: false.
@@ -176,6 +241,9 @@ export function applyAction(match, action) {
 			break;
 		case "nextRound":
 			nextRound(match);
+			break;
+		case "gm":
+			gmMove(match, action);
 			break;
 	}
 	return true;
@@ -334,12 +402,14 @@ function giveTurn(match, seat) {
 }
 
 // Both have passed: the higher total wins the round. The loser loses a life; on a tie, both do.
-function endRound(match) {
+// forcedWinner: a Game Master ended the round, won by this seat whatever the scores (the scores are still recorded).
+function endRound(match, forcedWinner) {
 	const p1 = totalScore(match, "p1");
 	const p2 = totalScore(match, "p2");
 	let winner = null;
 	if (p1 > p2) winner = "p1";
 	if (p2 > p1) winner = "p2";
+	if (forcedWinner) winner = forcedWinner;
 	match.rounds.push({ p1: p1, p2: p2, winner: winner });
 	for (const seat of SEATS) {
 		if (seat !== winner) match[seat].lives--;

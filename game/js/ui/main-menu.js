@@ -10,8 +10,10 @@
 //      How to play                   -> "coming soon"
 //    Opening ANOTHER PAGE leaves fullscreen (the browser does that): it stops once the lobby and the codex become
 //    screens of this page too.
-// 3. SIGN IN (Multiplayer): nickname + password, or "Create an account". No database yet: a nickname and password
-//    that follow the rules get in, nothing is saved (docs/multiplayer-plan.md).
+// 3. SIGN IN (Multiplayer): nickname + password, or "Create an account": real accounts in Firebase since
+//    2026-11-21 (js/net/accounts.js). Firebase remembers the sign-in in this browser, so once signed in, Multiplayer
+//    goes straight to the lobby. The Firebase code is loaded only when it's needed (import() below): without
+//    internet the game still starts, only Multiplayer says there's no connection.
 // showMenu() (exported) brings the menu back from another screen (the deck builder's and the end screen's buttons).
 import { playSound } from "./audio.js";
 import { showScreen } from "./screens.js";
@@ -26,7 +28,7 @@ let selected = -1;
 // main.js calls this once.
 export function setupMainMenu() {
 	items.forEach(dressButton);
-	dressButton(document.getElementById("sign-in-go"));
+	for (const id of ["sign-in-go", "choose-create", "choose-login"]) dressButton(document.getElementById(id));
 	makeEmbers();
 
 	menu.addEventListener("click", (event) => {
@@ -62,9 +64,9 @@ export function showMenu() {
 
 function onKey(event) {
 	if (menu.hidden) return; // another screen is showing: its keys aren't ours
-	// While Sign in is open, the keys are for typing. Esc closes it (Enter sends the form by itself).
+	// While Sign in is open, the keys are for typing. Esc goes one step back (Enter sends the form by itself).
 	if (signing) {
-		if (event.key === "Escape") closeSignIn();
+		if (event.key === "Escape") stepBack();
 		return;
 	}
 	if (!started) {
@@ -138,7 +140,15 @@ function select(index, sound = true) {
 // "coming soon".
 function choose(index) {
 	const item = items[index];
-	if ("signIn" in item.dataset) return openSignIn(item);
+	// Multiplayer: straight to the lobby if someone is already signed in, otherwise Sign in first.
+	if ("signIn" in item.dataset) {
+		if (!player) return openSignIn(item);
+		leaving = true;
+		playSound("menu_buy");
+		item.classList.add("chosen");
+		setTimeout(() => (location.href = new URL(item.dataset.go, document.baseURI).href), 500);
+		return;
+	}
 	if (item.dataset.screen || item.dataset.go) {
 		leaving = true;
 		playSound("menu_buy");
@@ -228,63 +238,124 @@ function makeEmbers() {
 
 // ---------- Sign in (Multiplayer) ----------
 // Multiplayer asks for a nickname and a password first. "Create an account" adds a second password field.
-// No database yet (that comes with Firebase): a nickname and password that follow the rules below are enough. Then
-// the lobby demo opens, with your nickname (?name=...).
+// The accounts are real (Firebase, js/net/accounts.js). Then the lobby demo opens; it reads who's signed in itself.
 
 const signInBox = document.getElementById("sign-in");
 const form = document.getElementById("sign-in-form");
 const message = document.getElementById("sign-in-message");
 let signing = false; // Sign in is open
 let creating = false; // "Create an account" instead of "Sign in"
+let busy = false; // waiting for Firebase's answer
 let lobbyPage = ""; // where to go once you're in
+let player = null; // who's signed in in this browser ({ nickname, wins, losses }), or null
+
+// The accounts code (js/net/accounts.js), loaded the first time it's needed. null: it couldn't be loaded (offline).
+let accountsLoading = null;
+function accounts() {
+	if (!accountsLoading) accountsLoading = import("../net/accounts.js").catch(() => null);
+	return accountsLoading;
+}
+
+// Which field each kind of account problem belongs to (to put its red edge on).
+const PROBLEM_FIELDS = { nickname: "nickname-field", taken: "nickname-field", password: "password-field", wrong: "password-field" };
 
 function setupSignIn() {
-	form.addEventListener("submit", (event) => {
+	// Ask Firebase, in the background, whether someone is still signed in from last time.
+	accounts().then((net) => net && net.onPlayerChange((signedIn) => (player = signedIn)));
+
+	form.addEventListener("submit", async (event) => {
 		event.preventDefault(); // the page stays: we decide what happens
-		if (leaving) return;
+		if (leaving || busy) return;
 		const wrong = problem();
-		if (wrong) {
-			const [field, text] = wrong;
-			showMessage(text);
-			document.getElementById(field).classList.add("bad");
-			document.querySelector(`#${field} input`).focus();
-			playSound("discard");
-			const card = document.getElementById("sign-in-card");
-			card.classList.remove("no");
-			void card.offsetWidth; // restarts the shake, even on a second try
-			card.classList.add("no");
-			return;
-		}
+		if (wrong) return refuse(...wrong);
+
 		const nickname = document.getElementById("nickname").value.trim();
+		const password = document.getElementById("password").value;
+		busy = true;
+		showMessage(creating ? "Making your account..." : "Logging in...", true);
+		const net = await accounts();
+		if (!net) {
+			busy = false;
+			return refuse("nickname-field", "No connection: online play needs the internet.");
+		}
+		try {
+			player = creating ? await net.signUp(nickname, password) : await net.signIn(nickname, password);
+		} catch (error) {
+			busy = false;
+			return refuse(PROBLEM_FIELDS[error.code] || "nickname-field", error.message);
+		}
+		busy = false;
 		leaving = true;
 		playSound("menu_buy");
-		showMessage(creating ? `Account made. Welcome, ${nickname}!` : `Welcome back, ${nickname}!`, true);
+		showMessage(creating ? `Account made. Welcome, ${player.nickname}!` : `Welcome back, ${player.nickname}!`, true);
 		document.getElementById("sign-in-go").classList.add("chosen");
-		const page = new URL(lobbyPage, document.baseURI);
-		page.searchParams.set("name", nickname);
-		setTimeout(() => (location.href = page.href), 900);
+		setTimeout(() => (location.href = new URL(lobbyPage, document.baseURI).href), 900);
 	});
+	// Step 1: the two buttons. The mouse moves the glow from one to the other; a click opens that form.
+	const choices = [document.getElementById("choose-create"), document.getElementById("choose-login")];
+	for (const button of choices) {
+		button.addEventListener("mouseenter", () => {
+			if (button.classList.contains("selected")) return;
+			choices.forEach((b) => b.classList.toggle("selected", b === button));
+			playSound("card");
+		});
+	}
+	choices[0].addEventListener("click", () => showForm(true));
+	choices[1].addEventListener("click", () => showForm(false));
+
 	document.getElementById("switch-mode").addEventListener("click", () => {
 		playSound("card");
 		setMode(!creating);
 		document.getElementById("nickname").focus();
 	});
-	document.getElementById("sign-in-back").addEventListener("click", () => closeSignIn());
+	document.getElementById("sign-in-back").addEventListener("click", stepBack);
 	// A click on the dark space around the card closes it too.
 	signInBox.addEventListener("click", (event) => {
 		if (event.target === signInBox && !leaving) closeSignIn();
 	});
 }
 
+// Opens on step 1: "Create new account" or "Log in".
 function openSignIn(item) {
 	signing = true;
 	lobbyPage = item.dataset.go;
 	playSound("explaining");
-	setMode(false);
-	form.reset();
-	showMessage("");
+	showChoice();
 	signInBox.hidden = false;
+}
+
+// Step 1: the two buttons (Create new account glowing first).
+function showChoice() {
+	document.getElementById("sign-in-choice").hidden = false;
+	form.hidden = true;
+	document.getElementById("sign-in-title").textContent = "Play online";
+	document.getElementById("sign-in-lead").hidden = false;
+	document.getElementById("sign-in-back").textContent = "‹ Back to the menu";
+	document.getElementById("choose-create").classList.add("selected");
+	document.getElementById("choose-login").classList.remove("selected");
+}
+
+// Step 2: the form, for a new account (create = true) or to log in.
+function showForm(create) {
+	playSound("card");
+	document.getElementById("sign-in-choice").hidden = true;
+	document.getElementById("sign-in-lead").hidden = true;
+	form.reset();
+	form.hidden = false;
+	setMode(create);
+	document.getElementById("sign-in-back").textContent = "‹ Back";
 	setTimeout(() => document.getElementById("nickname").focus(), 50);
+}
+
+// "‹ Back" and Esc: from the form back to the two buttons; from the two buttons, close.
+function stepBack() {
+	if (busy || leaving) return;
+	if (!form.hidden) {
+		playSound("discard");
+		showChoice();
+	} else {
+		closeSignIn();
+	}
 }
 
 function closeSignIn(sound = true) {
@@ -297,12 +368,12 @@ function closeSignIn(sound = true) {
 // Sign in, or Create an account: the title, the second password field, the button and the link change.
 function setMode(create) {
 	creating = create;
-	document.getElementById("sign-in-title").textContent = create ? "Create account" : "Sign in";
+	document.getElementById("sign-in-title").textContent = create ? "New account" : "Log in";
 	document.getElementById("password2-field").hidden = !create;
 	document.getElementById("password").autocomplete = create ? "new-password" : "current-password";
-	document.querySelector("#sign-in-go .label").textContent = create ? "Create account" : "Sign in";
+	document.querySelector("#sign-in-go .label").textContent = create ? "Create account" : "Log in";
 	document.getElementById("switch-text").textContent = create ? "Already have an account?" : "New here?";
-	document.getElementById("switch-mode").textContent = create ? "Sign in" : "Create an account";
+	document.getElementById("switch-mode").textContent = create ? "Log in" : "Create an account";
 	showMessage("");
 }
 
@@ -315,6 +386,18 @@ function problem() {
 	if (password.length === 0) return ["password-field", "Type a password (any length)."];
 	if (creating && document.getElementById("password2").value !== password) return ["password2-field", "The two passwords are not the same."];
 	return null;
+}
+
+// A wrong answer: the message, the field's red edge, the card shakes its head.
+function refuse(field, text) {
+	showMessage(text);
+	document.getElementById(field).classList.add("bad");
+	document.querySelector(`#${field} input`).focus();
+	playSound("discard");
+	const card = document.getElementById("sign-in-card");
+	card.classList.remove("no");
+	void card.offsetWidth; // restarts the shake, even on a second try
+	card.classList.add("no");
 }
 
 function showMessage(text, welcome = false) {

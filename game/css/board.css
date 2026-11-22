@@ -66,6 +66,7 @@
 #me-leader-crown { --x: 258; --y: 882; --w: 40; --h: 40; }
 #pass-button     { --x: 312; --y: 852; --w: 124; --h: 46; }
 #give-up-button  { --x: 312; --y: 906; --w: 124; --h: 46; }
+#gm-button       { --x: 312; --y: 962; --w: 124; --h: 38; } /* only a Game Master's board shows it */
 /* The opponent's hand, face down: right of their leader, where your side has Pass and Give up. */
 #op-hand    { --x: 304; --y: 84;  --w: 150; --h: 126; }
 

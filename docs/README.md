@@ -14,6 +14,7 @@ the topic (table below) and `history.md` if it's a decision. Last cleaned up: 20
 | `screens.md` | screens and UI systems: menu, deck builder, board, animations, card view, picker, demo pages |
 | `multiplayer-plan.md` | multiplayer, accounts, Firebase, lobby, leaderboard, Vercel, XAMPP: decisions + design + status |
 | `history.md` | dated decisions, balance test results, what was tried and dropped |
+| `icon-brief.md` | a brief the user pastes into the **Claude app** (which has Blender) to make the card icons: style, sizes, file names, Priority A (missing) and B (replace Witcher icons). When PNGs come back, wire them in `ui/card-factory.js` (ROW_ICONS, ABILITY_ICONS, SPECIAL_ICONS) |
 | `../firebase/README.md` | **user-facing**: Firebase setup steps, data model, rules file |
 | `../CLAUDE.md` | the project brief and the working agreement (how to help the user) |
 | `../TODAY.md` | the user's session notes. **The user updates it; Claude doesn't** (2026-11-17). Some links in it point to docs deleted on 2026-11-21: ignore them |
@@ -24,12 +25,30 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 ## Current state (2026-11-21)
 - **Playable:** `game/index.html` opens on the Title screen ("Click to start" → fullscreen) → Main menu → Single
   player / Deck builder → deck builder → Start game → board vs AI (hard or easy at random) → end screen (Play again,
-  Change deck, Main menu). Multiplayer → Sign in (no database check yet) → `lobby-demo.html`. Codex →
+  Change deck, Main menu). Multiplayer → (skipped if already logged in) step 1 "Play online": two buttons
+  **Create new account** / **Log in** (the user's design, 2026-11-21) → step 2 the form (Back/Esc → step 1) →
+  **real Firebase accounts** → `lobby-demo.html` (shows the signed-in player's nickname/wins/losses; Sign out; a gate sends anyone
+  not signed in back to the menu). Codex →
   `codex-demo.html`. How to play: "coming soon".
 - **Demo pages** (standalone, fake data): `lobby-demo.html` (lobby, deck screen, live games + watch screen with both
   hands visible), `codex-demo.html`, `menu-demo.html` (old copy of the menu; the game's copy is the real one).
-- **Firebase:** connection files exist (`game/js/net/`), config **not pasted yet**; `firebase-test.html` checks it.
-  Accounts code (`net/accounts.js`) and rules (`firebase/firestore.rules`) written, not wired into the Sign in yet.
+- **Firebase:** project `age-of-mythology`, config pasted (2026-11-21), `firebase-test.html` all green. Accounts
+  (`net/accounts.js`) wired into the menu's Sign in and the lobby demo. The menu loads the Firebase code only when
+  needed (dynamic `import()`), so the game still starts offline. `firebase/firestore.rules` IS published (a players
+  delete was refused, 2026-11-21). Lobby games/leaderboard are still fake. Tested sign-up on the user's Live Server
+  (`127.0.0.1:5500/game/index.html`): works. Claude's test accounts were deleted; their `players` docs (ClaudeTest,
+  ClaudeTest2, ClaudeTest3) remain for the user to delete in the console, maybe also one `connectiontest…@aom.local` account.
+  `menu-demo.html`'s Multiplayer now sends to `index.html` (its own Sign in was fake and confused the user).
+- **Game Master** (2026-11-21, user's request; files `ui/game-master.js`, "gm" moves in `core/game.js`): an account
+  with `role: "gm"` in `players/{uid}` (set only in the console; rules block players from writing it). Logged in
+  once → `game.gm` → his next match marks his seat (`match.gm`), `view.seeAll` shows the opponent's hand face up.
+  Panel (👑 GM button under Give up, or G): their hand (look), both decks in draw order (take into hand), any card of
+  `cards.js` into hand, win/lose this round, get a life back, end the match (I win). Only on his turn; taking/adding
+  doesn't end the turn; the AI never uses gm moves. User chose: cards go to the HAND; extras = any card, see both
+  decks, match controls (not chosen: a GM badge). Online later: each client marks a seat as GM only after checking
+  that player's role in Firestore. Tested: 23 engine checks + a real-browser match (2026-11-21).
+- **Repository:** the user says the game will live in a DIFFERENT GitHub repository than the current one
+  (`hamzaaahmad67-png/AGE-OF-Mythology`, branch `milestone-1`). Ask for its URL before any push.
 - **Cards:** 22 in `cards.js` (2026-11-20 clean-up: most imageless placeholders deleted, all abilities kept).
   Placeholders left so every faction has 22 units: Camel Rider, Archer, Catapult, Ifrit, Roc, Desert Stranger,
   Ghoul Unveiled, both leaders. Factions' own cards: Mesopotamia 3 (Assyrians), Monsters 1 (Old Man), Arabs 0, Kurds 0.

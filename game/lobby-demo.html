@@ -1706,6 +1706,47 @@
 			display: none;
 		}
 
+		/* Who's signed in (Firebase): over everything until it answers. */
+		#auth-gate {
+			position: absolute;
+			inset: 0;
+			z-index: 95;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: calc(16 * var(--px));
+			background: rgba(6, 6, 8, 0.96);
+			text-align: center;
+		}
+
+		#auth-gate[hidden] {
+			display: none;
+		}
+
+		#auth-gate b {
+			font-size: calc(36 * var(--px));
+			font-weight: normal;
+			color: #f0d79a;
+		}
+
+		#auth-gate span {
+			max-width: calc(800 * var(--px));
+			font-size: calc(21 * var(--px));
+			color: #bdb6a6;
+		}
+
+		#auth-gate button,
+		#sign-out {
+			font: inherit;
+			cursor: pointer;
+		}
+
+		#sign-out {
+			margin-left: calc(10 * var(--px));
+			font-size: calc(17 * var(--px));
+		}
+
 		#toast {
 			position: absolute;
 			top: calc(120 * var(--px));
@@ -1735,6 +1776,7 @@
 				<div id="lobby-me">
 					<span class="avatar" id="me-avatar"></span>
 					<span><b id="me-name"></b><small id="me-record"></small></span>
+					<button class="lobby-link" id="sign-out">Sign out</button>
 				</div>
 			</header>
 
@@ -1942,6 +1984,14 @@
 		</section>
 
 		<div id="toast" hidden></div>
+
+		<!-- WHO'S SIGNED IN: covers the lobby until Firebase answers. Nobody signed in, or no connection: it says so
+		     and offers the way back to the menu (where Sign in is). -->
+		<div id="auth-gate">
+			<b id="auth-gate-title">Checking your account...</b>
+			<span id="auth-gate-text"></span>
+			<button class="line-button" id="auth-gate-button" hidden>‹ Back to the menu</button>
+		</div>
 	</main>
 
 	<script type="module">
@@ -1958,11 +2008,9 @@
 
 		const FACTION_IDS = Object.keys(FACTIONS);
 
-		// MADE-UP DATA. Online, these come from the database.
-		const ME = { name: "Traveller", wins: 6, losses: 5, rank: 14 };
-		// The nickname you signed in with on the menu demo (menu-demo.html sends it as ?name=...).
-		const signedIn = new URLSearchParams(location.search).get("name");
-		if (signedIn && /^[A-Za-z0-9_]{3,16}$/.test(signedIn)) ME.name = signedIn;
+		// YOU: since 2026-11-21 your nickname, wins and losses come from Firebase (signInGate, at the end). The other
+		// players, games and the leaderboard are still MADE UP.
+		const ME = { name: "", wins: 0, losses: 0, rank: 0 };
 		// Made-up nicknames, not people's names.
 		const NAMES = [
 			"DuneWalker", "SandWraith", "IronCamel", "NightRoc", "JinnHunter", "LapisLion", "MoonBlade", "GhoulTamer",
@@ -2795,7 +2843,8 @@
 			document.getElementById("me-record").textContent = `${ME.wins} wins · ${ME.losses} losses · rank ${ME.rank}`;
 			document.getElementById("stat-wins").textContent = ME.wins;
 			document.getElementById("stat-losses").textContent = ME.losses;
-			document.getElementById("stat-rate").textContent = `${Math.round((100 * ME.wins) / (ME.wins + ME.losses))}%`;
+			const games = ME.wins + ME.losses;
+			document.getElementById("stat-rate").textContent = games ? `${Math.round((100 * ME.wins) / games)}%` : "–"; // a new player: no games yet
 		}
 
 		function leaderRow(rank, name, wins, losses) {
@@ -2849,13 +2898,51 @@
 		});
 		document.addEventListener("contextmenu", (event) => event.preventDefault());
 
+		// ---------- Who's signed in (Firebase, js/net/accounts.js) ----------
+		// The lobby is only for a signed-in player. Firebase remembers the sign-in from the menu, so it usually answers
+		// "yes, it's DuneWalker" within a second. Nobody signed in, or no internet: the gate says so and sends you back
+		// to the menu (index.html), where Sign in is.
+		const toMenu = () => (location.href = new URL("index.html", document.baseURI).href);
+		let accounts = null;
+
+		async function signInGate() {
+			const gate = document.getElementById("auth-gate");
+			const stop = (title, text) => {
+				document.getElementById("auth-gate-title").textContent = title;
+				document.getElementById("auth-gate-text").textContent = text;
+				document.getElementById("auth-gate-button").hidden = false;
+			};
+			try {
+				accounts = await import("./js/net/accounts.js");
+			} catch {
+				return stop("No connection", "Online play needs the internet (Firebase couldn't be reached).");
+			}
+			accounts.onPlayerChange((player) => {
+				if (!player) return stop("Sign in first", "Multiplayer needs an account: go back to the menu and click Multiplayer.");
+				ME.name = player.nickname;
+				ME.wins = player.wins;
+				ME.losses = player.losses;
+				// Your place among the made-up leaders (the real leaderboard comes with the players' data).
+				ME.rank = LEADERS.filter(([, wins]) => wins > ME.wins).length + 1;
+				showMyDeck();
+				showLeaders();
+				gate.hidden = true;
+			});
+		}
+
+		document.getElementById("auth-gate-button").addEventListener("click", toMenu);
+		document.getElementById("sign-out").addEventListener("click", async () => {
+			if (accounts) await accounts.signOut();
+			toMenu();
+		});
+
 		showMyDeck();
 		showLeaders();
 		buildBoard();
 		for (const secondsAgo of [150, 95, 64, 31, 8]) addOtherGame(secondsAgo);
 		for (const secondsAgo of [840, 520, 260, 90]) addRandomLiveGame(secondsAgo);
 		showView("open");
-		if (ME.name !== "Traveller") toast(`Signed in as ${ME.name}.`);
+		signInGate();
 		setTimeout(liveTick, 5000);
 		setInterval(() => {
 			updateTimes();

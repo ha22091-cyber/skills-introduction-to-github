@@ -84,3 +84,9 @@ topic files (see `README.md`). Merged on 2026-11-21 from the deleted `changes-20
   also has a `.gem` class; animations prefixed `menu-`). Deck builder and end screen got "Main menu".
 - `game/js/net/` (Firebase connection, accounts), `firebase/firestore.rules`, `firebase/README.md`, `firebase-test.html`.
 - Docs reduced to: README, rules, cards-guide, ai, screens, multiplayer-plan, history.
+- Lobby demo linked to Firebase login; Multiplayer opens "Play online" with two buttons, Create new account / Log in
+  (user's design). Firestore rules confirmed published.
+- **Game Master** account (`role: "gm"`, console only): sees the opponent's hand, takes cards from either deck or
+  any card of the game into his hand, match controls. Built as engine moves (`type: "gm"`) so online can replay them.
+- Icons: Blender is only reachable from the Claude app, not Claude Code, and the user's Blender usage is limited:
+  icons are drawn as SVG by hand unless the user asks for Blender.

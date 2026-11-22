@@ -13,6 +13,7 @@ import { setupWish } from "./ui/wish.js";
 import { showScreen } from "./ui/screens.js";
 import { setupMainMenu, showMenu } from "./ui/main-menu.js";
 import { hideEndScreen } from "./ui/end-screen.js";
+import { setupGameMaster } from "./ui/game-master.js";
 
 console.log("Age of Mythology loaded");
 
@@ -32,6 +33,7 @@ setupPicker();
 setupWarning();
 setupDeckBuilder();
 setupMainMenu();
+setupGameMaster(game, doMove); // the Game Master's powers, for an account with role "gm" (ui/game-master.js)
 
 // Back to the main menu: from the deck builder, and from the end screen after a match.
 document.getElementById("deck-builder-menu").addEventListener("click", showMenu);

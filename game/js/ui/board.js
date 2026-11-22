@@ -120,7 +120,8 @@ function showFan(match, view) {
 	const seen = match[view.me].seenCards; // single cards you've been shown (Reveal, the Genie's wish for sight)
 	const backs = hand.map((card, i) => {
 		// A card you've been shown lies face up in their hand (right-click it to see it big). The others: a back.
-		if (seen.includes(card.uid)) {
+		// A Game Master sees every card of it (view.seeAll, ui/game-master.js).
+		if (view.seeAll || seen.includes(card.uid)) {
 			const face = createCardElement(card);
 			face.classList.add("seen");
 			return face;

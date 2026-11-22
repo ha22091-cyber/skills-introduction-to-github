@@ -30,10 +30,23 @@ This folder (`firebase/`) is outside `game/` on purpose: it isn't part of the ga
 
 | Collection | One document per | Fields | Who can write |
 |---|---|---|---|
-| `players` | account (its id = the account's uid) | `nickname`, `wins`, `losses`, `createdAt` | only that player, only wins/losses, +1 at a time |
+| `players` | account (its id = the account's uid) | `nickname`, `wins`, `losses`, `createdAt`, and `role: "gm"` for a Game Master | only that player, only wins/losses, +1 at a time (`role`: only you, in the console) |
 | `connectionTest` | test run | (deleted right away) | signed-in accounts |
 
 Coming with the lobby and online matches: `matches` (open games and their moves).
+
+## Making someone a Game Master
+
+A Game Master sees the opponent's hand and both decks, can take any card into his hand, and has match controls
+(win or lose a round, get a life back, end the match). In the game: the 👑 GM button under Give up, or the G key.
+
+1. The player makes an account in the game (Multiplayer > Create new account).
+2. Console > Firestore Database > Data > `players` > click that player's document (its `nickname` field says who).
+3. **Add field**: name `role`, type **string**, value `gm` > Add.
+4. In the game, that player logs in once (Multiplayer > Log in). From his next match on (single player too), the
+   powers are there. To take them away: delete the `role` field.
+
+Players can't give themselves this: the rules refuse any `role` written by the game. Only the console can.
 
 ## Good to know
 

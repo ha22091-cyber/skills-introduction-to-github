@@ -100,6 +100,7 @@
 			if (code === "auth/operation-not-allowed") return "Email/Password sign-in is switched off. Console > Build > Authentication > Sign-in method > Email/Password > Enable > Save.\n(Players never see an email: the code makes one up from the nickname.)";
 			if (code === "auth/configuration-not-found") return "Authentication isn't set up yet. Console > Build > Authentication > Get started, then switch on Email/Password.";
 			if (code === "auth/network-request-failed" || code === "unavailable") return "No connection to Google's servers. Check the internet connection.";
+			if (code === "timeout") return "No answer from Firestore in 15 seconds. Usually: the database isn't created yet (Console > Build > Firestore Database > Create database), or the rules weren't published.";
 			if (code === "permission-denied") return "Firestore said no: its rules don't let us in. Console > Build > Firestore Database > Rules: start in test mode (or ask Claude for the rules).";
 			if (code === "not-found" || String(error.message).includes("database (default) does not exist")) return "There's no Firestore database yet. Console > Build > Firestore Database > Create database > test mode.";
 			return `${code || "Error"}: ${error.message}`;
@@ -140,12 +141,14 @@
 
 			// 3. Firestore: write a note, read it back, delete it.
 			const dbLine = step("Firestore (the database)");
+			// Firestore doesn't give up by itself when it can't reach the database (it waits to retry): stop after 15 s.
+			const inTime = (promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), 15000))]);
 			try {
 				const note = doc(db, "connectionTest", name);
-				await setDoc(note, { from: "firebase-test.html", at: serverTimestamp() });
-				const back = await getDoc(note);
+				await inTime(setDoc(note, { from: "firebase-test.html", at: serverTimestamp() }));
+				const back = await inTime(getDoc(note));
 				if (!back.exists()) throw new Error("The note was written but couldn't be read back.");
-				await deleteDoc(note);
+				await inTime(deleteDoc(note));
 				dbLine.remove();
 				step("Firestore (the database)", "ok", "A test note was written, read back and deleted.");
 			} catch (error) {

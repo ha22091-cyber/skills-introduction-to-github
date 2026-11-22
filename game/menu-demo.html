@@ -1043,7 +1043,13 @@
 		// Opens a button: its page, if it already exists, or a "coming soon" message.
 		function choose(index) {
 			const item = items[index];
-			if ("signIn" in item.dataset) return openSignIn(item); // Multiplayer: sign in first
+			// Multiplayer: this OLD demo's Sign in is fake (no Firebase). The real one is in the game (index.html), so
+			// Multiplayer goes there instead (2026-11-21), where Sign in makes real accounts.
+			if ("signIn" in item.dataset) {
+				toast("Sign in is in the game now: opening it...");
+				leaving = true;
+				return setTimeout(() => (location.href = new URL("index.html", document.baseURI).href), 900);
+			}
 			if (item.dataset.go) {
 				leaving = true;
 				playSound("menu_buy");

@@ -823,6 +823,18 @@
 	color: #f6dc98;
 }
 
+/* Step 1: the two big buttons, one under the other. */
+#menu-screen #sign-in-choice {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin: calc(10 * var(--px)) 0 calc(6 * var(--px));
+}
+
+#menu-screen #sign-in-choice .menu-item {
+	--w: 440;
+}
+
 #menu-screen #sign-in-go {
 	--w: 440;
 	margin: calc(4 * var(--px)) auto calc(18 * var(--px));

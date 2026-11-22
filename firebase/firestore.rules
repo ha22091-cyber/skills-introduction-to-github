@@ -16,7 +16,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // PLAYERS: one document per account, players/{uid}: { nickname, wins, losses, createdAt }.
+    // PLAYERS: one document per account, players/{uid}: { nickname, wins, losses, createdAt }, and for a Game Master
+    // also role: "gm". Players can NEVER write `role` (create allows only the 4 fields below, update only wins and
+    // losses): only the project's owner adds it, by hand in the console. See firebase/README.md.
     match /players/{uid} {
       // Everyone can read them: the leaderboard and the lobby show nicknames and wins.
       allow read: if true;
