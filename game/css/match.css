@@ -455,3 +455,23 @@
 	opacity: 0.35;
 	cursor: default;
 }
+
+/* ---------- Online: waiting for the other player ---------- */
+
+/* "Waiting for DuneWalker to redraw...": a thin strip at the top of the board, like a small banner
+   (js/ui/match-flow.js showStatus, js/ui/online-match.js). Above the windows (70), so "Connecting..." shows too;
+   clicks go through it. */
+#online-status {
+	position: absolute;
+	top: calc(28 * var(--px));
+	left: 50%;
+	z-index: 75;
+	padding: calc(10 * var(--px)) calc(48 * var(--px));
+	border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
+	background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 15%, rgba(5, 8, 14, 0.93) 85%, transparent);
+	font-size: calc(26 * var(--px));
+	color: #e8dcc0;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+}

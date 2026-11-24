@@ -27,6 +27,16 @@ export function askCoinCall(question) {
 	});
 }
 
+// ONLINE: the other player calls the coin. The coin and the question show, without the buttons, until their call
+// comes back from the database (then showCoinResult spins it).
+export function showCoinWait(question) {
+	document.getElementById("coin-question").textContent = question;
+	document.getElementById("coin-text").textContent = "";
+	coin.className = "";
+	buttons.hidden = true;
+	overlay.hidden = false;
+}
+
 // The coin spins and lands on `side` ("heads" or "tails"), then `text` shows under it for a moment.
 export async function showCoinResult(side, text) {
 	coin.className = side; // starts the spin that ends on that face

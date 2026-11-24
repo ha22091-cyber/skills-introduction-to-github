@@ -14,6 +14,9 @@ import { showScreen } from "./ui/screens.js";
 import { setupMainMenu, showMenu } from "./ui/main-menu.js";
 import { hideEndScreen } from "./ui/end-screen.js";
 import { setupGameMaster } from "./ui/game-master.js";
+import { startOnline, LOBBY_PAGE } from "./ui/online-match.js";
+import { setupSoundSettings } from "./ui/sound-settings.js";
+import { playScreenMusic } from "./ui/audio.js";
 
 console.log("Age of Mythology loaded");
 
@@ -34,10 +37,20 @@ setupWarning();
 setupDeckBuilder();
 setupMainMenu();
 setupGameMaster(game, doMove); // the Game Master's powers, for an account with role "gm" (ui/game-master.js)
+setupSoundSettings(); // the ♫ and speaker buttons on each screen: music and sound effects on/off (ui/sound-settings.js)
+
+// The page opens on the Title screen without calling showScreen, so its music is started here. (It really starts at
+// the first click: browsers allow no sound before one. ui/audio.js)
+playScreenMusic("menu-screen");
+
+// AN ONLINE MATCH: index.html?match=<id> (the lobby opens it). It skips the menu and plays that match against the
+// other player (ui/online-match.js). Its end screen has one button: back to the lobby.
+const onlineMatch = new URLSearchParams(location.search).get("match");
 
 // Back to the main menu: from the deck builder, and from the end screen after a match.
 document.getElementById("deck-builder-menu").addEventListener("click", showMenu);
 document.getElementById("end-main-menu").addEventListener("click", () => {
+	if (onlineMatch) return (location.href = new URL(LOBBY_PAGE, document.baseURI).href);
 	hideEndScreen();
 	showMenu();
 });
@@ -55,7 +68,12 @@ holdToConfirm(document.getElementById("give-up-button"), 3, () => {
 // Open index.html?hotseat, ?sandstorm or ?abilities to jump straight onto the board with the default deck,
 // skipping the menu and the deck builder - the fast loop used to test the board itself. Otherwise you land on the
 // Title screen (the menu screen is the one index.html shows first).
-if (["hotseat", "sandstorm", "abilities"].some((word) => location.search.includes(word))) {
+if (onlineMatch) {
+	document.getElementById("play-again").hidden = true;
+	document.getElementById("end-change-deck").hidden = true;
+	document.getElementById("end-main-menu").textContent = "Back to the lobby";
+	startOnline(onlineMatch);
+} else if (["hotseat", "sandstorm", "abilities"].some((word) => location.search.includes(word))) {
 	showScreen("board-screen");
 	startMatch();
 }

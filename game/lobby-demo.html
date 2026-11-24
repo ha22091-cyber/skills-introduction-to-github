@@ -3,10 +3,10 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Lobby demo - Age of Mythology</title>
+	<title>Lobby - Age of Mythology</title>
 	<!--
-	  MULTIPLAYER LOBBY DEMO. A page of its own, only to try the layout: nothing in the game links to it.
-	  Open it with Live Server: game/lobby-demo.html
+	  THE MULTIPLAYER LOBBY. A page of its own (the file name still says "demo": it became real on 2026-11-22). The menu's
+	  Multiplayer opens it after Sign in. Open it with Live Server: game/lobby-demo.html
 	  Everything is on one screen (docs/multiplayer-plan.md): the open games in the middle, the leaderboard on the
 	  right, your deck and "Host a match" at the bottom.
 	  Your deck's box opens a second screen, THE DECK SCREEN, used BEFORE a match: choose your faction (each one has
@@ -14,11 +14,10 @@
 	  then "Save and back to the lobby" (refused while the deck breaks a rule) or Cancel (nothing changes).
 	  WATCH A GAME (bottom right, or the W key): the middle panel shows the LIVE GAMES instead, the matches being
 	  played. Watch opens THE WATCH SCREEN: the match move by move, with BOTH hands face up (a viewer sees what neither
-	  player can). The live games are real matches of the game's engine, played by the AI on both sides.
-	  Signed in on the menu demo? Your nickname comes in the address (?name=...) and shows here.
-	  There's no internet here: the players, games and scores are MADE UP, and the list changes by itself every few
-	  seconds to show how a live list would behave. Hosting finds an opponent after a few seconds; joining finds one
-	  at once. Later, the same screen gets its data from Firebase (and XAMPP for the classroom).
+	  player can).
+	  EVERYTHING IS REAL (Firebase, js/net/online.js): the open games, the live games and their moves, the players
+	  online, the leaderboard, your record. Host a match: your game shows up for everyone; when someone joins, both
+	  players go to the match (index.html?match=<id>, the game's own board). Your decks are kept in this browser.
 	  It uses the game's real frame and faction colors (css/style.css, css/factions.css), the real starter decks
 	  (js/core/deck.js) and the game's sounds (js/ui/audio.js).
 	-->
@@ -26,6 +25,9 @@
 	<link rel="stylesheet" href="css/card.css">
 	<link rel="stylesheet" href="css/factions.css">
 	<link rel="stylesheet" href="css/ability-effects.css">
+	<!-- The ♫ and speaker buttons (music and sound effects on/off), the same as in the game, in the top bar
+	     (#lobby-sound; js/ui/sound-settings.js). -->
+	<link rel="stylesheet" href="css/sound.css">
 	<style>
 		/* THE SCREEN: a top bar, the open games and the leaderboard side by side, and a bar at the bottom.
 		   data-faction on #lobby is YOUR deck's faction: the glow at the top and your pennants take its colors. */
@@ -103,6 +105,12 @@
 			50% {
 				opacity: 0.45;
 			}
+		}
+
+		/* The ♫ and speaker buttons (css/sound.css), left of your name. */
+		#lobby-sound {
+			--sound-size: 44;
+			margin-right: calc(18 * var(--px));
 		}
 
 		#lobby-me {
@@ -704,25 +712,6 @@
 			border-radius: calc(4 * var(--px));
 			font: inherit;
 			color: #cfc7b4;
-		}
-
-		.demo-buttons {
-			display: flex;
-			gap: calc(8 * var(--px));
-		}
-
-		.demo-buttons button {
-			padding: calc(4 * var(--px)) calc(12 * var(--px));
-			border: calc(1 * var(--px)) dashed #5a554c;
-			border-radius: calc(4 * var(--px));
-			background: none;
-			color: #a9a294;
-			font-size: calc(14 * var(--px));
-		}
-
-		.demo-buttons button:hover {
-			border-color: var(--color-sand);
-			color: var(--color-sand);
 		}
 
 		/* ---------- Opponent found: the game's banner, black with gold lines ---------- */
@@ -1771,9 +1760,10 @@
 				<button class="lobby-link" id="lobby-back">‹ Back to the menu</button>
 				<div id="lobby-title">
 					<h1>Multiplayer</h1>
-					<span id="lobby-online"><i class="online-dot"></i><span id="online-count">23</span> players online</span>
+					<span id="lobby-online"><i class="online-dot"></i><span id="online-count">–</span> players online</span>
 				</div>
 				<div id="lobby-me">
+					<div class="sound-toggles" id="lobby-sound"></div>
 					<span class="avatar" id="me-avatar"></span>
 					<span><b id="me-name"></b><small id="me-record"></small></span>
 					<button class="lobby-link" id="sign-out">Sign out</button>
@@ -1850,11 +1840,6 @@
 				<div id="lobby-right">
 					<div id="lobby-hint">
 						<span><kbd>H</kbd> host · <kbd>W</kbd> watch · <kbd>Esc</kbd> cancel</span>
-						<span>Demo: the players and games are made up.</span>
-						<span class="demo-buttons">
-							<button id="demo-empty">Show the empty list</button>
-							<button id="demo-live">Live list again</button>
-						</span>
 					</div>
 					<!-- WATCH A GAME: switches the middle panel between the open games and the live games. -->
 					<button id="watch-button">
@@ -1867,7 +1852,7 @@
 				</div>
 			</footer>
 
-			<!-- OPPONENT FOUND: both players with their factions, then the match would start. -->
+			<!-- OPPONENT FOUND: both players with their factions, a countdown, then the match (index.html?match=...). -->
 			<div id="found" hidden>
 				<div class="found-strip">
 					<div id="found-title">Opponent found!</div>
@@ -1998,55 +1983,48 @@
 		import { CARDS, ROWS } from "./js/core/cards.js";
 		import { FACTIONS } from "./js/core/factions.js";
 		import { starterDeck, checkDeck, MIN_UNITS, MAX_SPECIALS } from "./js/core/deck.js";
-		import { newMatch, applyAction, rowScore, totalScore, SEATS } from "./js/core/game.js";
+		import { newMatch, applyAction, isAllowed, rowScore, totalScore, SEATS } from "./js/core/game.js";
 		import { powerOf, weatherOn } from "./js/core/abilities.js";
-		import { chooseMove } from "./js/core/ai.js";
 		import { createCardElement } from "./js/ui/card-factory.js";
 		import { sortHand } from "./js/ui/board.js";
 		import { markCard } from "./js/ui/ability-effects.js";
 		import { playSound, playRowSound } from "./js/ui/audio.js";
 
+		// The ♫ and speaker buttons and the menu music, the same as in the game (js/ui/sound-settings.js, js/ui/audio.js).
+		import { setupSoundSettings } from "./js/ui/sound-settings.js";
+		import { playMusic } from "./js/ui/audio.js";
+		setupSoundSettings();
+		playMusic("menu");
+
 		const FACTION_IDS = Object.keys(FACTIONS);
 
-		// YOU: since 2026-11-21 your nickname, wins and losses come from Firebase (signInGate, at the end). The other
-		// players, games and the leaderboard are still MADE UP.
-		const ME = { name: "", wins: 0, losses: 0, rank: 0 };
-		// Made-up nicknames, not people's names.
-		const NAMES = [
-			"DuneWalker", "SandWraith", "IronCamel", "NightRoc", "JinnHunter", "LapisLion", "MoonBlade", "GhoulTamer",
-			"StormRider", "EmberCrown", "OasisKeeper", "StarGazer", "RedScorpion", "SilentArrow", "GoldenLamp",
-			"MirageMaker", "ZigguratKing", "MountainSun", "FalconEye", "SaltWind", "CopperShield", "AshenGenie",
-		];
-		const LEADERS = [
-			["DuneWalker", 24, 6], ["ZigguratKing", 19, 9], ["NightRoc", 17, 8], ["EmberCrown", 15, 10],
-			["LapisLion", 13, 7], ["MountainSun", 12, 12], ["FalconEye", 11, 5], ["SaltWind", 10, 9],
-			["GoldenLamp", 9, 4], ["MirageMaker", 8, 8],
-		];
+		// YOU: your account (Firebase, js/net/accounts.js): set by signInGate, at the end. Everything else on this page
+		// comes from the database too (js/net/online.js), once you're signed in.
+		const ME = { uid: "", name: "", wins: 0, losses: 0, rank: "–" };
+		let net = null; // js/net/online.js, loaded by signInGate
+		let accounts = null; // js/net/accounts.js
 
 		// TIMES, in milliseconds.
-		const LEAVE_MS = 1000; // a joined game takes this long to leave the list (the row-out animation)
-		const JOIN_MS = 800; // "Joining..." before the opponent is found
+		const LEAVE_MS = 1000; // a game that was joined or cancelled takes this long to leave the list (the row-out animation)
 		const COUNTDOWN = 3; // "Starting in 3, 2, 1"
+		const REFRESH_MS = 60 * 1000; // the leaderboard, your record and the counts are asked for again this often
+		const MATCH_PAGE = "index.html"; // the online match: index.html?match=<id>, the game's own board
 
 		const lobby = document.getElementById("lobby");
 		const list = document.getElementById("games-list");
 		const hostButton = document.getElementById("host-button");
 		const waiting = document.getElementById("waiting");
 
-		const games = new Map(); // id -> { id, host, wins, faction, cards, since, mine, leaving, el }
-		let nextId = 1;
+		const games = new Map(); // match id -> { id, host, wins, faction, cards, since, mine, leaving, el }: the open games
 		let myFaction = "arabs";
-		let hosting = null; // { game, timer } while you wait for an opponent
+		let hosting = null; // { id, game, heartbeat, stop } while you wait for an opponent
 		let joining = false;
-		let paused = false; // the demo's "Show the empty list": no new games come in
-		const liveGames = new Map(); // id -> { id, a, b, match, viewers, since, leaving, el }: matches being played
-		let nextLiveId = 1;
+		let starting = false; // "Opponent found!": on the way to the match
+		const liveGames = new Map(); // match id -> { id, a, b, data, viewers, since, leaving, el }: matches being played
 		let view = "open"; // which list the middle panel shows: "open" games or "live" games
-		let watching = null; // { game } while you watch a match (the watch screen)
+		let watching = null; // { game, match, queue, idle, stop } while you watch a match (the watch screen)
 
 		// ---------- Small helpers ----------
-		const pick = (items) => items[Math.floor(Math.random() * items.length)];
-		const between = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 
 		function clock(ms) {
 			const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -2054,18 +2032,43 @@
 		}
 
 		// EVERY FACTION'S DECK, as saved: faction id -> { leader, cards: card id -> copies }. Each one starts as that
-		// faction's starter deck. (Online, they'd be saved with your account.)
+		// faction's starter deck. They're kept in this browser (localStorage), with the faction you play, so they're
+		// still there after a match. A saved deck that no longer fits the cards (cards.js changed) starts over.
+		const DECKS_KEY = "aom-lobby-decks";
 		let savedDecks = {};
 		for (const faction of FACTION_IDS) {
 			const starter = starterDeck(faction);
 			savedDecks[faction] = { leader: starter.leader, cards: { ...starter.cards } };
+		}
+		try {
+			const kept = JSON.parse(localStorage.getItem(DECKS_KEY));
+			if (kept && FACTIONS[kept.faction]) myFaction = kept.faction;
+			for (const faction of FACTION_IDS) {
+				const deck = kept && kept.decks && kept.decks[faction];
+				if (deck && checkDeck({ name: "", faction, leader: deck.leader, cards: deck.cards }).length === 0) savedDecks[faction] = deck;
+			}
+		} catch {
+			// nothing kept yet (or the browser doesn't allow it): the starter decks
+		}
+
+		function keepDecks() {
+			try {
+				localStorage.setItem(DECKS_KEY, JSON.stringify({ faction: myFaction, decks: savedDecks }));
+			} catch {
+				// the decks just won't be remembered
+			}
+		}
+
+		// The deck you bring to a match, as a deck list (the match stores it, both screens build it with core/deck.js).
+		function myDeckList() {
+			return { name: FACTIONS[myFaction].name, faction: myFaction, leader: savedDecks[myFaction].leader, cards: savedDecks[myFaction].cards };
 		}
 
 		// A deck's numbers. deck: one of savedDecks (the default), or a deck being edited.
 		function deckStats(faction, deck = savedDecks[faction]) {
 			const stats = { leader: deck.leader, cards: deck.cards, total: 0, units: 0, specials: 0, strength: 0 };
 			for (const [id, copies] of Object.entries(deck.cards)) {
-				if (copies <= 0) continue;
+				if (copies <= 0 || !CARDS[id]) continue;
 				stats.total += copies;
 				if (CARDS[id].type === "unit") {
 					stats.units += copies;
@@ -2077,16 +2080,9 @@
 			return stats;
 		}
 
-		function deckSize(faction) {
-			return deckStats(faction).total;
-		}
-
-		// A name that isn't hosting or playing a game right now.
-		function freeName() {
-			const busy = new Set([...games.values()].map((game) => game.host));
-			for (const game of liveGames.values()) busy.add(game.a.name).add(game.b.name);
-			return pick(NAMES.filter((name) => !busy.has(name)));
-		}
+		// How many cards a deck list has (for the open games list).
+		const cardsIn = (deck) => Object.values(deck.cards || {}).reduce((sum, copies) => sum + copies, 0);
+		const factionOf = (deck) => (FACTIONS[deck.faction] ? deck.faction : "neutral");
 
 		function element(tag, className, text = "") {
 			const el = document.createElement(tag);
@@ -2100,7 +2096,7 @@
 			box.textContent = text;
 			box.hidden = false;
 			clearTimeout(toast.timer);
-			toast.timer = setTimeout(() => (box.hidden = true), 2200);
+			toast.timer = setTimeout(() => (box.hidden = true), 2600);
 		}
 
 		// ---------- The open games ----------
@@ -2113,7 +2109,7 @@
 			const host = element("span", "host");
 			host.append(element("b", "", game.host), element("small", "", game.mine ? "Your game" : `${game.wins} wins`));
 			const faction = element("span", "faction");
-			faction.append(element("span", "faction-pennant"), FACTIONS[game.faction].name);
+			faction.append(element("span", "faction-pennant"), FACTIONS[game.faction] ? FACTIONS[game.faction].name : "Neutral");
 			const action = element("span", "action");
 			if (game.mine) {
 				action.append(element("span", "tag", "Waiting..."));
@@ -2128,26 +2124,15 @@
 
 		// A new game in the list: at the top (under your own, if you're hosting).
 		function addGame(data) {
-			const game = { id: nextId++, leaving: false, ...data };
+			const game = { leaving: false, ...data };
 			game.el = gameRow(game);
 			games.set(game.id, game);
-			const mine = hosting && hosting.game.el;
-			if (!game.mine && mine) mine.after(game.el);
+			const mine = [...games.values()].find((g) => g.mine && g !== game);
+			if (!game.mine && mine) mine.el.after(game.el);
 			else list.prepend(game.el);
 			updateTimes();
 			updateList();
 			return game;
-		}
-
-		function addOtherGame(secondsAgo = 0) {
-			return addGame({
-				host: freeName(),
-				wins: between(0, 25),
-				faction: pick(FACTION_IDS),
-				cards: between(26, 40),
-				since: Date.now() - secondsAgo * 1000,
-				mine: false,
-			});
 		}
 
 		// A game leaves the list: someone joined it (text: "Joined by NightRoc"), or its host cancelled.
@@ -2158,7 +2143,8 @@
 			game.el.classList.add("leaving");
 			setTimeout(() => {
 				game.el.remove();
-				games.delete(game.id);
+				if (games.get(game.id) === game) games.delete(game.id);
+				updateList();
 			}, LEAVE_MS);
 			updateList();
 		}
@@ -2175,90 +2161,152 @@
 			document.getElementById("live-count").textContent = live === 1 ? "1 match live" : `${live} matches live`;
 		}
 
-		// How long each game (and you) has been waiting.
+		// How long each game (and you) has been waiting, and each match has been going.
 		function updateTimes() {
 			for (const game of games.values()) {
 				game.el.querySelector(".since").textContent = clock(Date.now() - game.since);
 			}
-			if (hosting) document.getElementById("waiting-time").textContent = clock(Date.now() - hosting.game.since);
+			if (hosting && hosting.game) document.getElementById("waiting-time").textContent = clock(Date.now() - hosting.game.since);
 			for (const game of liveGames.values()) {
 				game.el.querySelector(".live-time").textContent = clock(Date.now() - game.since);
 			}
 			if (watching) document.getElementById("watch-clock").textContent = clock(Date.now() - watching.game.since);
 		}
 
-		// THE LIVE LIST (made up): every few seconds a new game comes in, or someone joins one and it leaves. A joined
-		// game starts: it moves to the live games.
-		function liveStep() {
-			if (!paused) {
-				const others = [...games.values()].filter((game) => !game.mine && !game.leaving);
-				if (others.length < 3 || (others.length < 8 && Math.random() < 0.55)) {
-					addOtherGame();
+		// THE LISTS, LIVE: the database sends every waiting and playing match now, and again on every change
+		// (net.watchLobby). This puts the screen in line with it: new games come in, joined or cancelled ones leave,
+		// a joined one moves to the live games, a finished one leaves those.
+		// A waiting game whose host hasn't said "still here" for a while (a closed tab) is left out, and so is a match
+		// with no move for a long time (both players left).
+		function onLobby(all) {
+			const now = Date.now();
+			const open = all.filter((m) => m.status === "waiting" && now - (net.ms(m.lastSeen) || now) < net.WAITING_GONE_MS);
+			const playing = all.filter((m) => m.status === "playing" && now - (net.ms(m.lastMoveAt) || now) < net.PLAYING_GONE_MS);
+
+			for (const m of open) {
+				if (games.has(m.id)) continue;
+				// Your own waiting game from before (a reload while hosting): it's cancelled. (Not the one being made now.)
+				if (m.host.uid === ME.uid && !(hosting && (!hosting.id || hosting.id === m.id))) {
+					net.cancelGame(m.id).catch(console.error);
+					continue;
+				}
+				addGame({
+					id: m.id,
+					host: m.host.nickname,
+					wins: m.host.wins || 0,
+					faction: factionOf(m.host.deck),
+					cards: cardsIn(m.host.deck),
+					since: net.ms(m.createdAt) || now,
+					mine: m.host.uid === ME.uid,
+				});
+			}
+			for (const game of games.values()) {
+				if (game.leaving || open.some((m) => m.id === game.id)) continue;
+				const joined = playing.find((m) => m.id === game.id);
+				removeGame(game, joined ? `Joined by ${joined.guest.nickname}` : "Cancelled");
+			}
+
+			for (const m of playing) {
+				const game = liveGames.get(m.id);
+				if (game) {
+					game.data = m;
+					updateLiveRow(game);
 				} else {
-					const game = pick(others);
-					const joiner = freeName();
-					removeGame(game, `Joined by ${joiner}`);
-					setTimeout(() => addLiveGame({ name: game.host, faction: game.faction }, { name: joiner, faction: pick(FACTION_IDS) }), LEAVE_MS);
+					addLiveGame(m);
 				}
 			}
-			setTimeout(liveStep, between(3500, 7000));
+			for (const game of liveGames.values()) {
+				if (game.leaving || playing.some((m) => m.id === game.id)) continue;
+				removeLiveGame(game, "Over");
+			}
+			updateList();
 		}
 
 		// ---------- Joining and hosting ----------
 
-		function joinGame(game) {
-			if (hosting || joining || game.leaving) return;
+		async function joinGame(game) {
+			if (hosting || joining || starting || game.leaving || game.mine) return;
 			joining = true;
 			lobby.classList.add("busy");
 			playSound("menu_buy");
 			const button = game.el.querySelector(".join");
 			button.textContent = "Joining...";
 			button.classList.add("joining");
-			setTimeout(() => {
-				removeGame(game, "Joined by you");
-				opponentFound(game);
-			}, JOIN_MS);
+			try {
+				await net.joinGame(game.id, playerNow(), myDeckList());
+			} catch (error) {
+				playSound("discard");
+				toast(error.message || "Couldn't join this game.");
+				button.textContent = "Join";
+				button.classList.remove("joining");
+				backToLobby();
+				return;
+			}
+			removeGame(game, "Joined by you");
+			opponentFound(game.id, { name: game.host, faction: game.faction });
 		}
 
-		function hostGame() {
-			if (hosting || joining) return;
+		async function hostGame() {
+			if (hosting || joining || starting) return;
 			playSound("menu_buy");
-			const game = { host: ME.name, wins: ME.wins, faction: myFaction, cards: deckSize(myFaction), since: Date.now(), mine: true };
-			hosting = { game: addGame(game), timer: null };
-			list.scrollTop = 0;
-			// Made up: an opponent joins after 7 to 12 seconds.
-			hosting.timer = setTimeout(() => {
-				const name = freeName();
-				removeGame(hosting.game, `Joined by ${name}`);
-				opponentFound({ host: name, faction: pick(FACTION_IDS) });
-			}, between(7000, 12000));
+			hosting = { id: null, game: null, heartbeat: null, stop: null };
 			lobby.classList.add("busy");
 			hostButton.hidden = true;
 			waiting.hidden = false;
-			updateTimes();
+			document.getElementById("waiting-time").textContent = "0:00";
+			let id;
+			try {
+				id = await net.hostGame(playerNow(), myDeckList());
+			} catch (error) {
+				toast(`Couldn't host: ${error.message}`);
+				return backToLobby();
+			}
+			if (!hosting) return net.cancelGame(id).catch(() => {}); // Cancel was clicked while it was being made
+			hosting.id = id;
+			list.scrollTop = 0;
+			// "Still here", every minute: otherwise the game disappears from everyone's list after a while.
+			hosting.heartbeat = setInterval(() => net.stillWaiting(id).catch(console.error), net.HEARTBEAT_MS);
+			// Your own match: when someone joins, it says "playing", with who.
+			hosting.stop = net.watchMatch(id, (match) => {
+				if (!hosting || hosting.id !== id || !match || match.status !== "playing") return;
+				const guest = match.guest;
+				stopHosting();
+				opponentFound(id, { name: guest.nickname, faction: factionOf(guest.deck) });
+			});
+			// The list shows your game as soon as the database has it (onLobby).
+			hosting.game = { since: Date.now() };
+		}
+
+		function stopHosting() {
+			if (!hosting) return;
+			clearInterval(hosting.heartbeat);
+			if (hosting.stop) hosting.stop();
+			hosting = null;
 		}
 
 		function cancelHosting() {
-			if (!hosting) return;
+			if (!hosting || starting) return;
 			playSound("discard");
-			clearTimeout(hosting.timer);
-			removeGame(hosting.game, "Cancelled");
+			const id = hosting.id;
+			stopHosting();
+			if (id) net.cancelGame(id).catch(console.error); // it leaves everyone's list (onLobby says "Cancelled")
 			backToLobby();
 		}
 
 		function backToLobby() {
-			hosting = null;
+			stopHosting();
 			joining = false;
 			lobby.classList.remove("busy");
 			hostButton.hidden = false;
 			waiting.hidden = true;
 		}
 
-		// THE OPPONENT IS FOUND: both players, a countdown, then the match would start.
-		function opponentFound(opponent) {
+		// THE OPPONENT IS FOUND: both players, a countdown, then the match (the game's board, index.html?match=<id>).
+		function opponentFound(id, opponent) {
+			starting = true;
 			playSound("round1_start");
 			fillSide("found-you", ME.name, myFaction);
-			fillSide("found-them", opponent.host, opponent.faction);
+			fillSide("found-them", opponent.name, opponent.faction);
 			const text = document.getElementById("found-text");
 			document.getElementById("found").hidden = false;
 			let left = COUNTDOWN;
@@ -2269,11 +2317,8 @@
 					setTimeout(count, 1000);
 					return;
 				}
-				text.textContent = "(Demo) The match would start here. Back to the lobby...";
-				setTimeout(() => {
-					document.getElementById("found").hidden = true;
-					backToLobby();
-				}, 1800);
+				text.textContent = "Here we go!";
+				location.href = new URL(`${MATCH_PAGE}?match=${encodeURIComponent(id)}`, document.baseURI).href;
 			};
 			count();
 		}
@@ -2282,50 +2327,23 @@
 			const side = document.getElementById(id);
 			side.dataset.faction = faction;
 			side.querySelector("b").textContent = name;
-			side.querySelector("small").textContent = FACTIONS[faction].name;
+			side.querySelector("small").textContent = FACTIONS[faction] ? FACTIONS[faction].name : "Neutral";
 		}
 
 		// ---------- The live games ----------
-		// Every live game is a REAL match of the game's engine (core/game.js), played by the AI on both sides
-		// (core/ai.js). Online, the moves would come from the two players (docs/multiplayer-plan.md: only the moves
-		// travel, and a viewer's screen replays them like the players' screens do).
+		// The matches being played right now (status "playing" in the database). Watch replays one move by move from its
+		// log, with the game's engine, like the players' screens do (docs/multiplayer-plan.md).
 
-		const LIVE_MIN = 3; // the list keeps at least this many live games (made up)
-		const LIVE_MAX = 6;
-
-		// The next move of a match, whoever's it is (the coin, a redraw, a card, a pass, the next round).
-		// null: the match is over.
-		function nextMove(match) {
-			if (match.phase === "coin") return { type: "coin", seat: "p1", call: pick(["heads", "tails"]) };
-			if (match.phase === "redraw") return chooseMove(match, SEATS.find((seat) => match[seat].redrawsLeft > 0));
-			if (match.phase === "play") {
-				const seat = match.choice ? match.choice.seat : match.turn;
-				return chooseMove(match, seat) || { type: "pass", seat: seat };
-			}
-			if (match.phase === "roundEnd") return { type: "nextRound" };
-			return null;
-		}
-
-		// Plays a match forward at once, without showing it: past the coin and the redraws, then `moves` more moves.
-		// false: it ended on the way.
-		function fastForward(match, moves) {
-			while (match.phase === "coin" || match.phase === "redraw") applyAction(match, nextMove(match));
-			for (let i = 0; i < moves; i++) {
-				const move = nextMove(match);
-				if (!move) return false;
-				applyAction(match, move);
-			}
-			if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
-			return match.phase !== "matchEnd";
-		}
-
-		// A new live game between two players ({ name, faction }), already `moves` moves in (0: it just started).
-		function addLiveGame(a, b, moves = 0, secondsAgo = 0) {
-			let match;
-			do {
-				match = newMatch({ p1: { name: a.name, deck: starterDeck(a.faction) }, p2: { name: b.name, deck: starterDeck(b.faction) } });
-			} while (!fastForward(match, moves));
-			const game = { id: nextLiveId++, a, b, match, viewers: between(0, 9), since: Date.now() - secondsAgo * 1000, leaving: false };
+		function addLiveGame(data) {
+			const game = {
+				id: data.id,
+				a: { name: data.host.nickname, faction: factionOf(data.host.deck) },
+				b: { name: data.guest.nickname, faction: factionOf(data.guest.deck) },
+				data,
+				viewers: 0,
+				since: net.ms(data.startedAt) || Date.now(),
+				leaving: false,
+			};
 			game.el = liveRow(game);
 			liveGames.set(game.id, game);
 			document.getElementById("live-list").prepend(game.el);
@@ -2358,13 +2376,21 @@
 			return row;
 		}
 
-		// A live game's row: its round, the rounds each player has won, and how many people watch it.
+		// A live game's row: its round, the rounds each player has won (the host's screen writes the rounds' scores),
+		// and how many people watch it. Your own match (you're one of its players) has no Watch button.
 		function updateLiveRow(game) {
-			const match = game.match;
-			const won = (seat) => match.rounds.filter((round) => round.winner === seat).length;
-			game.el.querySelector(".round").textContent = `Round ${match.round}`;
+			const rounds = game.data.rounds || [];
+			const won = (seat) => rounds.filter((round) => round.winner === seat).length;
+			game.el.querySelector(".round").textContent = `Round ${Math.min(rounds.length + 1, 3)}`;
 			game.el.querySelector(".won").textContent = `${won("p1")} – ${won("p2")}`;
 			game.el.querySelector(".viewers").textContent = `👁 ${game.viewers}`;
+			const mine = (game.data.players || []).includes(ME.uid);
+			const action = game.el.querySelector(".action");
+			if (mine && !action.querySelector(".back-in")) {
+				const back = element("button", "line-button watch back-in", "Back in");
+				back.addEventListener("click", () => (location.href = new URL(`${MATCH_PAGE}?match=${encodeURIComponent(game.id)}`, document.baseURI).href));
+				action.replaceChildren(back);
+			}
 		}
 
 		// A live game leaves the list (it's over).
@@ -2375,33 +2401,10 @@
 			game.el.classList.add("leaving");
 			setTimeout(() => {
 				game.el.remove();
-				liveGames.delete(game.id);
+				if (liveGames.get(game.id) === game) liveGames.delete(game.id);
 				updateList();
 			}, LEAVE_MS);
 			updateList();
-		}
-
-		const winnerText = (game) => (game.match.winner ? `${game.match[game.match.winner].name} won` : "A draw");
-
-		// THE LIVE GAMES MOVE ON (made up): the matches nobody here watches play a few moves now and then, so their
-		// round and score change; a finished one leaves the list; a new one comes in when there are too few.
-		function liveTick() {
-			for (const game of liveGames.values()) {
-				if (game.leaving || (watching && watching.game === game)) continue;
-				for (let i = between(1, 3); i > 0 && game.match.phase !== "matchEnd"; i--) applyAction(game.match, nextMove(game.match));
-				if (game.match.phase === "matchEnd") removeLiveGame(game, `Over · ${winnerText(game)}`);
-				else updateLiveRow(game);
-				if (Math.random() < 0.3) game.viewers = Math.max(0, game.viewers + pick([-1, 1]));
-			}
-			if ([...liveGames.values()].filter((game) => !game.leaving).length < LIVE_MIN) addRandomLiveGame();
-			setTimeout(liveTick, between(4000, 7000));
-		}
-
-		function addRandomLiveGame(secondsAgo = 0) {
-			const a = { name: freeName(), faction: pick(FACTION_IDS) };
-			const b = { name: a.name, faction: pick(FACTION_IDS) };
-			while (b.name === a.name) b.name = freeName();
-			addLiveGame(a, b, between(2, 30), secondsAgo);
 		}
 
 		// The middle panel: the open games, or the live games. The button at the bottom right switches.
@@ -2412,19 +2415,22 @@
 			document.getElementById("watch-label").textContent = view === "live" ? "Back to open games" : "Watch a game";
 			document.getElementById("watch-button").classList.toggle("on", view === "live");
 			updateList();
+			if (view === "live") countViewers();
 		}
 
 		function toggleView() {
-			if (hosting || joining) return;
+			if (hosting || joining || starting) return;
 			playSound("card");
 			showView(view === "live" ? "open" : "live");
 		}
 
 		// ---------- The watch screen ----------
-		// You watch one live game. Its moves come one by one; you see both hands face up (only a viewer can).
-		// The top player is p2, the bottom player p1. Leaving doesn't stop the match: it goes on in the list.
+		// You watch one live game: its match is built from the database (both decks and the seed, like the players'
+		// screens), the moves so far are carried out at once, then each new move is shown as it comes, a little apart.
+		// You see both hands face up (only a viewer can). The top player is p2 (the guest), the bottom player p1 (the
+		// host). Leaving doesn't stop the match.
 
-		const MOVE_GAP_MS = 1300; // between two moves
+		const MOVE_GAP_MS = 1300; // at least this long between two moves on the screen
 		const PICK_MS = 550; // the card a player is about to play rises out of their hand for this long
 		const ROUND_BANNER_MS = 2600; // a round's result stays on the screen this long
 		const PLACES = { top: "p2", bottom: "p1" };
@@ -2456,10 +2462,24 @@
 			}
 		}
 
-		function watchGame(game) {
-			if (hosting || joining || game.leaving) return;
-			watching = { game };
-			game.viewers++;
+		async function watchGame(game) {
+			if (hosting || joining || starting || game.leaving || watching) return;
+			const data = game.data;
+			const gm = await net.gameMasters(data).catch(() => ({ p1: false, p2: false }));
+			let match;
+			try {
+				match = newMatch(
+					{
+						p1: { name: data.host.nickname, deck: data.host.deck, gm: gm.p1 },
+						p2: { name: data.guest.nickname, deck: data.guest.deck, gm: gm.p2 },
+					},
+					data.seed
+				);
+			} catch (error) {
+				return toast(`This match can't be shown: ${error.message}`);
+			}
+			const session = { game, match, queue: [], idle: false, applied: 0, stop: null, started: false };
+			watching = session;
 			playSound("explaining");
 			lobby.hidden = true;
 			watchScreen.hidden = false;
@@ -2467,33 +2487,62 @@
 			document.getElementById("watch-name-b").textContent = game.b.name;
 			document.getElementById("watch-log").replaceChildren();
 			document.getElementById("watch-banner").hidden = true;
-			note(`You're watching. Round ${game.match.round} is being played.`);
-			showWatch();
+			document.getElementById("watch-viewers").textContent = game.viewers;
+			net.here(ME.name, game.id).catch(console.error); // you count as one of its viewers
 			updateTimes();
-			const session = watching;
-			setTimeout(() => watchStep(session), MOVE_GAP_MS);
+
+			session.stop = net.watchMoves(game.id, (moves) => {
+				if (watching !== session) return;
+				if (!session.started) {
+					// The moves so far: carried out at once, without showing them one by one.
+					session.started = true;
+					for (const { move } of moves) {
+						if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
+						applyAction(match, move);
+					}
+					session.applied = moves.length;
+					if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
+					const what = match.phase === "coin" ? "The coin toss is next." : match.phase === "redraw" ? "The players are redrawing." : `Round ${match.round} is being played.`;
+					note(`You're watching. ${what}`);
+					showWatch();
+					if (match.phase === "matchEnd") return matchOver(session);
+					session.idle = true;
+					return;
+				}
+				for (; session.applied < moves.length; session.applied++) session.queue.push(moves[session.applied].move);
+				if (session.idle) {
+					session.idle = false;
+					watchStep(session);
+				}
+			}, (error) => toast(`The connection to this match was lost: ${error.message}`));
 		}
 
 		function leaveWatch() {
 			if (!watching) return;
-			const game = watching.game;
+			const session = watching;
 			watching = null; // the next watchStep sees this and stops
-			game.viewers = Math.max(0, game.viewers - 1);
+			if (session.stop) session.stop();
+			net.here(ME.name).catch(console.error); // not watching anymore
 			playSound("discard");
 			watchScreen.hidden = true;
 			lobby.hidden = false;
-			if (game.match.phase === "matchEnd") removeLiveGame(game, `Over · ${winnerText(game)}`);
-			else updateLiveRow(game);
+			countViewers();
 		}
 
 		const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-		// One move of the watched match. session: the watch it belongs to; once you leave, it stops.
+		// The next move of the watched match, from the log. No move waiting: it rests until one comes.
 		async function watchStep(session) {
 			if (watching !== session) return;
-			const match = session.game.match;
-			const move = nextMove(match);
-			if (!move) return;
+			const match = session.match;
+			const move = session.queue.shift();
+			if (!move) {
+				session.idle = true;
+				return;
+			}
+			// A move refused by the engine is refused on the players' screens too: skip it, like they do.
+			if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
+			if (!isAllowed(match, move)) return watchStep(session);
 
 			// The card about to be played rises out of the hand first, so you can see what's coming.
 			if (move.type === "play") {
@@ -2514,9 +2563,9 @@
 			else if (played && played.type === "unit") playRowSound(played.row);
 			else if (played) playSound("card");
 			if (text) log(text, match[move.seat].faction);
-			if (move.type === "nextRound") note(`Round ${match.round} starts.`);
 			showWatch(before);
 
+			if (match.phase === "matchEnd" && match.rounds.length === roundsBefore) return matchOver(session); // someone gave up
 			// The round is over: its result, then the next round (or the match's result).
 			if (match.rounds.length > roundsBefore) {
 				const round = match.rounds[match.rounds.length - 1];
@@ -2536,9 +2585,10 @@
 		}
 
 		function matchOver(session) {
-			const match = session.game.match;
+			const match = session.match;
 			playSound("round_win");
-			const title = match.winner ? `${match[match.winner].name} wins the match!` : "The match is a draw!";
+			let title = match.winner ? `${match[match.winner].name} wins the match!` : "The match is a draw!";
+			if (match.gaveUp) title = `${match[match.gaveUp].name} gave up: ${match[match.winner].name} wins!`;
 			const rounds = match.rounds.map((round, i) => `Round ${i + 1}: ${round.p1} – ${round.p2}`).join(" · ");
 			const back = element("button", "line-button", "Back to the live games");
 			back.addEventListener("click", leaveWatch);
@@ -2556,16 +2606,22 @@
 		function describe(match, move) {
 			const name = match[move.seat] ? match[move.seat].name : "";
 			if (move.type === "pass") return `${name} passed.`;
+			if (move.type === "giveUp") return `${name} gave up.`;
+			if (move.type === "coin") return `${name} called ${move.call}.`;
+			if (move.type === "redraw") return `${name} swapped a card.`;
+			if (move.type === "keepHand") return `${name} is ready.`;
 			if (move.type === "play") {
 				const card = match[move.seat].hand.find((c) => c.uid === move.uid);
+				if (!card) return "";
 				if (card.type !== "unit") return `${name} played ${card.name}.`;
 				return `${name} played ${card.name} (${card.power}) on the ${(move.row || card.row)} row.`;
 			}
 			if (move.type === "choose") {
 				const choice = match.choice;
-				const card = match[choice.seat][choice.from].find((c) => c.uid === move.uid);
-				return `${name} brought back ${card.name}.`;
+				const card = choice && match[choice.seat][choice.from].find((c) => c.uid === move.uid);
+				return card ? `${name} brought back ${card.name}.` : "";
 			}
+			if (move.type === "gm") return `${name} used a Game Master power.`;
 			return "";
 		}
 
@@ -2587,8 +2643,7 @@
 		// Draws the watched match: both players, their rows, their hands (face up), the weather.
 		// before: the uids on the board before the last move; the new ones land with a little animation.
 		function showWatch(before = null) {
-			const game = watching.game;
-			const match = game.match;
+			const match = watching.match;
 			for (const [place, seat] of Object.entries(PLACES)) {
 				const player = match[seat];
 				for (const row of ROWS) {
@@ -2618,12 +2673,11 @@
 			const roundBox = document.getElementById("watch-round");
 			const lines = match.rounds.map((round, i) => element("div", "", `Round ${i + 1}: ${round.p1} – ${round.p2} · ${round.winner ? match[round.winner].name : "draw"}`));
 			roundBox.replaceChildren(element("b", "", `Round ${Math.min(match.round, 3)}`), ...lines);
-			document.getElementById("watch-viewers").textContent = game.viewers;
 		}
 
 		// A player's box: name and faction, leader, total, lives (gems), deck, and whether they play or passed.
 		function showProfile(place, seat) {
-			const match = watching.game.match;
+			const match = watching.match;
 			const player = match[seat];
 			const box = document.getElementById(`wp-${place}`);
 			box.dataset.faction = player.faction;
@@ -2635,7 +2689,7 @@
 			const avatar = element("span", "avatar", player.name[0]);
 			const text = element("span", "");
 			const faction = element("small", "");
-			faction.append(element("span", "faction-pennant"), FACTIONS[player.faction].name);
+			faction.append(element("span", "faction-pennant"), FACTIONS[player.faction] ? FACTIONS[player.faction].name : "Neutral");
 			text.append(element("b", "", player.name), faction);
 			who.append(avatar, text);
 
@@ -2657,7 +2711,7 @@
 			lobby.dataset.faction = myFaction;
 			document.getElementById("my-deck-name").textContent = `${FACTIONS[myFaction].name} deck`;
 			document.getElementById("my-deck-size").textContent = `${stats.total} cards · ${stats.units} units · ${stats.specials} specials`;
-			document.getElementById("me-avatar").textContent = ME.name[0];
+			document.getElementById("me-avatar").textContent = ME.name[0] || "";
 		}
 
 		// ---------- The deck screen ----------
@@ -2672,7 +2726,7 @@
 		let drafts = null; // faction -> { leader, cards }: the decks being edited, until Save or Cancel
 
 		function openDecks() {
-			if (hosting || joining) return;
+			if (hosting || joining || starting) return;
 			chosen = myFaction;
 			drafts = structuredClone(savedDecks);
 			playSound("explaining");
@@ -2705,6 +2759,7 @@
 			savedDecks = drafts;
 			drafts = null;
 			myFaction = chosen;
+			keepDecks();
 			showMyDeck();
 			playSound("menu_buy");
 			const box = document.getElementById("my-deck");
@@ -2829,14 +2884,22 @@
 			return el;
 		}
 
-		// ---------- The leaderboard ----------
+		// ---------- The leaderboard, your record, the counts ----------
 
-		function showLeaders() {
-			const rows = LEADERS.map(([name, wins, losses], i) => leaderRow(i + 1, name, wins, losses));
-			rows.push(element("li", "leaders-gap", "···"));
-			const you = leaderRow(ME.rank, `${ME.name} (you)`, ME.wins, ME.losses);
-			you.classList.add("you");
-			rows.push(you);
+		// The top 10 from the database (most wins), then "···" and your place, unless you're in the top 10 already.
+		function showLeaders(top = []) {
+			const rows = top.map((player, i) => {
+				const you = player.uid === ME.uid;
+				const row = leaderRow(i + 1, you ? `${player.nickname} (you)` : player.nickname, player.wins || 0, player.losses || 0);
+				if (you) row.classList.add("you");
+				return row;
+			});
+			if (ME.uid && !top.some((player) => player.uid === ME.uid)) {
+				if (top.length > 0) rows.push(element("li", "leaders-gap", "···"));
+				const you = leaderRow(ME.rank, `${ME.name} (you)`, ME.wins, ME.losses);
+				you.classList.add("you");
+				rows.push(you);
+			}
 			document.getElementById("leaders-list").replaceChildren(...rows);
 
 			document.getElementById("me-name").textContent = ME.name;
@@ -2853,6 +2916,38 @@
 			return row;
 		}
 
+		// Asks the database again (every REFRESH_MS): your record and place, the top 10, how many players are online.
+		async function refresh() {
+			try {
+				const [mine, top, online] = await Promise.all([accounts.loadPlayer(ME.uid), net.topPlayers(10), net.playersOnline()]);
+				if (mine) {
+					ME.wins = mine.wins || 0;
+					ME.losses = mine.losses || 0;
+				}
+				ME.rank = await net.rankOf(ME.wins);
+				showLeaders(top);
+				document.getElementById("online-count").textContent = Math.max(online, 1); // you're online, at least
+			} catch (error) {
+				console.error("The leaderboard couldn't be loaded:", error);
+			}
+			countViewers();
+		}
+
+		// How many people watch each live game (only while the live games are on show: each count is a read).
+		async function countViewers() {
+			if (view !== "live" || !net) return;
+			for (const game of liveGames.values()) {
+				if (game.leaving) continue;
+				net.viewersOf(game.id).then((n) => {
+					game.viewers = n;
+					updateLiveRow(game);
+				}).catch(() => {});
+			}
+		}
+
+		// You, as the database knows you, for hosting and joining.
+		const playerNow = () => ({ uid: ME.uid, nickname: ME.name, wins: ME.wins });
+
 		// ---------- Start ----------
 
 		hostButton.addEventListener("click", hostGame);
@@ -2861,16 +2956,11 @@
 		document.getElementById("decks-back").addEventListener("click", () => closeDecks(false));
 		document.getElementById("decks-cancel").addEventListener("click", () => closeDecks(false));
 		document.getElementById("save-deck").addEventListener("click", () => closeDecks(true));
-		// Back to the game (index.html), which opens on its title screen. Once the lobby is a screen of index.html, this
-		// becomes showMenu() and fullscreen stays on.
-		document.getElementById("lobby-back").addEventListener("click", () => (location.href = new URL("index.html", document.baseURI).href));
-		document.getElementById("demo-empty").addEventListener("click", () => {
-			paused = true;
-			for (const game of games.values()) if (!game.mine) removeGame(game, `Joined by ${freeName()}`);
-		});
-		document.getElementById("demo-live").addEventListener("click", () => {
-			paused = false;
-			while ([...games.values()].filter((game) => !game.mine && !game.leaving).length < 5) addOtherGame(between(5, 90));
+		// Back to the game's main menu (index.html?menu: the menu at once, not "Click to start"). Once the lobby is a
+		// screen of index.html, this becomes showMenu() and fullscreen stays on.
+		document.getElementById("lobby-back").addEventListener("click", () => {
+			cancelHosting();
+			toMenu();
 		});
 		document.getElementById("watch-button").addEventListener("click", toggleView);
 		document.getElementById("watch-back").addEventListener("click", leaveWatch);
@@ -2891,19 +2981,28 @@
 				if (event.key === "Escape") closeDecks(false);
 				return;
 			}
-			if (!document.getElementById("found").hidden) return;
+			if (!document.getElementById("found").hidden || !document.getElementById("auth-gate").hidden) return;
 			if (event.key === "h" || event.key === "H") hostGame();
 			if (event.key === "w" || event.key === "W") toggleView();
 			if (event.key === "Escape") cancelHosting();
 		});
 		document.addEventListener("contextmenu", (event) => event.preventDefault());
 
+		// Leaving the page (closing the tab, Back): your waiting game is cancelled, and you're no longer online.
+		// (The browser may not finish these on the way out; then the game disappears from the lists after a while.)
+		window.addEventListener("pagehide", () => {
+			if (!net || starting) return;
+			if (hosting && hosting.id) net.cancelGame(hosting.id).catch(() => {});
+			net.gone().catch(() => {});
+		});
+
 		// ---------- Who's signed in (Firebase, js/net/accounts.js) ----------
 		// The lobby is only for a signed-in player. Firebase remembers the sign-in from the menu, so it usually answers
 		// "yes, it's DuneWalker" within a second. Nobody signed in, or no internet: the gate says so and sends you back
-		// to the menu (index.html), where Sign in is.
-		const toMenu = () => (location.href = new URL("index.html", document.baseURI).href);
-		let accounts = null;
+		// to the menu (index.html?menu: straight to the menu, where Sign in is). Then the lists, the leaderboard and the
+		// counts start.
+		const toMenu = () => (location.href = new URL("index.html?menu", document.baseURI).href);
+		let live = false; // the lists are listening to the database
 
 		async function signInGate() {
 			const gate = document.getElementById("auth-gate");
@@ -2911,47 +3010,53 @@
 				document.getElementById("auth-gate-title").textContent = title;
 				document.getElementById("auth-gate-text").textContent = text;
 				document.getElementById("auth-gate-button").hidden = false;
+				gate.hidden = false;
 			};
 			try {
-				accounts = await import("./js/net/accounts.js");
+				[accounts, net] = await Promise.all([import("./js/net/accounts.js"), import("./js/net/online.js")]);
 			} catch {
 				return stop("No connection", "Online play needs the internet (Firebase couldn't be reached).");
 			}
 			accounts.onPlayerChange((player) => {
 				if (!player) return stop("Sign in first", "Multiplayer needs an account: go back to the menu and click Multiplayer.");
+				if (live) return; // (Firebase answers again after a token refresh: everything is running already)
+				live = true;
+				ME.uid = player.uid;
 				ME.name = player.nickname;
-				ME.wins = player.wins;
-				ME.losses = player.losses;
-				// Your place among the made-up leaders (the real leaderboard comes with the players' data).
-				ME.rank = LEADERS.filter(([, wins]) => wins > ME.wins).length + 1;
+				ME.wins = player.wins || 0;
+				ME.losses = player.losses || 0;
 				showMyDeck();
 				showLeaders();
 				gate.hidden = true;
+				startLobby();
 			});
+		}
+
+		function startLobby() {
+			net.watchLobby(onLobby, (error) => toast(`The lobby lost its connection: ${error.message}`));
+			net.here(ME.name).catch(console.error);
+			setInterval(() => net.here(ME.name, watching ? watching.game.id : null).catch(console.error), net.HEARTBEAT_MS);
+			refresh();
+			setInterval(refresh, REFRESH_MS);
 		}
 
 		document.getElementById("auth-gate-button").addEventListener("click", toMenu);
 		document.getElementById("sign-out").addEventListener("click", async () => {
+			// Your waiting game is deleted BEFORE signing out: once signed out, the database refuses to delete it,
+			// and it would stay in everyone's open games for a few minutes.
+			const waitingId = hosting && !starting ? hosting.id : null;
+			cancelHosting();
+			if (net && waitingId) await net.cancelGame(waitingId).catch(() => {});
+			if (net) await net.gone().catch(() => {});
 			if (accounts) await accounts.signOut();
 			toMenu();
 		});
 
 		showMyDeck();
-		showLeaders();
 		buildBoard();
-		for (const secondsAgo of [150, 95, 64, 31, 8]) addOtherGame(secondsAgo);
-		for (const secondsAgo of [840, 520, 260, 90]) addRandomLiveGame(secondsAgo);
 		showView("open");
 		signInGate();
-		setTimeout(liveTick, 5000);
-		setInterval(() => {
-			updateTimes();
-			if (Math.random() < 0.15) {
-				const count = document.getElementById("online-count");
-				count.textContent = Math.min(31, Math.max(18, Number(count.textContent) + pick([-1, 1])));
-			}
-		}, 500);
-		setTimeout(liveStep, 4000);
+		setInterval(updateTimes, 500);
 	</script>
 </body>
 </html>

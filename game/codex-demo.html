@@ -13,24 +13,33 @@
 	  script at the bottom). They exist only in this file and are marked "sample" on the page.
 	  When the layout is decided, the real codex becomes a screen in index.html (css/codex.css, js/ui/codex.js),
 	  and this file can be deleted.
+	  2026-11-24: darker look, the Assyrian palace hall as the background (assets/backgrounds/codex_palace_hall.jpg),
+	  and every card's STORY in the right panel: who it is, which mythology, the tale, a "did you know". The stories
+	  are in js/core/lore.js, one block per card id.
 	-->
 	<link rel="stylesheet" href="css/style.css">
 	<link rel="stylesheet" href="css/card.css">
 	<link rel="stylesheet" href="css/factions.css">
+	<!-- The ♫ and speaker buttons (music and sound effects on/off), the same as in the game, top right (#codex-sound). -->
+	<link rel="stylesheet" href="css/sound.css">
 	<style>
 		/* THE SCREEN: 3 columns under a top bar. data-faction on #codex gives the whole screen that faction's
 		   colors (--f-main, --f-dark, --f-light: css/factions.css). */
 		#codex {
 			display: grid;
-			grid-template-columns: calc(330 * var(--px)) minmax(0, 1fr) calc(400 * var(--px));
+			grid-template-columns: calc(330 * var(--px)) minmax(0, 1fr) calc(440 * var(--px));
 			grid-template-rows: auto minmax(0, 1fr) auto;
 			gap: calc(20 * var(--px)) calc(26 * var(--px));
 			padding: calc(24 * var(--px)) calc(56 * var(--px)) calc(14 * var(--px));
+			/* THE BACKGROUND, 4 layers, top one first: a faint glow of the faction's color at the top, a dark edge all
+			   around (vignette), a dark veil over the picture, then the picture itself: an Assyrian palace hall.
+			   TO MAKE IT DARKER OR LIGHTER: change 0.72 in the veil line (1 = black, 0 = the picture as it is). */
 			background:
-				radial-gradient(ellipse at 50% -12%, color-mix(in srgb, var(--f-main) 55%, transparent), transparent 58%),
-				linear-gradient(rgba(6, 6, 8, 0.88), rgba(6, 6, 8, 0.88)),
-				url("assets/board/boardvd.jpg") center / cover no-repeat;
-			color: #dedede;
+				radial-gradient(ellipse at 50% -15%, color-mix(in srgb, var(--f-main) 22%, transparent), transparent 55%),
+				radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.8) 100%),
+				linear-gradient(rgba(5, 4, 3, 0.72), rgba(5, 4, 3, 0.72)),
+				url("assets/backgrounds/codex_palace_hall.jpg") center / cover no-repeat;
+			color: #d2c7b4;
 		}
 
 		/* Buttons use the game's font, not the browser's. (:where() keeps this rule weak, so each button's own
@@ -86,9 +95,9 @@
 			width: calc(46 * var(--px));
 			height: calc(70 * var(--px));
 			padding: 0;
-			border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.5);
+			border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.45);
 			border-radius: calc(8 * var(--px));
-			background: rgba(10, 8, 6, 0.7);
+			background: rgba(4, 3, 2, 0.8);
 			color: var(--color-sand);
 			font-size: calc(40 * var(--px));
 			line-height: 1;
@@ -96,7 +105,7 @@
 
 		.codex-arrow:hover,
 		#codex-faction:hover {
-			box-shadow: 0 0 calc(14 * var(--px)) color-mix(in srgb, var(--f-light) 70%, transparent);
+			box-shadow: 0 0 calc(14 * var(--px)) color-mix(in srgb, var(--f-light) 35%, transparent);
 		}
 
 		#codex-faction {
@@ -105,10 +114,10 @@
 			gap: calc(18 * var(--px));
 			min-width: calc(440 * var(--px));
 			padding: calc(8 * var(--px)) calc(28 * var(--px)) calc(8 * var(--px)) calc(18 * var(--px));
-			border: calc(2 * var(--px)) solid #c9a45c;
+			border: calc(2 * var(--px)) solid #8a6a35;
 			border-radius: calc(12 * var(--px));
-			background: linear-gradient(to right, color-mix(in srgb, var(--f-dark) 88%, #000), color-mix(in srgb, var(--f-main) 62%, #000));
-			color: #fff1cf;
+			background: linear-gradient(to right, color-mix(in srgb, var(--f-dark) 55%, #000), color-mix(in srgb, var(--f-main) 28%, #000));
+			color: #f0e2c0;
 			text-align: left;
 		}
 
@@ -127,7 +136,7 @@
 			margin-top: calc(2 * var(--px));
 			font-size: calc(16 * var(--px));
 			letter-spacing: calc(1 * var(--px));
-			color: var(--f-light);
+			color: color-mix(in srgb, var(--f-light) 70%, #8a7a60);
 		}
 
 		/* The menu: every faction as a pennant with its name. */
@@ -142,7 +151,7 @@
 			padding: calc(14 * var(--px));
 			border: calc(1.5 * var(--px)) solid #c9a45c;
 			border-radius: calc(12 * var(--px));
-			background: rgba(12, 10, 8, 0.97);
+			background: rgba(6, 5, 4, 0.98);
 			box-shadow: 0 calc(12 * var(--px)) calc(40 * var(--px)) rgba(0, 0, 0, 0.85);
 		}
 
@@ -167,13 +176,24 @@
 
 		.codex-menu-item:hover,
 		.codex-menu-item.current {
-			border-color: var(--f-light);
-			background: color-mix(in srgb, var(--f-main) 32%, transparent);
+			border-color: #8a6a35;
+			background: color-mix(in srgb, var(--f-main) 20%, transparent);
+		}
+
+		/* The right end of the top bar: the tabs, then the ♫ and speaker buttons (css/sound.css). */
+		#codex-right {
+			justify-self: end;
+			display: flex;
+			align-items: center;
+			gap: calc(26 * var(--px));
+		}
+
+		#codex-sound {
+			--sound-size: 42;
 		}
 
 		/* The tabs: what the middle of the screen shows. */
 		#codex-tabs {
-			justify-self: end;
 			display: flex;
 			gap: calc(4 * var(--px));
 		}
@@ -183,7 +203,7 @@
 			border: 0;
 			border-bottom: calc(3 * var(--px)) solid transparent;
 			background: none;
-			color: #959595;
+			color: #857a68;
 			font-size: calc(24 * var(--px));
 		}
 
@@ -192,8 +212,8 @@
 		}
 
 		#codex-tabs button.active {
-			color: #fff1cf;
-			border-bottom-color: var(--f-light);
+			color: #f0e2c0;
+			border-bottom-color: #b08a4a;
 		}
 
 		/* ---------- The three panels ---------- */
@@ -201,27 +221,30 @@
 			min-height: 0;
 			padding: calc(20 * var(--px));
 			overflow-y: auto;
-			border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.35);
+			border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.28);
 			border-radius: calc(12 * var(--px));
-			background: rgba(10, 9, 8, 0.74);
+			/* Dark, a little see-through, and the picture behind it blurred, so the text stays easy to read. */
+			background: linear-gradient(rgba(10, 8, 6, 0.8), rgba(4, 3, 2, 0.86));
+			backdrop-filter: blur(calc(6 * var(--px)));
+			box-shadow: inset 0 0 calc(30 * var(--px)) rgba(0, 0, 0, 0.6), 0 calc(8 * var(--px)) calc(30 * var(--px)) rgba(0, 0, 0, 0.6);
 			scrollbar-width: thin;
-			scrollbar-color: #4a4a4a transparent;
+			scrollbar-color: #4a3d2a transparent;
 		}
 
 		.codex-panel p {
 			margin: 0 0 calc(12 * var(--px));
 			font-size: calc(18 * var(--px));
 			line-height: 1.45;
-			color: #c8bba5;
+			color: #bcae96;
 		}
 
-		/* A small heading over a piece of text, in the faction's light color. */
+		/* A small heading over a piece of text, in old gold. */
 		.codex-label {
-			margin: calc(16 * var(--px)) 0 calc(6 * var(--px));
+			margin: calc(18 * var(--px)) 0 calc(6 * var(--px));
 			font-size: calc(15 * var(--px));
 			letter-spacing: calc(2 * var(--px));
 			text-transform: uppercase;
-			color: var(--f-light);
+			color: #b08a4a;
 		}
 
 		/* A note that a text is only a placeholder. */
@@ -243,7 +266,7 @@
 			margin: calc(12 * var(--px)) 0 0;
 			font-size: calc(32 * var(--px));
 			font-weight: normal;
-			color: #fff1cf;
+			color: #f0e2c0;
 		}
 
 		#codex-about .codex-label,
@@ -268,7 +291,7 @@
 
 		.codex-facts dd {
 			margin: 0;
-			color: #fff1cf;
+			color: #e6d6b4;
 			text-align: right;
 		}
 
@@ -282,17 +305,17 @@
 
 		.codex-chip {
 			padding: calc(5 * var(--px)) calc(16 * var(--px));
-			border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.4);
+			border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.35);
 			border-radius: calc(999 * var(--px));
-			background: none;
-			color: #c8bba5;
+			background: rgba(0, 0, 0, 0.35);
+			color: #a89a82;
 			font-size: calc(18 * var(--px));
 		}
 
 		.codex-chip.active {
-			border-color: var(--f-light);
-			background: color-mix(in srgb, var(--f-main) 38%, transparent);
-			color: #fff1cf;
+			border-color: #b08a4a;
+			background: color-mix(in srgb, var(--f-main) 22%, #000);
+			color: #f0e2c0;
 		}
 
 		#codex-grid {
@@ -307,7 +330,7 @@
 			grid-column: 1 / -1;
 			margin: calc(4 * var(--px)) 0 0;
 			padding-bottom: calc(6 * var(--px));
-			border-bottom: calc(1 * var(--px)) solid rgba(201, 164, 92, 0.25);
+			border-bottom: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.2);
 			font-size: calc(18 * var(--px));
 			font-weight: normal;
 			letter-spacing: calc(2 * var(--px));
@@ -324,6 +347,7 @@
 
 		#codex-grid .card:hover {
 			transform: translateY(calc(-5 * var(--px)));
+			box-shadow: 0 calc(8 * var(--px)) calc(18 * var(--px)) rgba(0, 0, 0, 0.8);
 		}
 
 		#codex-grid .card.selected {
@@ -377,9 +401,9 @@
 
 		.codex-ability {
 			padding: calc(14 * var(--px)) calc(18 * var(--px));
-			border-left: calc(4 * var(--px)) solid var(--f-light);
+			border-left: calc(4 * var(--px)) solid #8a6a35;
 			border-radius: calc(6 * var(--px));
-			background: rgba(255, 255, 255, 0.04);
+			background: rgba(0, 0, 0, 0.35);
 		}
 
 		.codex-ability h3,
@@ -403,14 +427,82 @@
 			max-width: calc(980 * var(--px));
 		}
 
-		/* RIGHT: the card you clicked, big, with everything about it. */
+		/* RIGHT: the card you clicked, with its story under it. The card is a bit smaller than the "big" card, so
+		   more of the story fits without scrolling. */
 		#codex-detail .card {
+			--card-w: 220;
+			--card-h: 314;
 			margin: 0 auto calc(16 * var(--px));
+			box-shadow: 0 calc(10 * var(--px)) calc(30 * var(--px)) rgba(0, 0, 0, 0.85);
+		}
+
+		#codex-detail {
+			text-align: left;
+		}
+
+		/* Where the story comes from (the mythology or the book), as a small tag under the name. */
+		.codex-from {
+			display: block;
+			width: fit-content;
+			margin: calc(10 * var(--px)) 0 calc(14 * var(--px));
+			padding: calc(4 * var(--px)) calc(12 * var(--px));
+			border: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.45);
+			border-radius: calc(999 * var(--px));
+			background: rgba(0, 0, 0, 0.45);
+			font-size: calc(15 * var(--px));
+			letter-spacing: calc(0.5 * var(--px));
+			color: #cfae6e;
+		}
+
+		/* "Who is this?": one line, a little bigger. */
+		.codex-who-is {
+			font-size: calc(19 * var(--px)) !important;
+			color: #e6d6b4 !important;
+		}
+
+		/* The story itself: an old-paper feel, with a big first letter. */
+		.codex-story-text::first-letter {
+			float: left;
+			margin: calc(4 * var(--px)) calc(8 * var(--px)) 0 0;
+			font-size: calc(46 * var(--px));
+			line-height: 0.8;
+			color: #b08a4a;
+		}
+
+		/* "Did you know?": a box, so the fact stands out. */
+		.codex-fact {
+			margin: calc(16 * var(--px)) 0 0;
+			padding: calc(12 * var(--px)) calc(16 * var(--px));
+			border: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.35);
+			border-radius: calc(8 * var(--px));
+			background: rgba(40, 28, 12, 0.45);
+		}
+
+		.codex-fact .codex-label {
+			margin-top: 0;
+		}
+
+		.codex-fact p:last-child,
+		.codex-source {
+			margin-bottom: 0 !important;
+		}
+
+		.codex-source {
+			font-size: calc(15 * var(--px)) !important;
+			font-style: italic;
+			color: #8f826c !important;
+		}
+
+		/* The line between the story and the game part (ability, copies). */
+		.codex-divider {
+			height: calc(1 * var(--px));
+			margin: calc(22 * var(--px)) 0 calc(4 * var(--px));
+			background: linear-gradient(to right, transparent, rgba(176, 138, 74, 0.5), transparent);
 		}
 
 		#codex-detail h2 {
 			margin: 0;
-			font-size: calc(30 * var(--px));
+			font-size: calc(32 * var(--px));
 			font-weight: normal;
 			color: var(--color-sand);
 		}
@@ -423,12 +515,10 @@
 		}
 
 		#codex-detail blockquote {
-			margin: calc(14 * var(--px)) 0 0;
-			padding-left: calc(14 * var(--px));
-			border-left: calc(3 * var(--px)) solid rgba(201, 164, 92, 0.5);
-			font-size: calc(18 * var(--px));
+			margin: calc(6 * var(--px)) 0 0;
+			font-size: calc(17 * var(--px));
 			font-style: italic;
-			color: #e8dcc0;
+			color: #a89a82;
 		}
 
 		/* ---------- The line at the bottom ---------- */
@@ -437,7 +527,7 @@
 			display: flex;
 			justify-content: space-between;
 			font-size: calc(16 * var(--px));
-			color: #777;
+			color: #6e6454;
 		}
 
 		#codex-hint b {
@@ -471,11 +561,14 @@
 					<div id="codex-menu" hidden></div>
 				</div>
 
-				<nav id="codex-tabs">
-					<button data-tab="cards">Cards</button>
-					<button data-tab="abilities">Abilities</button>
-					<button data-tab="story">Story</button>
-				</nav>
+				<div id="codex-right">
+					<nav id="codex-tabs">
+						<button data-tab="cards">Cards</button>
+						<button data-tab="abilities">Abilities</button>
+						<button data-tab="story">Story</button>
+					</nav>
+					<div class="sound-toggles" id="codex-sound"></div>
+				</div>
 			</header>
 
 			<!-- LEFT: the faction: its pennant, its perk, what it's about, some numbers. -->
@@ -488,7 +581,7 @@
 			<aside id="codex-detail" class="codex-panel"></aside>
 
 			<footer id="codex-hint">
-				<span>← → another faction · click a card to read about it</span>
+				<span>← → another faction · click a card to read its story</span>
 				<span><b>Layout demo.</b> Cards marked "sample" and the grey italic texts are placeholders.</span>
 			</footer>
 		</section>
@@ -501,6 +594,12 @@
 		import { ABILITIES } from "./js/core/abilities.js";
 		import { FACTIONS } from "./js/core/factions.js";
 		import { createCardElement } from "./js/ui/card-factory.js";
+		import { LORE } from "./js/core/lore.js"; // every card's story: who, which mythology, the tale
+		// The ♫ and speaker buttons (the same as in the game), and the codex's own music (the "codex" list in audio.js).
+		import { setupSoundSettings } from "./js/ui/sound-settings.js";
+		import { playMusic } from "./js/ui/audio.js";
+		setupSoundSettings();
+		playMusic("codex");
 
 		// What the faction switch goes through: the game's factions, then the neutral cards.
 		const INFO = {
@@ -548,8 +647,10 @@
 		];
 		const ALL = {}; // every card the demo shows, by id: the real ones, then the samples
 		for (const [id, card] of Object.entries(CARDS)) ALL[id] = { ...card, id: id, uid: id };
-		SAMPLES.forEach(([name, faction, type, row, power, ability, count, quote], i) => {
-			const id = `sample${i}`;
+		SAMPLES.forEach(([name, faction, type, row, power, ability, count, quote]) => {
+			// Its id comes from its name ("Lamassu Guardian" -> "lamassu_guardian"), so lore.js can hold its story,
+			// and the real card gets the same story when you make it with this id.
+			const id = name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "_");
 			ALL[id] = { name, faction, type, row, power, ability, group: "", image: "", count, quote, id: id, uid: id, sample: true };
 		});
 
@@ -748,18 +849,42 @@
 			if (card.type === "leader") meta = "Leader · one per deck";
 			if (card.type === "special") meta = "Special card";
 			const ability = ABILITIES[card.ability];
-			const parts = [
-				big,
-				make("p", "codex-meta", meta),
-				make("h2", "", card.name),
-				make("p", "codex-label", ability ? `Ability: ${ability.name}` : "Ability"),
-				make("p", "", ability ? ability.description : "None: this card simply adds its power to its row."),
+			const lore = LORE[card.id]; // its story, from js/core/lore.js (or nothing yet)
+
+			// First the card, its name and its quote.
+			const parts = [big, make("p", "codex-meta", meta), make("h2", "", card.name)];
+			if (card.quote) parts.push(make("blockquote", "", `"${card.quote}"`));
+
+			// THE STORY: the main part of the codex.
+			if (lore) {
+				const fact = make("div", "codex-fact");
+				fact.append(make("p", "codex-label", "Did you know?"), make("p", "", lore.fact));
+				parts.push(
+					make("span", "codex-from", lore.from),
+					make("p", "codex-label", "Who is this?"),
+					make("p", "codex-who-is", lore.who),
+					make("p", "codex-label", "The story"),
+					make("p", "codex-story-text", lore.story),
+					fact,
+					make("p", "codex-label", "Read more"),
+					make("p", "codex-source", lore.source),
+				);
+			} else {
+				parts.push(
+					make("p", "codex-label", "The story"),
+					make("p", "codex-sample", "No story written yet. Add one in js/core/lore.js, under this card's id."),
+				);
+			}
+
+			// THE GAME PART: what the card does in a match.
+			parts.push(
+				make("div", "codex-divider"),
+				make("p", "codex-label", ability ? `In the game · ${ability.name}` : "In the game"),
+				make("p", "", ability ? ability.description : "No ability: this card simply adds its power to its row."),
 				make("p", "codex-label", "In your collection"),
 				make("p", "", card.type === "leader" ? "Leader: always yours to choose." : `${card.count} ${card.count === 1 ? "copy" : "copies"}`),
-				make("p", "codex-label", "About"),
-				make("p", "codex-sample", card.sample ? "A sample card, only in this demo." : "The card's story goes here: who or what it is, in two or three lines."),
-			];
-			if (card.quote) parts.push(make("blockquote", "", `"${card.quote}"`));
+			);
+			if (card.sample) parts.push(make("p", "codex-sample", "A sample card, only in this demo."));
 			detail.replaceChildren(...parts);
 			detail.scrollTop = 0;
 		}
@@ -789,6 +914,11 @@
 			menu.append(item);
 		}
 
+		// Back to the game's main menu: index.html?menu opens the menu at once (not "Click to start"). (This button had
+		// no click at all before 2026-11-24.)
+		document.getElementById("codex-back").addEventListener("click", () => {
+			location.href = new URL("index.html?menu", document.baseURI).href;
+		});
 		document.getElementById("codex-prev").addEventListener("click", () => step(-1));
 		document.getElementById("codex-next").addEventListener("click", () => step(1));
 		document.getElementById("codex-faction").addEventListener("click", (event) => {

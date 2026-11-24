@@ -1,0 +1,104 @@
+/* THE MUSIC AND SOUND BUTTONS (js/ui/sound-settings.js fills every <div class="sound-toggles">).
+   The icons are the reference's (its ♫, in gold) and a speaker drawn to match. Each one sits on a MEDALLION: a dark
+   round plate with a gold rim and a thin outer ring, like the round score badges on the board. A small gold gem
+   sits between the two. Off: the medallion dims and a red slash crosses it (the reference only faded its ♫).
+   Each page places the box itself (its own CSS), so the buttons are part of that page's layout. Their size:
+   --sound-size on the box, in design pixels (46 if left out). */
+
+.sound-toggles {
+	display: inline-flex;
+	align-items: center;
+	gap: calc(12 * var(--px));
+}
+
+/* The gem between the two medallions (the menu buttons have the same kind). */
+.sound-gem {
+	width: calc(7 * var(--px));
+	height: calc(7 * var(--px));
+	background: linear-gradient(135deg, #fff1c6, #c9a45c 55%, #7a5a26);
+	box-shadow: 0 0 calc(6 * var(--px)) rgba(240, 201, 106, 0.6);
+	transform: rotate(45deg);
+}
+
+.sound-toggle {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: calc(var(--sound-size, 46) * var(--px));
+	height: calc(var(--sound-size, 46) * var(--px));
+	padding: 0;
+	border: calc(2 * var(--px)) solid #b8914f;
+	border-radius: 50%;
+	/* A soft light at the top of the plate, on a dark bronze disc. */
+	background:
+		radial-gradient(circle at 50% 22%, rgba(255, 220, 150, 0.22), transparent 55%),
+		radial-gradient(circle at 50% 60%, #2a1c0d, #0b0705 78%);
+	box-shadow:
+		0 0 0 calc(3 * var(--px)) rgba(10, 7, 4, 0.9), /* a dark gap */
+		0 0 0 calc(4.5 * var(--px)) rgba(201, 164, 92, 0.5), /* the thin outer ring */
+		inset 0 0 calc(10 * var(--px)) rgba(0, 0, 0, 0.9),
+		0 calc(4 * var(--px)) calc(12 * var(--px)) rgba(0, 0, 0, 0.7);
+	color: #f0c96a;
+	font-family: "Segoe UI Symbol", "Palatino Linotype", serif;
+	font-size: calc(var(--sound-size, 46) * 0.55 * var(--px));
+	line-height: 1;
+	text-shadow: 0 0 calc(8 * var(--px)) rgba(240, 201, 106, 0.6);
+	cursor: pointer;
+	transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s, color 0.2s, filter 0.2s;
+}
+
+/* The ♫ sits a little high in its font: down to the middle. */
+.sound-toggle[data-audio="music"] {
+	padding-top: calc(var(--sound-size, 46) * 0.06 * var(--px));
+}
+
+.sound-toggle svg {
+	width: 56%;
+	height: 56%;
+	filter: drop-shadow(0 0 calc(4 * var(--px)) rgba(240, 201, 106, 0.55));
+}
+
+/* Under the mouse: the rim lights up, the medallion lifts a little and glows. */
+.sound-toggle:hover {
+	transform: translateY(calc(-2 * var(--px)));
+	border-color: #f3d48a;
+	color: #fff1c6;
+	box-shadow:
+		0 0 0 calc(3 * var(--px)) rgba(10, 7, 4, 0.9),
+		0 0 0 calc(4.5 * var(--px)) rgba(240, 201, 106, 0.85),
+		inset 0 0 calc(10 * var(--px)) rgba(0, 0, 0, 0.9),
+		0 0 calc(18 * var(--px)) rgba(240, 201, 106, 0.55);
+}
+
+.sound-toggle:active {
+	transform: translateY(0) scale(0.95);
+}
+
+/* OFF: a dimmer medallion, a grey-gold icon, and a red slash across it. */
+.sound-toggle.off {
+	border-color: #6e5a36;
+	color: #8a7650;
+	text-shadow: none;
+	filter: saturate(0.6) brightness(0.85);
+}
+
+.sound-toggle.off svg {
+	filter: none;
+}
+
+.sound-toggle.off::after {
+	content: "";
+	position: absolute;
+	left: 16%;
+	right: 16%;
+	top: calc(50% - 1.5 * var(--px));
+	height: calc(3 * var(--px));
+	border-radius: calc(2 * var(--px));
+	background: #c4553a;
+	box-shadow: 0 0 0 calc(1.5 * var(--px)) rgba(10, 7, 4, 0.9), 0 0 calc(8 * var(--px)) rgba(196, 85, 58, 0.7);
+	transform: rotate(-45deg);
+}
+
+.sound-toggle.off:hover {
+	filter: none;
+}

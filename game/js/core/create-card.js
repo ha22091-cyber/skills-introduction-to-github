@@ -57,6 +57,11 @@ for (const [id, card] of Object.entries(CARDS)) {
 	for (const id of ["possess", "burden", "agile", "avenger", "shapeshift"]) {
 		if (card.ability === id && card.type !== "unit") problem(`${ABILITIES[id].name} goes on unit cards: type: "unit".`);
 	}
+	// Old Mesopotamia's three (2026-11-24): unit cards of that faction.
+	for (const id of ["eye", "scribe", "gardens"]) {
+		if (card.ability === id && card.type !== "unit") problem(`${ABILITIES[id].name} goes on unit cards: type: "unit".`);
+		if (card.ability === id && card.faction !== "mesopotamia") problem(`${ABILITIES[id].name} is for Old Mesopotamia cards only: faction: "mesopotamia".`);
+	}
 	for (const id of ["transform", "scorch", "clear", "lure", "destiny"]) {
 		if (card.ability === id && card.type !== "special") problem(`${ABILITIES[id].name} goes on special cards: type: "special".`);
 	}

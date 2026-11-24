@@ -36,9 +36,17 @@ The **Leaderboard** is not on the main menu any more: it lives in the lobby.
 - "Click to start" → fullscreen → the game's name and the buttons.
 - **Single player** and **Deck builder** → the deck builder screen (same page, fullscreen stays on). Its new
   "‹ Main menu" (top left) goes back. **Start game** → the board. The end screen has a new **Main menu** button.
-- **Multiplayer** → Sign in (inside the menu screen) → `lobby-demo.html?name=...` (another page: fullscreen ends).
-  The lobby's "‹ Back to the menu" now opens `index.html`.
+- **Multiplayer** → Sign in (inside the menu screen) → `lobby-demo.html` (another page: fullscreen ends).
 - **Codex** → `codex-demo.html` (another page). **How to play** → "coming soon".
+- **Back from another page** (2026-11-24): the lobby's and the codex's "‹ Back to the menu" open `index.html?menu`,
+  which skips "Click to start" (`openWithoutTitle` in `main-menu.js`); the first click turns fullscreen back on.
+  Before, the lobby's opened the Title (looked broken to the user) and the codex's had no click handler at all.
+- **Top right corner** (2026-11-24, user's request): ONE framed plate (`#menu-corner`, gems at both ends) with the
+  ♫/speaker medallions, a gold line, then the account: "Signed in as X · Sign out", or **Sign in** when signed
+  out. The corner's Sign in opens the same window as Multiplayer (kicker "Your account" instead of "Multiplayer");
+  after it the window closes and you stay on the menu (`lobbyPage` = ""). The account part stays hidden until
+  Firebase has answered (`known`), so a signed-in player never sees "Sign in" flash. So there are two ways to sign
+  in: Multiplayer, or the corner.
 - Every rule in `css/menu.css` starts with `#menu-screen` and its animations are called `menu-...`, so it can't
   change the board (the board has its own `.gem`). `?hotseat` / `?sandstorm` / `?abilities` still skip the menu.
 - `menu-demo.html` stays as it was (a demo page); the game's copy is the one to change from now on.
@@ -107,3 +115,17 @@ Fullscreen API (needs "Add to Home Screen"). Open: where the hand goes, upright 
 ## Answered
 - ~~Keep a "Play as guest" button on the Sign in screen?~~ Not needed any more: since sign-in only happens at
   Multiplayer, single player always works without an account (and without the internet).
+
+**Music and sound buttons** (2026-11-24, user's request; `ui/sound-settings.js`, `css/sound.css`). Two buttons:
+♫ = music on/off, a speaker = sound effects on/off (also the M key for music). The ♫ is the reference's own icon
+(its `#toggle-music` is the text character ♫ in goldenrod, faded to 20% when off; the reference has no sound-effects
+button, so the speaker is our own SVG drawn to match). The user asked for the reference's icons, then said the
+icons were fine but the way they were shown was "lazy": so each sits on a MEDALLION (dark bronze disc, gold rim,
+thin outer ring, a gem between the two); off = dimmed with a red slash. NOT a floating corner button any more: the
+first version (a ⚙ in the bottom-left corner with a volume panel, z-index 95) sat over every overlay and the user
+found it out of place. Now each page puts an empty `<div class="sound-toggles">` where it fits its layout and
+`setupSoundSettings()` fills them all and keeps them in sync: menu (in `#menu-corner`), deck builder (top right,
+across from "‹ Main menu"), board (`#board-sound` zone under your leader, like the reference's ♫ by its Pass
+button), lobby (top bar, left of your name), codex (top bar, after the tabs). Size: `--sound-size` on the box.
+Choices are saved in localStorage (`aom-audio`, `ui/audio.js`); the volume sliders were dropped (defaults kept).
+The codex now plays the menu music too, like the lobby.

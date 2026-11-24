@@ -21,6 +21,8 @@
 //   onTurnStart(match, card, side, turn)
 //                                  for a card lying on the board: called at the start of every turn.
 //                                  side = the side it lies on, turn = whose turn starts (the Old Man's squeeze)
+//   onDestroyed(match, card, side) when the card is destroyed: burned by Scorch or sacrificed for a wish, NOT
+//                                  the end of the round (the Royal Scribe draws a card). See destroy, below.
 // Settings the engine and the board read:
 //   goesToOpponent: true           the unit goes on the opponent's row (the spy)
 //   chooseRow: true                the player picks one of their rows for it, beside the row (the horn)
@@ -163,7 +165,7 @@ export const ABILITIES = {
 			for (const unit of wish.sacrifice) {
 				const cards = player.rows[unit.row];
 				cards.splice(cards.indexOf(unit), 1);
-				toDiscard(match, unit, seat);
+				destroy(match, unit, seat);
 			}
 			player.discard.push(card); // the Genie is used up
 			WISHES[wish.id].grant(match, seat);
@@ -353,6 +355,51 @@ export const ABILITIES = {
 		},
 	},
 
+	// ---------- Old Mesopotamia (2026-11-24): not on any card yet, you'll give them to cards later ----------
+	// The card check (create-card.js) says so if one goes on a card that isn't a Mesopotamia unit.
+
+	// AN EYE FOR AN EYE (Hammurabi's law): a unit. When it's played, the strongest enemy unit in the SAME row on your
+	// opponent's side, if it's stronger than this card, is lowered to this card's power.
+	// Example: you play a 5 on your close-combat row, and their close-combat row has a 9: the 9 drops to 5 (-4).
+	// "Power" is what both count with right now (weather, horns, buffs included). Like Possessed, the loss is fixed
+	// when it's played (a boost of -4): if their horn goes away later, the -4 stays.
+	// It picks by itself (no click needed): the strongest one. If several are equally strong, the first in the row.
+	eye: {
+		name: "An Eye for an Eye",
+		description: "The strongest enemy unit in this card's row, if it's stronger than this card, is lowered to this card's power.",
+		onPlay(match, card, seat) {
+			const side = other(seat);
+			const victim = strongestUnit(match, side, [card.row]);
+			if (!victim) return; // nothing in that row on their side: it's just a unit
+			const mine = powerOf(match, card, seat);
+			const theirs = powerOf(match, victim, side);
+			if (theirs > mine) victim.boost = (victim.boost || 0) - (theirs - mine);
+		},
+	},
+
+	// ROYAL SCRIBE: a unit. When it's DESTROYED (burned by Scorch, sacrificed for a wish), the player who owns it draws
+	// the top card of their deck. Leaving the board at the end of a round is not being destroyed: no card then.
+	// (The engine calls onDestroyed: see destroy, below.)
+	scribe: {
+		name: "Royal Scribe",
+		description: "When this card is destroyed (Scorch, a sacrifice), its owner draws a card.",
+		onPlay() {},
+		onDestroyed(match, card) {
+			const owner = match[card.owner];
+			if (owner) owner.hand.push(...owner.deck.splice(0, 1)); // nothing happens if their deck is empty
+		},
+	},
+
+	// HANGING GARDENS: a unit. While it's on a row, weather doesn't hurt THAT row on ITS side: every card there (the
+	// Gardens too) counts its full power again. The opponent's row with the same name still suffers the weather.
+	// When the Gardens leave the board, the weather hits that row again. Nothing happens at the moment it's played:
+	// the healing is in powerOf (below).
+	gardens: {
+		name: "Hanging Gardens",
+		description: "Weather doesn't hurt this row on your side: every card in it keeps its full power.",
+		onPlay() {},
+	},
+
 	// WEATHER: every weather ability works the same way; only the name and the row are different.
 	// To add one, copy a block and change name, description and weatherRow. (The picture on the row: css/weather.css.)
 	// One weather per row: while it's there, the engine won't let another one on that row be played.
@@ -451,8 +498,18 @@ export function scorch(match) {
 		const cards = match[seat].rows[card.row];
 		cards.splice(cards.indexOf(card), 1);
 	}
-	for (const { card, seat } of burned) toDiscard(match, card, seat);
+	for (const { card, seat } of burned) destroy(match, card, seat);
 	return burned.map((u) => u.card);
+}
+
+// A CARD IS DESTROYED (burned by Scorch, sacrificed for a wish): it goes to the discard pile like any card leaving
+// the board (toDiscard, below), then its ability's onDestroyed happens, if it has one (the Royal Scribe draws).
+// The end of a round is NOT destroying: core/game.js calls toDiscard directly then.
+// The caller has already taken it off its row.
+export function destroy(match, card, side) {
+	toDiscard(match, card, side);
+	const ability = ABILITIES[card.ability];
+	if (ability && ability.onDestroyed) ability.onDestroyed(match, card, side);
 }
 
 // A CARD LEAVES THE BOARD for the discard pile on `side` (the side it lay on). Every way a unit leaves the board
@@ -611,7 +668,7 @@ export function weatherOn(match, row) {
 }
 
 // The power a card on a row counts with right now. seat = whose row it's on ("p1" or "p2"). In this order:
-//   1. weather on its row: it drops to 1
+//   1. weather on its row: it drops to 1 (not while Hanging Gardens are in that row on its side)
 //   2. a bond card: times the number of bond cards of its group in the row (itself included)
 //   3. buff units in its row: +1 for each one (a buff unit doesn't count itself)
 //   4. a horn on its row: double all of that
@@ -621,7 +678,9 @@ export function weatherOn(match, row) {
 export function powerOf(match, card, seat) {
 	if (card.type !== "unit") return 0; // a decoy on a row counts nothing
 	const row = match[seat].rows[card.row];
-	let power = weatherOn(match, card.row) ? Math.min(1, card.power) : card.power;
+	// Hanging Gardens in this row: the weather doesn't hurt it (step 1 is skipped).
+	const sheltered = row.some((c) => c.ability === "gardens");
+	let power = weatherOn(match, card.row) && !sheltered ? Math.min(1, card.power) : card.power;
 	if (card.ability === "bond") {
 		power *= row.filter((c) => c.ability === "bond" && c.group === card.group).length;
 	}

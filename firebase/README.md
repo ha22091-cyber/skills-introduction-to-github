@@ -9,6 +9,7 @@ The game talks to Firebase (accounts and the database). Everything about it, in 
 | `game/js/net/firebase-config.js` | Your project's address (the `firebaseConfig` block from the console). **Paste it here.** Not secret. |
 | `game/js/net/firebase.js` | Starts Firebase. Everything online uses `auth` (accounts) and `db` (database) from here. |
 | `game/js/net/accounts.js` | Sign up, sign in, sign out with a nickname and a password. |
+| `game/js/net/online.js` | The lobby (open games, live games, players online, leaderboard) and the moves of online matches. |
 | `game/firebase-test.html` | Open it with Live Server: it checks the connection, step by step, and says what to fix. |
 | `firebase/firestore.rules` | The database's rules: who may read and write what. **Copy it into the console** (below). |
 
@@ -32,8 +33,12 @@ This folder (`firebase/`) is outside `game/` on purpose: it isn't part of the ga
 |---|---|---|---|
 | `players` | account (its id = the account's uid) | `nickname`, `wins`, `losses`, `createdAt`, and `role: "gm"` for a Game Master | only that player, only wins/losses, +1 at a time (`role`: only you, in the console) |
 | `connectionTest` | test run | (deleted right away) | signed-in accounts |
+| `matches` | match, from "Host a match" on | `status` (waiting/playing/over), `host`, `guest` (nickname, wins, deck), `players`, `seed`, `moveCount`, `rounds`, `winner`, times, `p1Reported`/`p2Reported` | the host makes and cancels it; one other player joins; only the two players change it after that, and only in the allowed ways |
+| `matches/{id}/moves` | move of that match (0, 1, 2...) | `n`, `seat`, `move`, `by`, `at` | only the two players, only their own seat, only the next number; never changed |
+| `presence` | player in the lobby | `nickname`, `watching`, `lastSeen` | only that player |
 
-Coming with the lobby and online matches: `matches` (open games and their moves).
+**Since 2026-11-22 the rules file has the lobby and the matches: publish it again** (step 4 above), or the lobby
+and online matches will be refused ("The database said no").
 
 ## Making someone a Game Master
 

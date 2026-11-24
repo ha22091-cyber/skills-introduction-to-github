@@ -17,6 +17,9 @@
 	<link rel="stylesheet" href="css/menu.css">
 	<!-- Each faction's colors, emblem, pennant and card back. After the others: it colors what they laid out. -->
 	<link rel="stylesheet" href="css/factions.css">
+	<!-- The ♫ and speaker buttons: music and sound effects on/off. Each screen has a <div class="sound-toggles"> where
+	     they fit its layout; js/ui/sound-settings.js fills them. -->
+	<link rel="stylesheet" href="css/sound.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
@@ -91,6 +94,8 @@
 			<button class="zone board-button give-up" id="give-up-button">Give up</button>
 			<!-- Only on a Game Master's board (js/ui/game-master.js): opens the Game Master panel (or press G). -->
 			<button class="zone board-button" id="gm-button" hidden>👑 GM</button>
+			<!-- Music and sound effects on/off, under your leader (js/ui/sound-settings.js, css/sound.css). -->
+			<div class="zone sound-toggles" id="board-sound"></div>
 			<div class="zone" id="me-discard"></div>
 			<div class="zone deck" id="me-deck"><span class="deck-count" id="me-deck-count">0</span></div>
 			<div class="zone" id="me-hand"></div>
@@ -111,6 +116,8 @@
 		<section id="deck-builder-screen" class="screen" hidden>
 			<!-- Back to the main menu (js/ui/main-menu.js: showMenu). -->
 			<button class="deck-builder-option" id="deck-builder-menu">‹ Main menu</button>
+			<!-- Music and sound effects on/off, in the top-right corner, across from "Main menu" (css/sound.css). -->
+			<div class="sound-toggles" id="deck-builder-sound"></div>
 
 			<!-- The top: the two panels' titles at the sides; in the middle the faction (pennant, name, its perk) and
 			     Change Faction, which opens the picker (js/ui/picker.js). The pennant: css/factions.css. -->
@@ -154,6 +161,10 @@
 		</section>
 
 		<!-- MATCH SCREENS: drawn over the board when the match needs them (js/ui/match-flow.js, css/match.css). -->
+
+		<!-- ONLINE: a line at the top of the board ("Connecting...", "Waiting for X to redraw"): js/ui/match-flow.js
+		     showStatus, js/ui/online-match.js. -->
+		<div id="online-status" hidden></div>
 
 		<!-- The coin toss, before round 1 (js/ui/coin-toss.js). -->
 		<div id="coin-toss" class="overlay" hidden>
@@ -289,13 +300,27 @@
 			<div id="sparks"></div>
 			<div id="menu-toast" hidden></div>
 
+			<!-- THE TOP RIGHT CORNER: music and sound effects on/off, then the account (js/ui/main-menu.js showAccount,
+			     css/menu.css). Signed in: "Signed in as DuneWalker · Sign out". Signed out: a Sign in button, which
+			     opens the same Sign in window as Multiplayer, but stays on the menu afterwards. The account part shows
+			     once Firebase has said who's signed in (so it doesn't flash "Sign in" for a signed-in player). -->
+			<div id="menu-corner">
+				<div class="sound-toggles" id="menu-sound"></div>
+				<div id="menu-account" hidden>
+					<span id="menu-signed-in">Signed in as <b id="menu-account-name"></b></span>
+					<button type="button" id="menu-sign-out">Sign out</button>
+					<button type="button" id="menu-sign-in">Sign in</button>
+				</div>
+			</div>
+
 			<!-- SIGN IN: Multiplayer asks for your nickname and password first (docs/multiplayer-plan.md: only
-			     Multiplayer needs an account). No database yet: nothing is checked or saved. -->
+			     Multiplayer needs an account), and so does the Sign in button in the top right corner. Real Firebase
+			     accounts (js/net/accounts.js). -->
 			<div id="sign-in" hidden>
 				<div id="sign-in-card">
 					<i class="mini-star corner tl"></i><i class="mini-star corner tr"></i>
 					<i class="mini-star corner bl"></i><i class="mini-star corner br"></i>
-					<small class="sign-in-kicker">Multiplayer</small>
+					<small class="sign-in-kicker" id="sign-in-kicker">Multiplayer</small>
 					<h2 id="sign-in-title">Play online</h2>
 					<p id="sign-in-lead">Online matches need an account, so your wins count on the leaderboard.</p>
 
@@ -309,7 +334,8 @@
 					<form id="sign-in-form" novalidate hidden>
 						<label class="field" id="nickname-field">
 							<span>Nickname</span>
-							<input id="nickname" autocomplete="username" maxlength="16" spellcheck="false">
+							<input id="nickname" autocomplete="username" maxlength="16" spellcheck="false" placeholder="e.g. DuneWalker">
+							<small class="field-hint">Your <b>game nickname</b>, not your email.</small>
 						</label>
 						<label class="field" id="password-field">
 							<span>Password</span>

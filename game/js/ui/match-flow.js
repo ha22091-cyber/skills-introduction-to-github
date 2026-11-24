@@ -2,11 +2,16 @@
 // them. After every move it draws the board again (the cards glide to their new places), shows what happened
 // (banners), then asks whoever plays next for their move: the coin call, the redraw window, your hand, or the AI.
 //
-// Two ways to play:
+// Three ways to play:
 //   against the AI (normal)          you are p1, at the bottom of the screen, and the AI plays p2
 //   hot-seat (open index.html?hotseat)   two people share the screen, and the board turns around so that
 //                                        whoever plays next sits at the bottom
-import { newMatch, applyAction, SEATS } from "../core/game.js";
+//   online (index.html?match=<id>)   two players on two computers (2026-11-22). ui/online-match.js connects and calls
+//                                    startOnlineMatch. Your seat (p1 for the host, p2 for the guest) sits at the
+//                                    bottom. Your moves are SENT (game.online.send), not carried out: every move,
+//                                    yours too, is carried out when it comes back from the database (receiveMove), in
+//                                    the database's order, so both screens stay the same (js/net/online.js says why)
+import { newMatch, applyAction, isAllowed, SEATS } from "../core/game.js";
 import { DEFAULT_DECK } from "../core/deck.js";
 import { FACTIONS } from "../core/factions.js";
 import { ABILITIES, other } from "../core/abilities.js";
@@ -16,11 +21,12 @@ import { takeSnapshot, animateCards, MOVE_MS } from "./animate.js";
 import { takeLook, showChanges, loseLife, breakGems } from "./effects.js";
 import { takeAbilityLook, readAbilityEffects, playAbilityEffects } from "./ability-effects.js";
 import { banner, wait } from "./banner.js";
-import { askCoinCall, showCoinResult } from "./coin-toss.js";
+import { askCoinCall, showCoinResult, showCoinWait } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
 import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
 import { openCardView, showWholePile, chooseCard } from "./card-view.js";
-import { playSound, playRowSound } from "./audio.js";
+import { playSound, playRowSound, playFactionMusic } from "./audio.js";
+import { showWarning } from "./warning.js";
 
 const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
 const AI_THINK_MS = 700; // the AI waits a moment before its move, so you can follow what happens
@@ -35,13 +41,21 @@ const redrawHand = document.getElementById("redraw-hand");
 // busy: true while animations and banners run. Moves sent then are ignored (except Give up, see doMove).
 // gm: true while a Game Master is logged in in this browser (ui/game-master.js sets it); his next match marks his
 // seat as a Game Master (the engine then allows his moves), and he sees the opponent's hand (view.seeAll).
-export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false, gm: false };
+// online: null, or during an online match { seat, send(move), onRound(match), onEnd(match) } (startOnlineMatch).
+export const game = { match: null, view: { me: "p1", op: "p2" }, busy: false, gm: false, online: null };
 
 // What the screen has announced already, so each banner shows once.
 let shown = { round: 0, turn: null, results: 0 };
 
 // A Give up that came while the screen was busy: carried out as soon as the screen is free (ready).
 let waitingGiveUp = null;
+
+// ONLINE: the moves that came back from the database while the screen was busy, carried out one by one as soon as
+// it's free (drain). sending: one of your moves is on its way and hasn't come back yet; until it does, your other
+// clicks are ignored (a double click would otherwise send the same card twice).
+let queue = [];
+let sending = false;
+const statusBox = document.getElementById("online-status");
 
 // main.js calls this once.
 export function setupMatchFlow() {
@@ -98,6 +112,7 @@ export async function startMatch(playerDeck) {
 	}
 	aiLevel = new URLSearchParams(location.search).get("ai") || (Math.random() < 0.5 ? "easy" : "hard");
 	game.view = { me: "p1", op: "p2", seeAll: game.gm };
+	playFactionMusic(game.match.p1.faction); // your faction's soundtrack (ui/audio.js)
 	game.busy = false;
 	shown = { round: 0, turn: null, results: 0 };
 	waitingGiveUp = null;
@@ -105,6 +120,81 @@ export async function startMatch(playerDeck) {
 	renderBoard(game.match, game.view);
 	const call = await askCoinCall(hotseat ? "Player 1: heads or tails?" : "Heads or tails?");
 	doMove({ type: "coin", seat: "p1", call: call });
+}
+
+// AN ONLINE MATCH (ui/online-match.js calls this once the match is loaded).
+// setup: { players: { p1: { name, deck, gm }, p2: {...} }, seed, seat (yours), send, onRound, onEnd }.
+// past: the moves already in the log (after a reload, or if the other player was quicker): they're carried out at
+// once, without animations, and the match goes on from there. So a reload never loses a match.
+export function startOnlineMatch(setup, past = []) {
+	game.online = { seat: setup.seat, send: setup.send, onRound: setup.onRound, onEnd: setup.onEnd };
+	game.match = newMatch(setup.players, setup.seed);
+	const match = game.match;
+	game.view = { me: setup.seat, op: other(setup.seat), seeAll: match.gm[setup.seat] };
+	playFactionMusic(match[setup.seat].faction); // your faction's soundtrack (ui/audio.js)
+	game.busy = false;
+	queue = [];
+	sending = false;
+	waitingGiveUp = null;
+	hideEndScreen();
+	for (const move of past) {
+		if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
+		if (!applyAction(match, move)) console.warn("A move in the log was refused (skipped):", move);
+	}
+	// Banners already behind us aren't shown again.
+	shown = { round: past.length > 0 ? match.round : 0, turn: match.turn, results: match.rounds.length };
+	renderBoard(match, game.view);
+	if (match.phase === "coin") return nextCoin();
+	whatNext();
+}
+
+// ONLINE: a move from the log (the opponent's, or one of yours coming back). It waits its turn in the queue.
+export function receiveMove(move) {
+	queue.push(move);
+	drain();
+}
+
+// ONLINE: carries out the next move of the queue, if the screen is free. After its animations, ready() calls this
+// again for the next one. At the end of a round the screen first shows the result and clears the board itself
+// (nextRound is not in the log: each screen does it), then the queue goes on.
+function drain() {
+	if (!game.online || game.busy || queue.length === 0 || game.match.phase === "roundEnd") return;
+	const move = queue.shift();
+	if (move.seat === game.online.seat) sending = false;
+	// Both screens refuse the same moves (they have the same match), so skipping one keeps them the same.
+	if (!carryOut(move)) {
+		console.warn("A move in the log was refused (skipped):", move);
+		drain();
+	}
+}
+
+// ONLINE: one of your moves goes to the database (it's carried out when it comes back, in drain).
+function sendMove(action) {
+	const online = game.online;
+	if (action.seat !== online.seat || game.match.phase === "matchEnd") return false;
+	if (action.type !== "giveUp" && (game.busy || sending)) return false;
+	if (!isAllowed(game.match, action)) return false;
+	sending = true;
+	online.send(action).catch((error) => {
+		sending = false;
+		console.error(error);
+		showWarning("Your move wasn't sent", [error.message || String(error), "Check the internet connection and try again."]);
+	});
+	return true;
+}
+
+// ONLINE: a line at the top of the board while you wait for the other player ("Waiting for ... to redraw").
+function showStatus(text) {
+	statusBox.textContent = text;
+	statusBox.hidden = !text;
+}
+
+// ONLINE, the coin toss: the host (p1) calls it; the guest watches the coin and waits.
+// (The screen stays free meanwhile: the coin's move can come back from the database at any moment.)
+function nextCoin() {
+	const match = game.match;
+	if (game.online.seat === "p1") askCoinCall("Heads or tails?").then((call) => doMove({ type: "coin", seat: "p1", call: call }));
+	else showCoinWait(`${match.p1.name} is calling heads or tails...`);
 }
 
 // The opponent's deck: the default deck's cards, under the banner of a faction other than yours, picked at
@@ -133,6 +223,13 @@ function putOnTop(deck, ids) {
 // next() draws the board again with the cards gliding to their new places, and the match goes on.
 export function doMove(action) {
 	if (!action) return false;
+	// Online, your moves are sent; they're carried out when they come back (receiveMove). nextRound isn't sent.
+	if (game.online && action.type !== "nextRound") return sendMove(action);
+	return carryOut(action);
+}
+
+// Carries out a move on this screen: the engine first, then next() shows it.
+function carryOut(action) {
 	if (game.busy) {
 		// Give up shouldn't be lost, but it can't cut into an animation either: it waits until the screen is free.
 		if (action.type === "giveUp") waitingGiveUp = action;
@@ -197,12 +294,19 @@ async function next(action, played, before) {
 	if (match.rounds.length > shown.results) {
 		shown.results = match.rounds.length;
 		const winner = match.rounds[match.rounds.length - 1].winner;
-		if (winner && !isAI(winner)) playSound("round_win"); // no sound yet for a lost round or a tie
+		if (winner && isMine(winner)) playSound("round_win"); // no sound yet for a lost round or a tie
+		if (game.online && game.online.onRound) game.online.onRound(match); // the lobby's live games show the scores
 		const [title, text] = roundResult(match);
 		breakGems(); // the loser's life gem breaks as the result shows (drawMove got it ready)
 		await banner(title, text, undefined, winner ? bannerOf(winner) : null); // undefined: the usual time
 	}
 
+	whatNext();
+}
+
+// What the match needs now: the end screen, a choice, the redraw, a turn, or the next round.
+function whatNext() {
+	const match = game.match;
 	if (match.phase === "matchEnd") return endScreen();
 	if (match.choice) return nextChoice();
 	if (match.phase === "redraw") return nextRedraw();
@@ -219,6 +323,12 @@ async function nextChoice() {
 		await wait(AI_THINK_MS);
 		return goOn(chooseMove(match, choice.seat, aiLevel));
 	}
+	// Online, the opponent chooses on their own screen: wait for their move.
+	if (game.online && choice.seat !== game.view.me) {
+		showStatus(`${match[choice.seat].name} is choosing a card...`);
+		return ready();
+	}
+	showStatus("");
 	if (ready()) return; // a Give up was waiting
 	const cards = sortHand(match[choice.seat][choice.from].filter((c) => choice.cards.includes(c.uid)));
 	chooseCard(`${ABILITIES[choice.ability].name}: choose a card to bring back`, cards, (card) => {
@@ -231,7 +341,8 @@ async function nextChoice() {
 async function drawMove(action, before, played) {
 	const match = game.match;
 	renderBoard(match, game.view);
-	if (action.type === "redraw") showRedraw(match, game.view.me, redrawTitle(game.view.me));
+	// (Online, the opponent's swaps don't open your window again.)
+	if (action.type === "redraw" && (!game.online || action.seat === game.view.me)) showRedraw(match, game.view.me, redrawTitle(game.view.me));
 	// What Possessed and the Old Man did in this move: read now, while every card sits at its new place.
 	const events = readAbilityEffects(board, match, before.abilities, played);
 	const onBoard = animateCards(board, before.board, match, game.view);
@@ -260,7 +371,10 @@ function bannerOf(seat) {
 // gives back true (then nothing else should move).
 function ready() {
 	game.busy = false;
-	if (!waitingGiveUp) return false;
+	if (!waitingGiveUp) {
+		drain(); // online: the next move that came from the database, if one is waiting
+		return false;
+	}
 	const move = waitingGiveUp;
 	waitingGiveUp = null;
 	return doMove(move);
@@ -275,6 +389,18 @@ function goOn(action) {
 // The redraw: the AI's seat redraws first, at once. Then the window opens for each person, one at a time.
 async function nextRedraw() {
 	const match = game.match;
+	// Online, both players redraw at the same time, each on their own screen.
+	if (game.online) {
+		const me = game.view.me;
+		if (match[me].redrawsLeft > 0) {
+			showStatus("");
+			showRedraw(match, me, redrawTitle(me));
+		} else {
+			hideRedraw();
+			showStatus(`Waiting for ${match[game.view.op].name} to redraw...`);
+		}
+		return ready();
+	}
 	const ai = SEATS.find((seat) => isAI(seat) && match[seat].redrawsLeft > 0);
 	if (ai) return goOn(chooseMove(match, ai, aiLevel));
 	const seat = SEATS.find((s) => match[s].redrawsLeft > 0);
@@ -288,6 +414,7 @@ async function nextRedraw() {
 async function nextTurn() {
 	const match = game.match;
 	hideRedraw();
+	showStatus("");
 	if (match.round !== shown.round) {
 		shown.round = match.round;
 		shown.turn = match.turn;
@@ -314,19 +441,21 @@ async function nextTurn() {
 function endScreen() {
 	const match = game.match;
 	hideRedraw();
+	showStatus("");
 	let title = "Draw";
 	let result = "draw";
 	if (match.winner && hotseat) {
 		title = `${match[match.winner].name} wins`;
 		result = "victory";
 	} else if (match.winner) {
-		result = match.winner === "p1" ? "victory" : "defeat";
+		result = match.winner === game.view.me ? "victory" : "defeat";
 		title = result === "victory" ? "Victory" : "Defeat";
 	}
 	const text = match.gaveUp ? `${match[match.gaveUp].name} gave up` : "";
 	showEndScreen(match, game.view, title, text, result);
 	game.busy = false;
 	waitingGiveUp = null; // the match is over: nothing left to give up
+	if (game.online && game.online.onEnd) game.online.onEnd(match); // counts the win or the loss (ui/online-match.js)
 }
 
 // One card of the other player's hand was just shown to `seat` (Reveal, or the Genie's wish for sight). A person
@@ -336,7 +465,7 @@ async function cardShown(seat) {
 	const uid = game.match[seat].seenCards.at(-1); // the newest one
 	const card = game.match[other(seat)].hand.find((c) => c.uid === uid);
 	if (!card) return;
-	if (isAI(seat)) await banner("Opponent sees one of your cards", card.name, TURN_BANNER_MS, bannerOf(seat));
+	if (!isMine(seat)) await banner(`${game.match[seat].name} sees one of your cards`, card.name, TURN_BANNER_MS, bannerOf(seat));
 	else openCardView([card], 0, "A card in your opponent's hand");
 }
 
@@ -354,23 +483,30 @@ function turnAround(seat) {
 }
 
 function isAI(seat) {
-	return !hotseat && seat === "p2";
+	return !hotseat && !game.online && seat === "p2";
 }
 
-// The sound of a player's turn: "turn_me" for a person at this screen, "turn_op" for the AI.
+// Is this seat played by a person at THIS screen? (Hot-seat: both are. Otherwise: the bottom seat.)
+function isMine(seat) {
+	return hotseat || seat === game.view.me;
+}
+
+// The sound of a player's turn: "turn_me" for a person at this screen, "turn_op" for the other side.
 function turnSound(seat) {
-	return isAI(seat) ? "turn_op" : "turn_me";
+	return isMine(seat) ? "turn_me" : "turn_op";
 }
 
 // Words on the screen. Against the AI they talk to you ("Your turn"); hot-seat uses the players' names.
 function turnText(seat) {
 	if (hotseat) return `${game.match[seat].name}'s turn`;
-	return seat === "p1" ? "Your turn" : "Opponent's turn";
+	if (game.online) return seat === game.view.me ? "Your turn" : `${game.match[seat].name}'s turn`;
+	return seat === game.view.me ? "Your turn" : "Opponent's turn";
 }
 
 function goesFirst(seat) {
 	if (hotseat) return `${game.match[seat].name} goes first`;
-	return seat === "p1" ? "You go first" : "Opponent goes first";
+	if (game.online) return seat === game.view.me ? "You go first" : `${game.match[seat].name} goes first`;
+	return seat === game.view.me ? "You go first" : "Opponent goes first";
 }
 
 function coinText(match) {

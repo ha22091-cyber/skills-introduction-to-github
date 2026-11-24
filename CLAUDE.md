@@ -12,8 +12,8 @@ steal from the opponent's deck, ...), written in `docs/rules.md`.
 Required by the deadline (mid/late December 2026): single player + multiplayer, 3–4 factions, sound + music,
 codex, deck management, simple animations, accounts (nickname + password), leaderboard.
 
-Tech: plain HTML/CSS/JavaScript with ES modules, no framework. Run with VS Code Live Server. Firebase later
-(auth, Firestore, hosting). **Multiplayer / accounts / leaderboard / Firebase / Vercel / XAMPP: read
+Tech: plain HTML/CSS/JavaScript with ES modules, no framework. Run with VS Code Live Server. Firebase (accounts +
+Firestore) works since 2026-11-21; online matches and the real lobby since 2026-11-22 (`docs/multiplayer-plan.md`). **Multiplayer / accounts / leaderboard / Firebase / Vercel / XAMPP: read
 `docs/multiplayer-plan.md` first** (decisions, open questions, the planned design; written for Claude). Keep the rules engine (`game/js/core/`) free of DOM code: the state is a plain object and moves
 are action objects applied by one function, so multiplayer can reuse it.
 

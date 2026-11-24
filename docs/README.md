@@ -22,7 +22,15 @@ the topic (table below) and `history.md` if it's a decision. Last cleaned up: 20
 Not docs but kept: `Multiplayer Guide 1 - Firebase and GitHub Pages.docx`, `Multiplayer Guide 2 - XAMPP over the
 router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their content is covered by `multiplayer-plan.md`.
 
-## Current state (2026-11-21)
+## Current state (2026-11-24)
+- **New on 2026-11-24:** three Old Mesopotamia abilities on no card yet (`eye`, `scribe`, `gardens`: `cards-guide.md`),
+  the codex's darker look with the palace-hall background and every card's story (`core/lore.js`, read only by
+  `codex-demo.html`), music support (`ui/audio.js`: MUSIC lists are placeholders, the mp3 files don't exist yet),
+  the ♫/speaker medallions on every page, the menu corner's Sign in, and `index.html?menu` for "Back to the menu"
+  (all in `screens.md`). Review the same day: 240 AI-vs-AI engine matches, all replays identical, 14 checks of the
+  new abilities, 2 matches through the real screen, a click on every codex card: all green. Found and fixed: the
+  codex's Back had no click handler. Told the user: `old_man_of_the_sea` has no story in `lore.js`; the card
+  `AssyrinSpearman` (user's own, 2026-11-09) is named "spearnabenfetry", which spills out of its card.
 - **Playable:** `game/index.html` opens on the Title screen ("Click to start" → fullscreen) → Main menu → Single
   player / Deck builder → deck builder → Start game → board vs AI (hard or easy at random) → end screen (Play again,
   Change deck, Main menu). Multiplayer → (skipped if already logged in) step 1 "Play online": two buttons
@@ -30,12 +38,18 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
   **real Firebase accounts** → `lobby-demo.html` (shows the signed-in player's nickname/wins/losses; Sign out; a gate sends anyone
   not signed in back to the menu). Codex →
   `codex-demo.html`. How to play: "coming soon".
-- **Demo pages** (standalone, fake data): `lobby-demo.html` (lobby, deck screen, live games + watch screen with both
-  hands visible), `codex-demo.html`, `menu-demo.html` (old copy of the menu; the game's copy is the real one).
+- **Online play (2026-11-22, built and tested; rules NOT yet published by the user):** `lobby-demo.html` is now the
+  REAL lobby (name kept): open games, live games + watch screen, players online, leaderboard, your record, all from
+  Firestore via `net/online.js`. Host → others see it → Join → both go to `index.html?match=<id>` (the real board,
+  `ui/online-match.js` + online mode in `ui/match-flow.js`). Result counted on `players/{uid}`. Menu has Sign out
+  (top right, `#menu-account`). Details, data model and test method: `multiplayer-plan.md`, "Online play (built)".
+- **Demo pages** (standalone, fake data): `codex-demo.html`, `menu-demo.html` (old copy of the menu; the game's copy
+  is the real one).
 - **Firebase:** project `age-of-mythology`, config pasted (2026-11-21), `firebase-test.html` all green. Accounts
   (`net/accounts.js`) wired into the menu's Sign in and the lobby demo. The menu loads the Firebase code only when
   needed (dynamic `import()`), so the game still starts offline. `firebase/firestore.rules` IS published (a players
-  delete was refused, 2026-11-21). Lobby games/leaderboard are still fake. Tested sign-up on the user's Live Server
+  delete was refused, 2026-11-21); the 2026-11-22 version (matches, moves, presence) must be published again by the
+  user. Tested sign-up on the user's Live Server
   (`127.0.0.1:5500/game/index.html`): works. Claude's test accounts were deleted; their `players` docs (ClaudeTest,
   ClaudeTest2, ClaudeTest3) remain for the user to delete in the console, maybe also one `connectiontest…@aom.local` account.
   `menu-demo.html`'s Multiplayer now sends to `index.html` (its own Sign in was fake and confused the user).
@@ -48,23 +62,31 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
   decks, match controls (not chosen: a GM badge). Online later: each client marks a seat as GM only after checking
   that player's role in Firestore. Tested: 23 engine checks + a real-browser match (2026-11-21).
 - **Repository:** the user says the game will live in a DIFFERENT GitHub repository than the current one
-  (`hamzaaahmad67-png/AGE-OF-Mythology`, branch `milestone-1`). Ask for its URL before any push.
+  (`hamzaaahmad67-png/AGE-OF-Mythology`, branch `milestone-1`). 2026-11-24: the user asked to push to
+  `github.com/ha22091-cyber/AGE-OF-Mythology-test`, branch `milestone-1`. GitHub answered "Repository not found" to
+  this PC's login (`hamzaaahmad67-png`): private and not shared with that account, or a different name. Not pushed.
 - **Cards:** 22 in `cards.js` (2026-11-20 clean-up: most imageless placeholders deleted, all abilities kept).
   Placeholders left so every faction has 22 units: Camel Rider, Archer, Catapult, Ifrit, Roc, Desert Stranger,
   Ghoul Unveiled, both leaders. Factions' own cards: Mesopotamia 3 (Assyrians), Monsters 1 (Old Man), Arabs 0, Kurds 0.
-- **Not built:** leader abilities in a match, music, How to play, real codex/lobby screens in `index.html`, online
-  matches, leaderboard data, mobile layout (discussed: a second layout via media queries; not started).
+- **Not built:** leader abilities in a match, the music FILES (the code is ready: `ui/audio.js` MUSIC), How to play, real codex/lobby screens in `index.html` (the lobby
+  is still its own page, so going to it leaves fullscreen), "claim win" when the opponent leaves mid-match, mobile
+  layout (discussed: a second layout via media queries; not started).
 - Tests are ad-hoc headless-Chrome pages in Claude's session scratchpad (not in the repo).
 
 ## Code map (game/js)
 - `core/` = rules engine, no DOM, no `Math.random` (seeded `random.js`). `game.js` (newMatch, isAllowed,
   applyAction), `abilities.js` (ABILITIES, WISHES, powerOf, helpers), `cards.js`, `deck.js` (rules, starter decks),
-  `ai.js`, `factions.js`, `create-card.js` (card checks at load), `random.js`, `deck-manager.js` (unused).
+  `ai.js`, `factions.js`, `create-card.js` (card checks at load), `random.js`, `deck-manager.js` (unused),
+  `lore.js` (the cards' stories for the codex; data only, the engine doesn't read it).
 - `ui/` = screens: `match-flow.js` (runs a match), `board.js` (renderBoard), `play-card.js` (what glows/clicks),
   `animate.js`, `effects.js`, `ability-effects.js`, `deck-builder.js`, `main-menu.js`, `picker.js`, `card-view.js`,
-  `wish.js`, `banner.js`, `end-screen.js`, `coin-toss.js`, `redraw.js`, `warning.js`, `audio.js`, `screens.js`.
-- `net/` = online: `firebase-config.js`, `firebase.js`, `accounts.js`.
-- `main.js` = entry; `index.html?hotseat|sandstorm|abilities` skip the menu; `?ai=easy|hard`; `?zones` shows zones.
+  `wish.js`, `banner.js`, `end-screen.js`, `coin-toss.js`, `redraw.js`, `warning.js`, `audio.js` (music + sounds),
+  `sound-settings.js` (the ♫/speaker buttons), `screens.js`.
+- `net/` = online: `firebase-config.js`, `firebase.js`, `accounts.js`, `online.js` (lobby, matches, moves, presence,
+  leaderboard). `ui/online-match.js` connects a match page to it.
+- `main.js` = entry; `index.html?match=<id>` plays an online match; `?menu` opens the menu without "Click to start"
+  (the lobby's and codex's Back use it); `?hotseat|sandstorm|abilities` skip the menu; `?ai=easy|hard`; `?zones`
+  shows zones.
 
 ## Conventions the user asked for (keep them)
 - No commits/pushes unless asked. Don't edit `TODAY.md`. Don't uncomment or touch things the user is mid-way on.
@@ -79,7 +101,9 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 | Source | Files |
 |---|---|
 | **Reference (Witcher 3 art, not ours)** | `assets/board/boardvd.jpg` (board in use; also lobby/deck-builder background), `assets/sm/lyria_rivia_*.jpg` (Swordsman uses one), `assets/sm/decoy.jpg` (= reference `special_decoy.jpg`), Gwent icons in `assets/icons/` (`card_ability_*`, `card_special_horn/scorch/mardroeme`, `card_weather_*`, `card_row_agile`, `deck_stats_*`), the faction ribbon bands (`faction-band-*.png`), the sound effects in `assets/audio/sounds/` |
-| **Our own drawings (safe)** | `assets/factions/*.svg` (emblems), `assets/icons/rider.svg`, `water_of_life.svg`, `tablet_of_destinies.svg`, the menu (CSS only) |
+| **Our own drawings (safe)** | `assets/factions/*.svg` (emblems), `assets/icons/rider.svg`, `water_of_life.svg`, `tablet_of_destinies.svg`, the menu (CSS only), the speaker icon (SVG inside `ui/sound-settings.js`; the ♫ beside it is just a text character, the reference's idea) |
+| **Our own render (safe)** | `assets/backgrounds/codex_palace_hall.jpg` (the Blender palace hall; Poly Haven CC0 textures, credit optional) |
+| **Copyrighted music (try-out only, replace before publishing)** | `assets/audio/music/codex.mp3` ("Call of the Ancients", A Plague Tale: Requiem soundtrack; first 30 s + 5 s silence, made with ffmpeg 2026-11-24; original kept in the user's `Desktop\YouTube Audio`) |
 | **Public domain** | `assets/sm/clear_weather.jpg` (Fromentin, "On the Nile", CC0) |
 | **User-supplied, source unknown** | `assyrian_spearman/archer/horseman.jpg` (look like modern history-book paintings: probably copyrighted), `genie.jpg`, `old_man_of_the_sea.jpg` (old book illustrations: probably public domain), `majnoon.jpg` (signed digital art: probably copyrighted), `sandstorm.jpg`, `bad_wather.jpg`, `assets/board/board.jpg` |
 
@@ -88,4 +112,5 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 - Majnoon (Lured Away): cap the lured unit's power (e.g. ≤5)? With one enemy unit it lures even an 8.
 - Informant/Decoy had 3 copies and were the strongest cards (both deleted as placeholders; relevant if they return).
 - Multiplayer open points: `multiplayer-plan.md`, "Still open".
-- Music (a requirement) not started; Howler.js and a title font were suggested, not chosen yet.
+- Music: only the codex has a track so far (`codex.mp3`, a try-out); menu and faction files still missing. Howler.js and a title font were suggested, not chosen yet.
+- Making a track game-ready (ffmpeg, on copies only): `ffmpeg -t <secs> -i in.mp3 -af "afade=t=in:d=1,afade=t=out:st=<secs-3>:d=3,loudnorm=I=-16:TP=-1.5,aresample=44100,apad=pad_dur=<gap>" -ar 44100 -ac 2 -b:a 192k out.mp3`. Put `-t` BEFORE `-i`, or the output is cut and the silence pad is lost.

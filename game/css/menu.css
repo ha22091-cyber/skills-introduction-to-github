@@ -806,6 +806,19 @@
 	box-shadow: 0 0 0 calc(3 * var(--px)) rgba(240, 201, 106, 0.16), 0 0 calc(18 * var(--px)) rgba(255, 140, 40, 0.25);
 }
 
+/* The reminder under the nickname: a nickname, not an email (index.html). */
+#menu-screen .field .field-hint {
+	display: block;
+	margin-top: calc(7 * var(--px));
+	font-size: calc(15 * var(--px));
+	line-height: 1.35;
+	color: #cdbf9e;
+}
+
+#menu-screen .field .field-hint b {
+	color: #f0c96a;
+}
+
 /* A field with a mistake: red edge. */
 #menu-screen .field.bad input {
 	border-color: #f0705f;
@@ -908,4 +921,95 @@
 	color: #f3e3bd;
 	transform: translateX(-50%);
 	animation: menu-fade-in 0.2s ease-out;
+}
+
+/* ---------- The top right corner: music, sound effects, who's signed in ---------- */
+
+/* ONE PLATE, only once the menu is open (not on "Click to start"): the ♫ and speaker medallions (css/sound.css),
+   a gold line, then the account (js/ui/main-menu.js showAccount). Framed like the menu: a dark plate, a gold edge
+   with a brighter line inside it, and a gem at each end. */
+#menu-screen #menu-corner {
+	position: absolute;
+	top: calc(26 * var(--px));
+	right: calc(36 * var(--px));
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	padding: calc(9 * var(--px)) calc(22 * var(--px)) calc(9 * var(--px)) calc(16 * var(--px));
+	border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.6);
+	border-radius: calc(8 * var(--px));
+	background:
+		linear-gradient(rgba(255, 214, 140, 0.06), transparent 45%),
+		linear-gradient(to right, rgba(20, 13, 7, 0.92), rgba(10, 7, 4, 0.92));
+	box-shadow:
+		inset 0 0 0 calc(3 * var(--px)) rgba(10, 7, 4, 0.9),
+		inset 0 0 0 calc(4 * var(--px)) rgba(201, 164, 92, 0.22),
+		0 calc(6 * var(--px)) calc(20 * var(--px)) rgba(0, 0, 0, 0.7);
+	animation: menu-fade-in 0.3s ease-out;
+}
+
+/* The gems on the plate's left and right edges. */
+#menu-screen #menu-corner::before,
+#menu-screen #menu-corner::after {
+	content: "";
+	position: absolute;
+	top: calc(50% - 5 * var(--px));
+	width: calc(10 * var(--px));
+	height: calc(10 * var(--px));
+	background: linear-gradient(135deg, #fff1c6, #c9a45c 55%, #7a5a26);
+	box-shadow: 0 0 calc(8 * var(--px)) rgba(240, 201, 106, 0.6);
+	transform: rotate(45deg);
+}
+
+#menu-screen #menu-corner::before {
+	left: calc(-5.5 * var(--px));
+}
+
+#menu-screen #menu-corner::after {
+	right: calc(-5.5 * var(--px));
+}
+
+#menu-screen:not(.open) #menu-corner {
+	visibility: hidden;
+}
+
+#menu-screen #menu-sound {
+	--sound-size: 42;
+}
+
+/* "Signed in as DuneWalker · Sign out", or a Sign in button when nobody is signed in. A gold line on its left
+   parts it from the medallions. */
+#menu-screen #menu-account {
+	display: flex;
+	align-items: center;
+	gap: calc(16 * var(--px));
+	margin-left: calc(20 * var(--px));
+	padding: calc(4 * var(--px)) 0 calc(4 * var(--px)) calc(20 * var(--px));
+	border-left: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.45);
+	font-size: calc(19 * var(--px));
+	color: #cfc4ad;
+}
+
+#menu-screen #menu-account b {
+	color: #f3e3bd;
+}
+
+#menu-screen #menu-sign-out,
+#menu-screen #menu-sign-in {
+	padding: 0;
+	border: none;
+	background: none;
+	color: #f0c96a;
+	font: inherit;
+	cursor: pointer;
+}
+
+#menu-screen #menu-sign-in {
+	letter-spacing: calc(1 * var(--px));
+}
+
+#menu-screen #menu-sign-out:hover,
+#menu-screen #menu-sign-in:hover {
+	color: #fff3c4;
+	text-decoration: underline;
 }

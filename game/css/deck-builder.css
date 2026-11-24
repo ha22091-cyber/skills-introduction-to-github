@@ -230,3 +230,11 @@
 	border-color: var(--color-sand);
 	box-shadow: 0 0 calc(12 * var(--px)) rgba(212, 167, 90, 0.7);
 }
+
+/* The ♫ and speaker buttons (css/sound.css), in the top-right corner, across from "‹ Main menu". */
+#deck-builder-sound {
+	position: absolute;
+	top: calc(26 * var(--px));
+	right: calc(44 * var(--px));
+	--sound-size: 38;
+}

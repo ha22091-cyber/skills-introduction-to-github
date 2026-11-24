@@ -3,7 +3,7 @@
 Written 2026-11-17 for future Claude sessions; the user won't read it. It records what was discussed and decided
 about multiplayer, accounts, the lobby and the leaderboard. Read it before any multiplayer, Firebase, Vercel,
 XAMPP/PHP/MySQL, sign-in or leaderboard work. Update it when a decision changes.
-Status (2026-11-21): **the connection files exist; the config is not pasted in yet.** The user has made the Firebase
+Status (2026-11-21, history; for now see "Online play (built 2026-11-22)" below): **the connection files exist; the config is not pasted in yet.** The user has made the Firebase
 project. Built: `game/js/net/firebase-config.js` (firebaseConfig with PASTE_... placeholders: the user fills it in, or
 sends it in the chat), `game/js/net/firebase.js` (initializeApp + `auth` + `db`, SDK 10.12.2 from gstatic, and
 `configured`: false while placeholders remain), `game/firebase-test.html` (checks config, then Auth by making and
@@ -18,6 +18,53 @@ everything else closed), `firebase/README.md` (user guide: files, setup steps, d
 Untested against a real project (no config yet). Not built yet: wiring the menu's Sign in to accounts.js, lobby data
 (`matches`), the backend.js switch for XAMPP.
 The menu's Sign in (index.html, js/ui/main-menu.js) still accepts anything without Firebase.
+
+## Online play (built 2026-11-22, tested; rules file NOT yet published)
+What exists now (the "Status" paragraph above and parts of "Lobby prototype" are history):
+- `game/js/net/online.js`: the Firebase side. `hostGame`, `stillWaiting` (heartbeat), `cancelGame`, `joinGame`
+  (transaction), `watchLobby` (status in waiting/playing), `topPlayers`, `rankOf` (count query), `here`/`gone`/
+  `playersOnline`/`viewersOf` (presence), `loadMatch`, `watchMatch`, `gameMasters` (role read from players/{uid},
+  never from the match), `sendMove`, `watchMoves`, `saveRounds`, `finishMatch`, `reportResult`. Transactions that two
+  players can hit at once go through `retried()`: the emulator (and maybe production) answers PERMISSION_DENIED, not
+  "retry", when the other write landed first (both redrawing at once), so it re-reads and retries up to 5 times.
+- Data: `matches/{id}` { status waiting→playing→over, host/guest { uid, nickname, wins, deck }, players [hostUid,
+  guestUid], seed, moveCount, rounds, winner "p1"|"p2"|"draw", createdAt, lastSeen, startedAt, lastMoveAt, endedAt,
+  p1Reported, p2Reported }; `matches/{id}/moves/{n}` { n, seat, move, by, at } (doc id = String(n)); `presence/{uid}`
+  { nickname, watching (match id or null), lastSeen }. Host = p1, guest = p2. Moves as a sub-collection, not an array.
+- Rules (`firebase/firestore.rules`): matches readable by signed-in; create only as yourself (nickname must match the
+  auth email), waiting, no guest, moveCount 0; delete = host while waiting; update = exactly one of join / host
+  heartbeat / move (moveCount +1 AND existsAfter the move doc) / rounds / end (status over + winner + rounds) /
+  own pXReported. Moves: create only by a player, own seat, n == moveCount, getAfter moveCount == n+1; never updated
+  or deleted. Presence: own doc only, lastSeen == request.time. players rules unchanged.
+- Match page: `index.html?match=<id>` → `main.js` → `ui/online-match.js startOnline` (sign-in check, load match, seat,
+  GM flags, `watchMoves`) → `ui/match-flow.js startOnlineMatch(setup, pastMoves)` (past moves applied silently, so a
+  reload resumes the match) and `receiveMove` for new ones. In online mode `doMove` SENDS (sendMove, one at a time:
+  `sending` flag) and every move, own too, is applied from the log via a queue drained in `ready()`; `nextRound` stays
+  local; drain waits while phase is roundEnd. p1 calls the coin, p2 sees `showCoinWait`; redraw is simultaneous with a
+  "Waiting for X to redraw" strip (`#online-status`). Texts use `view.me` (not "p1"). End screen: only "Back to the
+  lobby"; `onEnd` → finishMatch then reportResult (idempotent via pXReported). Host's screen saves rounds per round.
+- Lobby (`lobby-demo.html`): fake data removed (NAMES/LEADERS/timers/demo buttons). Lists follow `watchLobby`; waiting
+  games hidden after 150 s without heartbeat, playing ones after 15 min without a move; your own stale waiting game
+  is cancelled on load; pagehide cancels hosting + deletes presence. Opponent found → 3 s → match page. Your own live
+  match shows "Back in". Watch = real replay from the log (catch up silently, then one move per 1.3 s). Leaderboard =
+  top 10 by wins + "···" + your rank (unless in top 10), refreshed every 60 s with your record and players online.
+  Decks are kept in localStorage (`aom-lobby-decks`). Viewers per live game = count of presence.watching (only while
+  the live list is shown).
+- Menu: Sign out in the top right (`#menu-account`, `main-menu.js showAccount/signOut`), only while signed in.
+- Known limits (accepted for the course, tell the user if asked): seed cheating (open question 1); results are
+  written by the players' own browsers; no "claim win" if the opponent leaves mid-match (open question 2: still
+  open; reload resumes, Give up ends it); viewers see both hands (open question 6); a closed tab can leave a stale
+  viewer count until the match ends. Read cost: every move updates the match doc, which every lobby viewer re-reads.
+- HOW IT WAS TESTED (no Node on the user's PC, so in Claude's cloud session): Firebase emulators (firebase-tools,
+  Firestore + Auth) with the rules file; `@firebase/rules-unit-testing` script (64 allow/deny checks, all pass);
+  Playwright end-to-end with gstatic routed to the npm `firebase@10.12.2` CDN builds and `js/net/firebase.js` swapped
+  for an emulator-connected copy (no product code changed for tests): sign up/sign out/log in through the menu, host,
+  cancel, join, a full match moved by the AI through `doMove` on both screens, guest reloads mid-match, a third
+  player watches; both screens' final `game.match` identical, result counted once, leaderboard updated (24 checks,
+  3 runs green). Single player and hot-seat replayed to the end with no errors. Test scripts are not in the repo.
+  Gotcha: Playwright `waitForFunction` with an async predicate resolves at once (a Promise is truthy): poll instead.
+  The sign-in form can come back with an empty password if a script fills it within ~50 ms of opening (not a human).
+- The user must publish `firebase/firestore.rules` in the console before online play works on the real project.
 
 ## Lobby prototype (2026-11-17)
 `game/lobby-demo.html`: a standalone page like `codex-demo.html`, not linked from the game; the user will ask later

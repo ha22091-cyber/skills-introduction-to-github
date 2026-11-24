@@ -54,6 +54,148 @@ service cloud.firestore {
       allow read, write: if signedIn();
     }
 
-    // Everything else: closed. (The lobby's games and the matches' moves get their own rules when they're built.)
+    // Is this the signed-in player's own nickname? (Their account's made-up address is the nickname in small letters.)
+    function ownNickname(nickname) {
+      return nickname is string && nickname.lower() + "@aom.local" == request.auth.token.email;
+    }
+
+    // A player as a match stores them: { uid, nickname, wins, deck }, and it must be the writer themself.
+    function isMe(seat) {
+      return seat.keys().hasOnly(["uid", "nickname", "wins", "deck"])
+        && seat.uid == request.auth.uid
+        && ownNickname(seat.nickname)
+        && seat.wins is int
+        && seat.deck is map;
+    }
+
+    // MATCHES (js/net/online.js has the whole picture): matches/{id} = one match, from "Host a match" to the end.
+    // status: "waiting" (in the open games) -> "playing" (someone joined) -> "over".
+    // host plays p1, guest p2. players = [host uid, guest uid]: only they send moves.
+    match /matches/{matchId} {
+      // Every signed-in player can read them: the lobby lists the open games and the live games, viewers watch.
+      allow read: if signedIn();
+
+      // HOST A MATCH: by the host themself, waiting, nobody joined, no moves yet.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["status", "host", "guest", "players", "seed", "moveCount", "rounds", "winner", "createdAt", "lastSeen"])
+        && request.resource.data.status == "waiting"
+        && isMe(request.resource.data.host)
+        && request.resource.data.guest == null
+        && request.resource.data.players == [request.auth.uid]
+        && request.resource.data.seed is int
+        && request.resource.data.moveCount == 0
+        && request.resource.data.rounds == []
+        && request.resource.data.winner == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastSeen == request.time;
+
+      // CANCEL: only the host, only while it's waiting.
+      allow delete: if signedIn()
+        && resource.data.status == "waiting"
+        && resource.data.host.uid == request.auth.uid;
+
+      // EVERY CHANGE AFTERWARDS is one of these, and nothing else (changed() = the fields that change):
+      allow update: if signedIn() && (joining() || stillWaiting() || aMove() || roundScores() || theEnd() || counted());
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function isPlayer() {
+        return request.auth.uid in resource.data.players;
+      }
+
+      // 1. JOIN: someone else (not the host) becomes the guest of a waiting game, and it starts.
+      function joining() {
+        return resource.data.status == "waiting"
+          && resource.data.guest == null
+          && request.auth.uid != resource.data.host.uid
+          && changed().hasOnly(["guest", "status", "players", "startedAt", "lastMoveAt"])
+          && request.resource.data.status == "playing"
+          && isMe(request.resource.data.guest)
+          && request.resource.data.players == [resource.data.host.uid, request.auth.uid]
+          && request.resource.data.startedAt == request.time;
+      }
+
+      // 2. THE HOST IS STILL WAITING (every minute): only the time changes.
+      function stillWaiting() {
+        return resource.data.status == "waiting"
+          && resource.data.host.uid == request.auth.uid
+          && changed().hasOnly(["lastSeen"])
+          && request.resource.data.lastSeen == request.time;
+      }
+
+      // 3. A MOVE: the count goes up by exactly 1, and the move with the old count's number is written in the same
+      //    transaction (its own rules are below, under moves).
+      function aMove() {
+        return resource.data.status == "playing"
+          && isPlayer()
+          && changed().hasOnly(["moveCount", "lastMoveAt"])
+          && request.resource.data.moveCount == resource.data.moveCount + 1
+          && existsAfter(/databases/$(database)/documents/matches/$(matchId)/moves/$(string(resource.data.moveCount)));
+      }
+
+      // 4. THE ROUNDS' SCORES, for the lobby's live games (the host's screen writes them).
+      function roundScores() {
+        return resource.data.status == "playing"
+          && isPlayer()
+          && changed().hasOnly(["rounds"])
+          && request.resource.data.rounds is list
+          && request.resource.data.rounds.size() <= 10;
+      }
+
+      // 5. THE END: a player's screen marks it over, with the winner (and the last round's score).
+      function theEnd() {
+        return resource.data.status == "playing"
+          && isPlayer()
+          && changed().hasOnly(["status", "winner", "endedAt", "rounds"])
+          && request.resource.data.status == "over"
+          && request.resource.data.winner in ["p1", "p2", "draw"]
+          && request.resource.data.endedAt == request.time;
+      }
+
+      // 6. COUNTED: each player marks that their own win or loss was added to their record (once).
+      function counted() {
+        return resource.data.status == "over"
+          && ((request.auth.uid == resource.data.host.uid && changed().hasOnly(["p1Reported"]) && request.resource.data.p1Reported == true)
+            || (request.auth.uid == resource.data.guest.uid && changed().hasOnly(["p2Reported"]) && request.resource.data.p2Reported == true));
+      }
+
+      // THE MOVES: matches/{matchId}/moves/{n}, n = 0, 1, 2... Each one is written once and never changed: the log.
+      // Only a player of the match, only while it's being played, only the next number, only for their own seat
+      // (the host is p1, the guest p2). Whether the move is ALLOWED by the game's rules, the engine checks on both
+      // screens (core/game.js isAllowed); the database only keeps the order.
+      match /moves/{n} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.players
+          && get(/databases/$(database)/documents/matches/$(matchId)).data.status == "playing"
+          && int(n) == get(/databases/$(database)/documents/matches/$(matchId)).data.moveCount
+          && getAfter(/databases/$(database)/documents/matches/$(matchId)).data.moveCount == int(n) + 1
+          && request.resource.data.keys().hasOnly(["n", "seat", "move", "by", "at"])
+          && request.resource.data.n == int(n)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.move is map
+          && request.resource.data.move.seat == request.resource.data.seat
+          && ((request.resource.data.seat == "p1" && request.auth.uid == get(/databases/$(database)/documents/matches/$(matchId)).data.host.uid)
+            || (request.resource.data.seat == "p2" && request.auth.uid == get(/databases/$(database)/documents/matches/$(matchId)).data.guest.uid));
+        allow update, delete: if false;
+      }
+    }
+
+    // WHO'S IN THE LOBBY: presence/{uid} = { nickname, watching, lastSeen }. Each player writes only their own, every
+    // minute while the lobby is open ("players online"); watching = the match they watch (its viewers), or null.
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["nickname", "watching", "lastSeen"])
+        && ownNickname(request.resource.data.nickname)
+        && (request.resource.data.watching == null || request.resource.data.watching is string)
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Everything else: closed.
   }
 }

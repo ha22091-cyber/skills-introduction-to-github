@@ -1,8 +1,47 @@
-// SOUNDS: the game's short sound effects (assets/audio/sounds/). Music will come here too (assets/audio/music/).
-// To add a sound: put the file in assets/audio/sounds/, write its name in SOUND_FILES, then call
+// AUDIO: the game's music and its short sound effects.
+//
+//   MUSIC  = long tracks in the background: the menu's, each faction's.       Files: assets/audio/music/
+//   SOUNDS = short effects (a card played, a pass, your turn).              Files: assets/audio/sounds/
+//
+// TO ADD MUSIC: put the .mp3 in assets/audio/music/ and write its file name in the right list of MUSIC below.
+// A list with several tracks: each time one is needed, one of them is picked at random (same chance each). To make
+// one more likely, write it twice.
+// TO ADD A SOUND: put the .mp3 in assets/audio/sounds/, write its name in SOUND_FILES, then call
 // playSound("its-name") where it should play.
+//
+// The player's choices (music on/off, sounds on/off, both volumes) are kept in the browser (localStorage), so they're
+// the same next time, on every page. The ♫ and speaker buttons turn them on and off (js/ui/sound-settings.js); the
+// volumes keep their defaults below (no slider for them since 2026-11-24, to keep it simple).
+//
 // Sound belongs to the screen, so the engine (core/) never plays one: the AI tries out moves on a copy of the
 // match, and you'd hear every card it only thought about.
+
+// ---------- What plays (the only part you need to edit) ----------
+
+// The music lists. Each name is a file in assets/audio/music/. THESE ARE PLACEHOLDERS (2026-11-24): the files don't
+// exist yet, so the game is silent there (the console says which file is missing). Put a file with that name in the
+// folder, or change the name here.
+const MUSIC = {
+	menu: ["menu.mp3"], // the title, the main menu and the deck builder
+	// The codex (codex-demo.html). A TRY-OUT (2026-11-24): "Call of the Ancients" (A Plague Tale: Requiem, copyrighted:
+	// swap it before the game is published), its first 30 s + 5 s of silence, so the loop has a quiet pause.
+	codex: ["codex.mp3"],
+
+	// A match: the soundtrack of YOUR faction (the player at this screen), picked at random from its list.
+	// The ids are the factions' ids (core/factions.js).
+	mesopotamia: ["mesopotamia-1.mp3", "mesopotamia-2.mp3"],
+	arabs: ["arabs-1.mp3", "arabs-2.mp3"],
+	monsters: ["monsters-1.mp3", "monsters-2.mp3"],
+	kurds: ["kurds-1.mp3", "kurds-2.mp3"],
+	match: ["battle.mp3"], // a match whose faction has no list above (the ?abilities test deck has no faction)
+};
+
+// Which list each screen plays (the ids of the .screen sections in index.html). The board isn't here: a match picks
+// its faction's list itself (js/ui/match-flow.js calls playFactionMusic).
+const SCREEN_MUSIC = {
+	"menu-screen": "menu",
+	"deck-builder-screen": "menu", // the same list as the menu: it just keeps playing, it doesn't start again
+};
 
 const SOUND_FILES = [
 	"card", // the mouse goes onto a card you can pick, or you pick it
@@ -18,6 +57,44 @@ const SOUND_FILES = [
 
 // Which sound a card makes when it's played, by its row.
 const ROW_SOUNDS = { close: "common1", ranged: "common2", siege: "common3" };
+
+// ---------- The player's settings ----------
+
+const SAVE_KEY = "aom-audio";
+export const settings = load();
+
+function load() {
+	const defaults = { music: true, sounds: true, musicVolume: 0.4, soundVolume: 0.8 };
+	// The browser can refuse localStorage (a private window): then the defaults are used, and nothing breaks.
+	try {
+		return { ...defaults, ...JSON.parse(localStorage.getItem(SAVE_KEY)) };
+	} catch {
+		return defaults;
+	}
+}
+
+function save() {
+	try {
+		localStorage.setItem(SAVE_KEY, JSON.stringify(settings));
+	} catch {
+		// not saved this time: it still works until the page is closed
+	}
+}
+
+// The Settings panel calls this: setAudio({ music: false }) or setAudio({ soundVolume: 0.5 }).
+export function setAudio(changes) {
+	Object.assign(settings, changes);
+	save();
+	if (!settings.music) {
+		fadeTo(0, () => music.pause());
+	} else if (music.paused) {
+		startTrack();
+	} else {
+		fadeTo(settings.musicVolume);
+	}
+}
+
+// ---------- Sounds ----------
 
 // Every file is loaded once, when the game starts, so it's ready the moment it's needed.
 const sounds = {};
@@ -36,12 +113,15 @@ export function playSound(name) {
 		console.error(`There is no sound "${name}" in audio.js`);
 		return;
 	}
+	if (!settings.sounds) return;
 	// A game that isn't the active window stays quiet. Windows sends the mouse and the wheel to whatever is under the
 	// mouse, even a window in the background, so moving or scrolling over it would otherwise make sounds.
 	if (!document.hasFocus()) return;
 	// A copy each time, so sounds in quick succession (the mouse going over your hand) don't cut each other off.
 	// Browsers block sound until the player's first click. play() then fails, which is fine: it just stays silent.
-	sound.cloneNode().play().catch(() => {});
+	const copy = sound.cloneNode();
+	copy.volume = settings.soundVolume;
+	copy.play().catch(() => {});
 }
 
 // The sound of a card being played on this row ("close", "ranged" or "siege").
@@ -64,4 +144,77 @@ export function setupHoverSound(zone) {
 	zone.addEventListener("mouseleave", () => {
 		hovered = null;
 	});
+}
+
+// ---------- Music ----------
+// ONE player for all the music (sounds get a new copy each time; music never plays two tracks at once).
+// Changing list = the old track fades out, the new one fades in.
+
+const music = new Audio();
+let list = null; // the name of the list playing now ("menu", "mesopotamia", ...)
+
+// screens.js calls this every time a screen is shown.
+export function playScreenMusic(screenId) {
+	if (SCREEN_MUSIC[screenId]) playMusic(SCREEN_MUSIC[screenId]);
+}
+
+// match-flow.js calls this when a match starts, with your faction's id ("mesopotamia").
+export function playFactionMusic(faction) {
+	playMusic(MUSIC[faction] ? faction : "match");
+}
+
+// Plays a list of MUSIC by its name. Nothing happens if that list is already playing (Play again keeps the music).
+export function playMusic(name) {
+	if (name === list) return;
+	list = name;
+	fadeTo(0, startTrack);
+}
+
+// A track of the list, picked at random, from the start.
+function startTrack() {
+	const files = MUSIC[list] || [];
+	if (files.length === 0 || !settings.music) return music.pause();
+	const file = files[Math.floor(Math.random() * files.length)]; // each name in the list has the same chance
+	music.src = `assets/audio/music/${file}`;
+	music.loop = files.length === 1; // a list of one: the same track again, with no gap
+	music.volume = 0;
+	music.play().then(() => fadeTo(settings.musicVolume)).catch(() => {}); // blocked before the first click: see below
+}
+
+// The end of a track: another one of the same list, picked at random.
+music.addEventListener("ended", startTrack);
+
+music.addEventListener("error", () => {
+	if (!music.src) return;
+	console.warn(`No music file at ${decodeURI(new URL(music.src).pathname)}. Put one there, or change MUSIC in js/ui/audio.js.`);
+});
+
+// Browsers don't play anything before the player clicks or presses a key on the page. So the music is started
+// again at the first click ("Click to start" is one) or key.
+for (const type of ["pointerdown", "keydown"]) {
+	document.addEventListener(type, () => {
+		if (settings.music && music.paused && list && !music.error) startTrack();
+	});
+}
+
+// The tab is hidden or the window minimized: the music waits, and goes on where it stopped when you come back.
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) music.pause();
+	else if (settings.music && list && music.src) music.play().catch(() => {});
+});
+
+// The volume slides to `target` (0 = silent, 1 = full) in about half a second, then calls `done`.
+let fadeTimer = null;
+function fadeTo(target, done) {
+	clearInterval(fadeTimer);
+	fadeTimer = setInterval(() => {
+		const gap = target - music.volume;
+		if (Math.abs(gap) <= 0.05) {
+			music.volume = target;
+			clearInterval(fadeTimer);
+			if (done) done();
+		} else {
+			music.volume += Math.sign(gap) * 0.05;
+		}
+	}, 25);
 }

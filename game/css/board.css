@@ -349,3 +349,6 @@
 		background-color: rgba(255, 214, 120, 0.22);
 	}
 }
+
+/* The ♫ and speaker buttons (css/sound.css): under your leader, like the reference's ♫ beside its Pass button. */
+#board-sound { --x: 120; --y: 990; --w: 140; --h: 56; --sound-size: 40; column-gap: calc(14 * var(--px)); }

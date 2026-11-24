@@ -14,6 +14,11 @@
 //    2026-11-21 (js/net/accounts.js). Firebase remembers the sign-in in this browser, so once signed in, Multiplayer
 //    goes straight to the lobby. The Firebase code is loaded only when it's needed (import() below): without
 //    internet the game still starts, only Multiplayer says there's no connection.
+// 4. THE TOP RIGHT CORNER: the music and sound buttons (ui/sound-settings.js), then the account. Signed in: who, with
+//    a Sign out button (2026-11-22). Signed out: a Sign in button (2026-11-24), the second way to sign in. It opens
+//    the same Sign in window as Multiplayer, but afterwards you stay on the menu instead of going to the lobby.
+// 5. BACK FROM ANOTHER PAGE (the lobby, the codex): their "Back to the menu" opens index.html?menu, which skips
+//    "Click to start" and shows the menu at once. Fullscreen still needs a click: the first click turns it on.
 // showMenu() (exported) brings the menu back from another screen (the deck builder's and the end screen's buttons).
 import { playSound } from "./audio.js";
 import { showScreen } from "./screens.js";
@@ -51,6 +56,21 @@ export function setupMainMenu() {
 	window.addEventListener("pageshow", (event) => {
 		if (event.persisted && !menu.hidden) showMenu();
 	});
+
+	// index.html?menu: back from the lobby or the codex, so straight to the menu (see 5. at the top).
+	if (new URLSearchParams(location.search).has("menu")) openWithoutTitle();
+}
+
+// The menu at once, without "Click to start". Fullscreen can only start from a click, so the first click anywhere
+// on the page turns it back on (the click still does what it was for, like opening a menu button).
+function openWithoutTitle() {
+	started = true;
+	menu.classList.add("open");
+	setTimeout(() => select(0, false), 600); // after the buttons have come in
+	sparkLoop();
+	document.addEventListener("pointerdown", () => {
+		if (!document.fullscreenElement && window.self === window.top) document.documentElement.requestFullscreen?.().catch(() => {});
+	}, { once: true });
 }
 
 // Shows the menu (open, not the title again) and makes it usable.
@@ -236,9 +256,10 @@ function makeEmbers() {
 	}
 }
 
-// ---------- Sign in (Multiplayer) ----------
+// ---------- Sign in (Multiplayer, or the corner's Sign in) ----------
 // Multiplayer asks for a nickname and a password first. "Create an account" adds a second password field.
-// The accounts are real (Firebase, js/net/accounts.js). Then the lobby demo opens; it reads who's signed in itself.
+// The accounts are real (Firebase, js/net/accounts.js). Then the lobby opens; it reads who's signed in itself.
+// The corner's Sign in opens the same window; once you're in, it closes and you stay on the menu.
 
 const signInBox = document.getElementById("sign-in");
 const form = document.getElementById("sign-in-form");
@@ -246,8 +267,9 @@ const message = document.getElementById("sign-in-message");
 let signing = false; // Sign in is open
 let creating = false; // "Create an account" instead of "Sign in"
 let busy = false; // waiting for Firebase's answer
-let lobbyPage = ""; // where to go once you're in
+let lobbyPage = ""; // where to go once you're in ("": nowhere, stay on the menu: the corner's Sign in)
 let player = null; // who's signed in in this browser ({ nickname, wins, losses }), or null
+let known = false; // Firebase has answered who's signed in (or couldn't be reached): the corner can say it
 
 // The accounts code (js/net/accounts.js), loaded the first time it's needed. null: it couldn't be loaded (offline).
 let accountsLoading = null;
@@ -260,8 +282,24 @@ function accounts() {
 const PROBLEM_FIELDS = { nickname: "nickname-field", taken: "nickname-field", password: "password-field", wrong: "password-field" };
 
 function setupSignIn() {
-	// Ask Firebase, in the background, whether someone is still signed in from last time.
-	accounts().then((net) => net && net.onPlayerChange((signedIn) => (player = signedIn)));
+	// Ask Firebase, in the background, whether someone is still signed in from last time. It answers again after
+	// every sign in and sign out: the corner shows who it is.
+	// No connection: the corner offers Sign in anyway (the window then says there's no connection).
+	accounts().then((net) => {
+		if (!net) {
+			known = true;
+			return showAccount();
+		}
+		net.onPlayerChange((signedIn) => {
+			player = signedIn;
+			known = true;
+			showAccount();
+		});
+	});
+	document.getElementById("menu-sign-out").addEventListener("click", signOut);
+	document.getElementById("menu-sign-in").addEventListener("click", () => {
+		if (!leaving && !signing) openSignIn(null);
+	});
 
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault(); // the page stays: we decide what happens
@@ -284,11 +322,23 @@ function setupSignIn() {
 			busy = false;
 			return refuse(PROBLEM_FIELDS[error.code] || "nickname-field", error.message);
 		}
-		busy = false;
-		leaving = true;
 		playSound("menu_buy");
 		showMessage(creating ? `Account made. Welcome, ${player.nickname}!` : `Welcome back, ${player.nickname}!`, true);
-		document.getElementById("sign-in-go").classList.add("chosen");
+		const go = document.getElementById("sign-in-go");
+		go.classList.add("chosen");
+		showAccount();
+		// From the corner's Sign in: the window closes and you stay on the menu (busy until then: no second send).
+		if (!lobbyPage) {
+			setTimeout(() => {
+				busy = false;
+				go.classList.remove("chosen");
+				closeSignIn(false);
+			}, 900);
+			return;
+		}
+		// From Multiplayer: on to the lobby.
+		busy = false;
+		leaving = true;
 		setTimeout(() => (location.href = new URL(lobbyPage, document.baseURI).href), 900);
 	});
 	// Step 1: the two buttons. The mouse moves the glow from one to the other; a click opens that form.
@@ -315,10 +365,40 @@ function setupSignIn() {
 	});
 }
 
-// Opens on step 1: "Create new account" or "Log in".
+// The top right corner: "Signed in as DuneWalker · Sign out", or a Sign in button when nobody is signed in.
+// Nothing until Firebase has answered (a signed-in player would otherwise see "Sign in" flash for a moment).
+function showAccount() {
+	document.getElementById("menu-account").hidden = !known;
+	document.getElementById("menu-signed-in").hidden = !player;
+	document.getElementById("menu-sign-out").hidden = !player;
+	document.getElementById("menu-sign-in").hidden = Boolean(player);
+	if (player) document.getElementById("menu-account-name").textContent = player.nickname;
+}
+
+// SIGN OUT: Firebase forgets the sign-in in this browser. The corner shows Sign in again, and the next click on
+// Multiplayer asks to log in again.
+async function signOut() {
+	if (leaving || busy) return;
+	const net = await accounts();
+	if (!net) return;
+	const name = player ? player.nickname : "";
+	try {
+		await net.signOut();
+	} catch {
+		return toast("No connection: try again.");
+	}
+	player = null; // (onPlayerChange says it too, a moment later)
+	showAccount();
+	playSound("discard");
+	toast(name ? `Signed out. See you, ${name}!` : "Signed out.");
+}
+
+// Opens on step 1: "Create new account" or "Log in". item: the Multiplayer button (then the lobby comes next), or
+// null for the corner's Sign in (then you stay on the menu).
 function openSignIn(item) {
 	signing = true;
-	lobbyPage = item.dataset.go;
+	lobbyPage = item ? item.dataset.go : "";
+	document.getElementById("sign-in-kicker").textContent = item ? "Multiplayer" : "Your account";
 	playSound("explaining");
 	showChoice();
 	signInBox.hidden = false;
@@ -381,6 +461,8 @@ function setMode(create) {
 function problem() {
 	const nickname = document.getElementById("nickname").value.trim();
 	const password = document.getElementById("password").value;
+	// The most likely mix-up: typing an email address (the reminder under the field says it too).
+	if (nickname.includes("@")) return ["nickname-field", "Use a game nickname here, not your email (for example DuneWalker)."];
 	if (!/^[A-Za-z0-9_]{3,16}$/.test(nickname)) return ["nickname-field", "Nickname: 3 to 16 letters, numbers or _ (no spaces)."];
 	// Any password, any length (your rule, 2026-11-18). Only an empty one is refused.
 	if (password.length === 0) return ["password-field", "Type a password (any length)."];

@@ -87,7 +87,7 @@ Write the **id**, not the name: `faction: "mesopotamia"`, not `faction: "Old Mes
 A card with a faction id that doesn't exist shows up in **no** faction's collection.
 The list lives in `game/js/core/factions.js`.
 
-## 6. The abilities: 23
+## 6. The abilities: 26
 
 All of them work. Since the 2026-11-20 clean-up many have **no card** using them (the sample cards were deleted):
 they come back as soon as a card gets the ability. "Card now" = the card using it today.
@@ -117,6 +117,9 @@ they come back as soon as a card gets the ability. "Card now" = the card using i
 | `"lure"` | Lured Away | The opponent's **weakest** unit (power shown now) walks to **your** side, same row. Ties: you pick (AI: the match's random). Needs an enemy unit. The lured unit ends in your discard pile | special | Majnoon |
 | `"scorch"` | Scorch | The strongest unit(s) on the board burn, on both sides | special | none |
 | `"clear"` | Clear Weather | All the weather leaves the board | special | Clear Weather |
+| `"eye"` | An Eye for an Eye | The strongest enemy unit in its row, if stronger, is lowered to this card's power (fixed at that moment, picks by itself) | unit, **Mesopotamia only** | none (2026-11-24) |
+| `"scribe"` | Royal Scribe | When it's **destroyed** (Scorch, a wish's sacrifice; not the end of a round), its owner draws a card | unit, **Mesopotamia only** | none (2026-11-24) |
+| `"gardens"` | Hanging Gardens | Weather doesn't hurt its row on its side: every card there keeps its full power | unit, **Mesopotamia only** | none (2026-11-24) |
 
 **"Needs activation"** (2026-11-20): an ability with an `activate(match, unit, row)` function in `abilities.js`
 waits to be woken by the Water of Life or the Tablet. Only the Shapeshifter has one today; a new waiting card only
@@ -125,7 +128,7 @@ needs its own `activate`, and both specials work on it (`needsActivation`, `slee
 **Flags** an ability can carry in `abilities.js` (the engine, the board and the AI all read them): `goesToOpponent`
 (spy), `chooseRow` (horn), `rows` (agile), `targetsOwnRow` (water), `targetsOwnUnit` (decoy), `targetsEnemyUnit` +
 `enemyRows` + `canTarget` (possess, burden), `targetsSleeper` (tablet), `luresWeakest` (lure), `playsAnywhere`
-(scorch), `clearsWeather`, `needsWish`, `weatherRow`; hooks `onPlay`, `onChoose`, `onTurnStart`, `activate`.
+(scorch), `clearsWeather`, `needsWish`, `weatherRow`; hooks `onPlay`, `onChoose`, `onTurnStart`, `onDestroyed`, `activate`.
 A new ability with a pick needs: the flag in `abilities.js`, a check in `canPlayCard` (`core/game.js`), the glowing
 places in `placesFor` (`ui/play-card.js`), its choices in `targetChoices`/`rowChoices` (`core/ai.js`), maybe a
 `PLANS` line, its icon in `ui/card-factory.js`, and a type check in `core/create-card.js`.
