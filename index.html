@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- The site's root page. GitHub Pages can only host from the root or from /docs, and the game lives in /game,
+     so this page sends visitors straight to game/. It keeps anything after the address, like ?match=... -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Age of Mythology</title>
+	<meta http-equiv="refresh" content="0; url=game/">
+	<script>location.replace("game/" + location.search + location.hash);</script>
+</head>
+<body style="background:#000;color:#d9ad5e;font-family:sans-serif;text-align:center;padding-top:40vh">
+	<a href="game/" style="color:inherit">Open the game</a>
+</body>
+</html>
