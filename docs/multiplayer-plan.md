@@ -50,6 +50,19 @@ What exists now (the "Status" paragraph above and parts of "Lobby prototype" are
   top 10 by wins + "···" + your rank (unless in top 10), refreshed every 60 s with your record and players online.
   Decks are kept in localStorage (`aom-lobby-decks`). Viewers per live game = count of presence.watching (only while
   the live list is shown).
+- Reliability fixes 2026-11-25 (`multiplayer-fix-report.md`): `next()` try/catch + `whatNext()` frees the screen on a
+  failed banner (no permanent `busy`); `askAgain()` reopens coin call / choice carousel / redraw when a send fails or is
+  refused; `whatNext` has an online coin branch. **Sync check**: every sent move carries `sync: { at, state }` (`at` =
+  moves of the log applied by the sender, `state` = `summaryOf(match)`, null at roundEnd because nextRound is local).
+  Receivers keep `checks[n]` and warn once on mismatch; `withoutSync()` strips it before the engine. `online.sendMove`
+  returns true/false (written). GM flags read failure now stops the match (was: silently false on one side = desync).
+  `accounts.onPlayerChange` calls `back(null, error)` when the profile can't load. Not tested live on two computers yet.
+  **Turn timer (user's decision 2026-11-25, answers open question 2):** no move for 3 min = loss; countdown in the
+  status strip for the last 30 s; the waiting screen sends `{ type: "timeout", seat }` (engine: allowed only if
+  `waitingFor(match)` has the other seat and not yours; sets `match.timedOut`, winner = claimer). Clock = local
+  `lastMoveAt`, reset per drained move and on page load. Connection/presence tracking: user unsure, not built.
+  The user tests with two windows on ONE PC: same-browser windows share the Firebase sign-in → `online-match.js` now
+  stops with "Another account signed in" if the uid changes; tell them to use 2 browsers or a private window.
 - Menu: Sign out in the top right (`#menu-account`, `main-menu.js showAccount/signOut`), only while signed in.
 - Known limits (accepted for the course, tell the user if asked): seed cheating (open question 1); results are
   written by the players' own browsers; no "claim win" if the opponent leaves mid-match (open question 2: still

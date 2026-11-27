@@ -2589,6 +2589,7 @@
 			playSound("round_win");
 			let title = match.winner ? `${match[match.winner].name} wins the match!` : "The match is a draw!";
 			if (match.gaveUp) title = `${match[match.gaveUp].name} gave up: ${match[match.winner].name} wins!`;
+			if (match.timedOut) title = `${match[match.timedOut].name} ran out of time: ${match[match.winner].name} wins!`;
 			const rounds = match.rounds.map((round, i) => `Round ${i + 1}: ${round.p1} – ${round.p2}`).join(" · ");
 			const back = element("button", "line-button", "Back to the live games");
 			back.addEventListener("click", leaveWatch);
@@ -2607,6 +2608,7 @@
 			const name = match[move.seat] ? match[move.seat].name : "";
 			if (move.type === "pass") return `${name} passed.`;
 			if (move.type === "giveUp") return `${name} gave up.`;
+			if (move.type === "timeout") return `${match[move.seat === "p1" ? "p2" : "p1"].name} ran out of time.`;
 			if (move.type === "coin") return `${name} called ${move.call}.`;
 			if (move.type === "redraw") return `${name} swapped a card.`;
 			if (move.type === "keepHand") return `${name} is ready.`;
@@ -3017,7 +3019,8 @@
 			} catch {
 				return stop("No connection", "Online play needs the internet (Firebase couldn't be reached).");
 			}
-			accounts.onPlayerChange((player) => {
+			accounts.onPlayerChange((player, error) => {
+				if (error) return stop("No connection", "Your account couldn't be loaded. Check the internet and reload the page.");
 				if (!player) return stop("Sign in first", "Multiplayer needs an account: go back to the menu and click Multiplayer.");
 				if (live) return; // (Firebase answers again after a token refresh: everything is running already)
 				live = true;

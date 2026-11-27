@@ -53,10 +53,25 @@ const SOUND_FILES = [
 	"turn_me", "turn_op", // your turn, the opponent's turn
 	"menu_buy", // deck builder: a card goes from the collection into your deck
 	"discard", // deck builder: a card goes from your deck back to the collection
+	// The codex (codex-demo.html). TRY-OUTS (2026-11-26), copied from the reference's sfx/: the user decides if they stay.
+	"menu_opening", // the codex opens
+	"redraw", // the redraw window ("swap your cards") opens at the start of a match (js/ui/redraw.js); and, for
+	// now, the codex shows another faction (the user hasn't decided that one yet)
+	"game_buy", // the codex shows another tab (Cards, Abilities, Story) or filter
+	// The Sandstorm weather card (WEATHER_SOUNDS below). Made 2026-11-26 from the user's sandstorm recording: 3.9 s of
+	// it, about 3 semitones lower, softer, quieter, with a 0.6 s fade in and a 2 s fade out.
+	"sandstorm",
 ];
 
 // Which sound a card makes when it's played, by its row.
 const ROW_SOUNDS = { close: "common1", ranged: "common2", siege: "common3" };
+
+// WEATHER SOUNDS (2026-11-26): a short sound when a weather card is played, by the card's ability id (core/cards.js).
+// Each file is a brief clip (about 4.7 s) that fades in and out by itself, so it never loops: you hear the storm
+// arrive, then it's quiet again. Only ONE weather sound plays at a time: a new one (or Clear Weather, or the end of
+// the round) fades out the one still playing, so rain + sandstorm + sunstroke never pile up.
+// TO ADD ONE: put e.g. rain.mp3 in assets/audio/sounds/, add "rain" to SOUND_FILES and rain: "rain" here.
+const WEATHER_SOUNDS = { sandstorm: "sandstorm" };
 
 // ---------- The player's settings ----------
 
@@ -107,21 +122,58 @@ for (const name of SOUND_FILES) {
 	sounds[name] = sound;
 }
 
+// It answers (a promise) true if the sound really plays, false if not: off, blocked, or the window isn't active. Most
+// callers ignore that; the codex uses it to try its opening sound again at the first click.
 export function playSound(name) {
 	const sound = sounds[name];
 	if (!sound) {
 		console.error(`There is no sound "${name}" in audio.js`);
-		return;
+		return Promise.resolve(false);
 	}
-	if (!settings.sounds) return;
+	if (!settings.sounds) return Promise.resolve(false);
 	// A game that isn't the active window stays quiet. Windows sends the mouse and the wheel to whatever is under the
 	// mouse, even a window in the background, so moving or scrolling over it would otherwise make sounds.
-	if (!document.hasFocus()) return;
+	if (!document.hasFocus()) return Promise.resolve(false);
 	// A copy each time, so sounds in quick succession (the mouse going over your hand) don't cut each other off.
 	// Browsers block sound until the player's first click. play() then fails, which is fine: it just stays silent.
 	const copy = sound.cloneNode();
 	copy.volume = settings.soundVolume;
+	return copy.play().then(() => true, () => false);
+}
+
+// ---------- Weather sounds ----------
+
+let weatherSound = null; // the weather clip playing now (a copy of the sound), or null
+
+// match-flow.js calls this when a special card is played, with its ability id ("sandstorm", "rain", "clear", ...).
+// A weather card with a sound plays it (and fades out the one still playing); Clear Weather only fades it out.
+export function playWeatherSound(ability) {
+	if (!WEATHER_SOUNDS[ability] && ability !== "clear") return; // not weather, or weather with no sound yet
+	stopWeatherSound();
+	const sound = sounds[WEATHER_SOUNDS[ability]];
+	if (!sound || !settings.sounds || !document.hasFocus()) return; // the same rules as playSound
+	const copy = sound.cloneNode();
+	copy.volume = settings.soundVolume;
+	copy.addEventListener("ended", () => {
+		if (weatherSound === copy) weatherSound = null;
+	});
+	weatherSound = copy;
 	copy.play().catch(() => {});
+}
+
+// The weather clip still playing (if any) fades out in about a third of a second. The end of a round calls it too.
+export function stopWeatherSound() {
+	const copy = weatherSound;
+	if (!copy) return;
+	weatherSound = null;
+	const timer = setInterval(() => {
+		if (copy.volume <= 0.05) {
+			clearInterval(timer);
+			copy.pause();
+		} else {
+			copy.volume -= 0.05;
+		}
+	}, 20);
 }
 
 // The sound of a card being played on this row ("close", "ranged" or "siege").

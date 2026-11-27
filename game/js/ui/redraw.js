@@ -27,6 +27,8 @@ export function showRedraw(match, seat, title) {
 	document.getElementById("redraw-title").textContent = title;
 	document.getElementById("redraw-left").textContent = left === 1 ? "1 swap left" : `${left} swaps left`;
 	handZone.replaceChildren(...sortHand(match[seat].hand).map((card) => createCardElement(card)));
+	// The window opens (it was hidden): its sound, like the reference. Not after a swap, when it's already open.
+	if (overlay.hidden) playSound("redraw");
 	overlay.hidden = false;
 }
 

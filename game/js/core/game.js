@@ -30,6 +30,10 @@
 //                                       Until then nobody can play or pass: the turn waits
 //   { type: "pass", seat }
 //   { type: "giveUp", seat }            loses the match right away
+//   { type: "timeout", seat }           ONLINE (2026-11-25): seat wins, because the other player took too long to
+//                                       move. Only allowed while the match waits for the OTHER player (waitingFor).
+//                                       The engine never looks at the clock: the screen decides when time is up
+//                                       (ui/match-flow.js, the turn timer) and sends this move
 //   { type: "nextRound" }               clears the board and starts the next round. No seat: the screen sends it
 //                                       once it has shown the round's result
 //
@@ -74,6 +78,7 @@ export function newMatch(players, seed = newSeed()) {
 		rounds: [], // every finished round: { p1: score, p2: score, winner: a seat, or null for a tie }
 		winner: null,
 		gaveUp: null, // the seat that gave up, if one did
+		timedOut: null, // online: the seat that ran out of time, if one did (the "timeout" move)
 		gm: { p1: Boolean(players.p1.gm), p2: Boolean(players.p2.gm) }, // which seats are Game Masters
 	};
 	match.p1 = newPlayer(match, "p1", players.p1.name, players.p1.deck);
@@ -141,6 +146,11 @@ export function isAllowed(match, action) {
 			);
 		case "giveUp":
 			return match.phase !== "matchEnd";
+		case "timeout": {
+			// The match must be waiting for the other player, and not for you too (both still redrawing: nobody wins).
+			const waiting = waitingFor(match);
+			return waiting.includes(other(action.seat)) && !waiting.includes(action.seat);
+		}
 		case "nextRound":
 			return match.phase === "roundEnd";
 		case "gm":
@@ -238,6 +248,10 @@ export function applyAction(match, action) {
 		case "giveUp":
 			match.gaveUp = action.seat;
 			endMatch(match, other(action.seat));
+			break;
+		case "timeout":
+			match.timedOut = other(action.seat);
+			endMatch(match, action.seat);
 			break;
 		case "nextRound":
 			nextRound(match);
@@ -423,6 +437,15 @@ function endRound(match, forcedWinner) {
 	if (p1Out && p2Out) endMatch(match, null);
 	else if (p1Out) endMatch(match, "p2");
 	else if (p2Out) endMatch(match, "p1");
+}
+
+// Whose move the match is waiting for right now: a list of seats (both, while both are still redrawing; empty at the
+// end of a round or of the match). The coin: the host (p1) calls it. A card to choose: only the chooser.
+export function waitingFor(match) {
+	if (match.phase === "coin") return ["p1"];
+	if (match.phase === "redraw") return SEATS.filter((seat) => match[seat].redrawsLeft > 0);
+	if (match.phase === "play") return [match.choice ? match.choice.seat : match.turn];
+	return [];
 }
 
 function endMatch(match, winner) {

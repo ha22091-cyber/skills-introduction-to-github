@@ -101,7 +101,9 @@ export async function joinGame(id, player, deck) {
 		const snapshot = await t.get(matchRef(id));
 		const match = snapshot.data();
 		if (!snapshot.exists() || match.status !== "waiting" || match.guest) throw new Error("Someone else joined this game first.");
-		if (Date.now() - ms(match.lastSeen) > WAITING_GONE_MS) throw new Error("This game's host has left.");
+		// (No time yet, while the server fills it in: not "gone".)
+		const seen = ms(match.lastSeen);
+		if (seen && Date.now() - seen > WAITING_GONE_MS) throw new Error("This game's host has left.");
 		t.update(matchRef(id), {
 			guest: seatOf(player, deck),
 			players: [match.host.uid, player.uid],
@@ -137,10 +139,12 @@ export async function rankOf(wins) {
 // PLAYERS ONLINE: "I'm in the lobby" (call it every HEARTBEAT_MS), and how many were there lately.
 // watching: the id of the match you're watching, or left out.
 export function here(nickname, watching = null) {
+	if (!uid()) return Promise.resolve(); // signed out in the meantime: nothing to say
 	return setDoc(doc(db, "presence", uid()), { nickname, watching, lastSeen: serverTimestamp() });
 }
 
 export function gone() {
+	if (!uid()) return Promise.resolve();
 	return deleteDoc(doc(db, "presence", uid()));
 }
 
@@ -184,15 +188,17 @@ export async function gameMasters(match) {
 // SEND A MOVE: it goes at the end of the log, number moveCount, in a transaction (two moves sent at the same moment
 // get two different numbers, one after the other). The move is NOT applied here: it comes back through watchMoves,
 // like the opponent's. A match that's over takes no more moves: then nothing is sent (no error: the move that ended
-// it is on its way to this screen).
+// it is on its way to this screen). Gives back true if the move was written, false if not (the match is over).
+// The move may carry `sync` { at, state }, the sender's summary of the match (ui/match-flow.js, "the sync check").
 export async function sendMove(id, move) {
-	await retried(async (t) => {
+	return retried(async (t) => {
 		const snapshot = await t.get(matchRef(id));
 		const match = snapshot.data();
-		if (match.status !== "playing") return;
+		if (match.status !== "playing") return false;
 		const n = match.moveCount;
 		t.set(doc(movesOf(id), String(n)), { n, seat: move.seat, move: plain(move), by: uid(), at: serverTimestamp() });
 		t.update(matchRef(id), { moveCount: n + 1, lastMoveAt: serverTimestamp() });
+		return true;
 	});
 }
 

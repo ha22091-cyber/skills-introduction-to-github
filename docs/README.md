@@ -13,6 +13,7 @@ the topic (table below) and `history.md` if it's a decision. Last cleaned up: 20
 | `ai.md` | the computer opponent (`core/ai.js`): rules list, PLANS, levels, measurements. Written for the user's presentation |
 | `screens.md` | screens and UI systems: menu, deck builder, board, animations, card view, picker, demo pages |
 | `multiplayer-plan.md` | multiplayer, accounts, Firebase, lobby, leaderboard, Vercel, XAMPP: decisions + design + status |
+| `multiplayer-fix-report.md` | **user-facing** report (2026-11-25): why online matches got stuck, what was fixed (busy freeze, lost coin/choice prompts, the **sync check** `sync: { at, state }` on every sent move), what's still open. Copy on the user's Desktop. `online-sync-issues.md` = Antigravity's earlier bug list (2026-11-24) |
 | `history.md` | dated decisions, balance test results, what was tried and dropped |
 | `icon-brief.md` | a brief the user pastes into the **Claude app** (which has Blender) to make the card icons: style, sizes, file names, Priority A (missing) and B (replace Witcher icons). When PNGs come back, wire them in `ui/card-factory.js` (ROW_ICONS, ABILITY_ICONS, SPECIAL_ICONS) |
 | `../firebase/README.md` | **user-facing**: Firebase setup steps, data model, rules file |
@@ -23,6 +24,16 @@ Not docs but kept: `Multiplayer Guide 1 - Firebase and GitHub Pages.docx`, `Mult
 router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their content is covered by `multiplayer-plan.md`.
 
 ## Current state (2026-11-24)
+- **New on 2026-11-26: codex sound effects** (`codex-demo.html`, comment block under its imports): hover a grid card
+  → `card`, click a card → `explaining` (both already in the game), and three TRY-OUTS copied from the reference's
+  `sfx/` the user is still deciding on: `menu_opening` (codex opens; replayed at the first click if the browser
+  blocked it), `redraw` (another faction), `game_buy` (another tab/filter). **`redraw` is a yes (user, 2026-11-26)
+  for the match's redraw window**: it plays when the window opens (`ui/redraw.js` `showRedraw`, only if it was
+  hidden, so not after each swap). The user picks from the listening page
+  `Desktop\Age of Mythology - Sound preview\sound-preview.html` (copies, outside the project). The codex music
+  starts 2 s after the page opens (`MUSIC_DELAY` in `codex-demo.html`, the user's wish). A "no" → delete the file from
+  `assets/audio/sounds/`, its line in `SOUND_FILES` (`ui/audio.js`) and its `playSound` call in the codex.
+  `playSound()` now returns a promise of true/false (did it really play).
 - **New on 2026-11-24:** three Old Mesopotamia abilities on no card yet (`eye`, `scribe`, `gardens`: `cards-guide.md`),
   the codex's darker look with the palace-hall background and every card's story (`core/lore.js`, read only by
   `codex-demo.html`), music support (`ui/audio.js`: MUSIC lists are placeholders, the mp3 files don't exist yet),
@@ -64,7 +75,9 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 - **Repository:** the user says the game will live in a DIFFERENT GitHub repository than the current one
   (`hamzaaahmad67-png/AGE-OF-Mythology`, branch `milestone-1`). 2026-11-24: the user asked to push to
   `github.com/ha22091-cyber/AGE-OF-Mythology-test`, branch `milestone-1`. GitHub answered "Repository not found" to
-  this PC's login (`hamzaaahmad67-png`): private and not shared with that account, or a different name. Not pushed.
+  this PC's login (`hamzaaahmad67-png`). Fixed by a second remote `test` = `https://ha22091-cyber@github.com/...`
+  (the username makes Git Credential Manager keep a separate `ha22091-cyber` login): `git push test online:milestone-1`
+  worked (fast-forward 7df6f76..0d54e10). `origin` was changed by the user to `ha22091-cyber/skills-introduction-to-github`.
 - **Cards:** 22 in `cards.js` (2026-11-20 clean-up: most imageless placeholders deleted, all abilities kept).
   Placeholders left so every faction has 22 units: Camel Rider, Archer, Catapult, Ifrit, Roc, Desert Stranger,
   Ghoul Unveiled, both leaders. Factions' own cards: Mesopotamia 3 (Assyrians), Monsters 1 (Old Man), Arabs 0, Kurds 0.

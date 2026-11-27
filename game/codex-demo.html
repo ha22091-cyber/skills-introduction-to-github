@@ -597,9 +597,32 @@
 		import { LORE } from "./js/core/lore.js"; // every card's story: who, which mythology, the tale
 		// The ♫ and speaker buttons (the same as in the game), and the codex's own music (the "codex" list in audio.js).
 		import { setupSoundSettings } from "./js/ui/sound-settings.js";
-		import { playMusic } from "./js/ui/audio.js";
+		import { playMusic, playSound, setupHoverSound } from "./js/ui/audio.js";
 		setupSoundSettings();
-		playMusic("codex");
+		// The music starts a little after the codex opens (the user's wish, 2026-11-26), so the page is quiet for a
+		// moment first. TO CHANGE THE WAIT: the number is in milliseconds (1000 = 1 second; 3000 = 3 seconds).
+		const MUSIC_DELAY = 2000;
+		setTimeout(() => playMusic("codex"), MUSIC_DELAY);
+
+		// THE CODEX'S SOUNDS (2026-11-26). Same files and same on/off button as the game (js/ui/audio.js):
+		//   the mouse goes onto a card in the grid  -> "card"         (like your hand in a match)
+		//   you click a card                        -> "explaining"   (like the card view in a match)
+		//   the codex opens                         -> "menu_opening" (try-out, from the reference)
+		//   another faction                         -> "redraw"       (try-out, from the reference)
+		//   another tab or filter                   -> "game_buy"     (try-out, from the reference)
+		// The opening sound: this is a new page, and the browser may block sound until the first click or key here.
+		// If it was blocked, it plays at that first click or key instead.
+		playSound("menu_opening").then((played) => {
+			if (played) return;
+			const retry = () => {
+				// only once: a click, then a key, must not play it twice
+				document.removeEventListener("pointerdown", retry, true);
+				document.removeEventListener("keydown", retry, true);
+				playSound("menu_opening");
+			};
+			document.addEventListener("pointerdown", retry, true);
+			document.addEventListener("keydown", retry, true);
+		});
 
 		// What the faction switch goes through: the game's factions, then the neutral cards.
 		const INFO = {
@@ -759,6 +782,7 @@
 				const chip = make("button", "codex-chip", `${label} · ${count}`);
 				chip.classList.toggle("active", id === show.filter);
 				chip.addEventListener("click", () => {
+					if (id !== show.filter) playSound("game_buy");
 					show.filter = id;
 					show.card = null;
 					draw();
@@ -798,6 +822,7 @@
 			const el = createCardElement(card);
 			if (card.sample) el.append(make("span", "codex-sample-tag", "sample"));
 			el.addEventListener("click", () => {
+				playSound("explaining");
 				show.card = card.id;
 				draw();
 			});
@@ -898,6 +923,7 @@
 		}
 
 		function changeFaction(id) {
+			if (id !== show.faction) playSound("redraw"); // the menu's current faction: nothing changes, no sound
 			show.faction = id;
 			show.filter = "all";
 			show.card = null;
@@ -931,10 +957,14 @@
 		});
 		for (const button of document.querySelectorAll("#codex-tabs button")) {
 			button.addEventListener("click", () => {
+				if (button.dataset.tab !== show.tab) playSound("game_buy");
 				show.tab = button.dataset.tab;
 				draw();
 			});
 		}
+		// The "card" sound when the mouse goes onto a card in the grid. #codex-main stays, only what's inside it is
+		// drawn again, so one listener on it is enough for every tab and faction.
+		setupHoverSound(document.getElementById("codex-main"));
 		document.addEventListener("keydown", (event) => {
 			if (event.key === "ArrowLeft") step(-1);
 			if (event.key === "ArrowRight") step(1);

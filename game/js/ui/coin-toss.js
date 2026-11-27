@@ -38,6 +38,11 @@ export function showCoinWait(question) {
 }
 
 // The coin spins and lands on `side` ("heads" or "tails"), then `text` shows under it for a moment.
+// ONLINE: the match ended before the coin was called (the host ran out of time): the coin goes away.
+export function hideCoin() {
+	overlay.hidden = true;
+}
+
 export async function showCoinResult(side, text) {
 	coin.className = side; // starts the spin that ends on that face
 	await wait(SPIN_MS);

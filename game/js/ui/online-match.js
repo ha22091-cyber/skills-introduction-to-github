@@ -22,7 +22,26 @@ export async function startOnline(id) {
 	} catch {
 		return stop("No connection", "Online play needs the internet (Firebase couldn't be reached).");
 	}
-	const player = await new Promise((resolve) => accounts.onPlayerChange(resolve));
+	// Who's signed in. If the profile can't be loaded, say so instead of staying on "Connecting..." forever.
+	// TWO WINDOWS OF THE SAME BROWSER SHARE ONE SIGN-IN: signing in as another player in one window signs this window
+	// in as that player too. Then this screen would send moves for the wrong seat (refused) and the match would
+	// seem stuck. So the listener stays on: if the account changes during the match, the match stops with a message.
+	let answered = false;
+	let playingAs = null;
+	const { player, error } = await new Promise((resolve) => {
+		accounts.onPlayerChange((player, error) => {
+			if (!answered) {
+				answered = true;
+				return resolve({ player, error });
+			}
+			if (error) return; // a short network problem later on isn't an account change
+			if (playingAs && (!player || player.uid !== playingAs)) {
+				stop("Another account signed in", "This browser now uses a different account (in another tab or window). For two players on one PC, use two different browsers, or one normal and one private (incognito) window.");
+			}
+		});
+	});
+	playingAs = player && player.uid;
+	if (error) return stop("No connection", "Your account couldn't be loaded. Check the internet and reload the page.");
 	if (!player) return stop("Sign in first", "Go back to the menu and click Multiplayer.");
 
 	let data;
@@ -36,7 +55,14 @@ export async function startOnline(id) {
 	if (!seat) return stop("This isn't your match", "Only its two players can play it. (Watch it from the lobby.)");
 	if (data.status === "waiting") return stop("Nobody has joined yet", "Go back to the lobby and wait there.");
 
-	const gm = await net.gameMasters(data).catch(() => ({ p1: false, p2: false }));
+	// The Game Master marks change what the engine allows, so both screens MUST have the same ones: if they can't be
+	// read, the match doesn't start (guessing "no GM" on one computer only would split the two matches apart).
+	let gm;
+	try {
+		gm = await net.gameMasters(data);
+	} catch (error) {
+		return stop("The match couldn't be loaded", `${error.message} Reload the page to try again.`);
+	}
 	const setup = {
 		players: {
 			p1: { name: data.host.nickname, deck: data.host.deck, gm: gm.p1 },

@@ -80,7 +80,18 @@ export function onPlayerChange(back) {
 		back(null);
 		return () => {};
 	}
-	return onAuthStateChanged(auth, async (user) => back(user ? await loadPlayer(user.uid) : null));
+	// If the profile can't be loaded (no internet), back(null, error): the caller can tell "not signed in" from
+	// "couldn't check". (Before, nothing was called at all and a screen could wait forever.)
+	return onAuthStateChanged(auth, async (user) => {
+		let player = null;
+		try {
+			player = user ? await loadPlayer(user.uid) : null;
+		} catch (error) {
+			console.error(error);
+			return back(null, error);
+		}
+		back(player);
+	});
 }
 
 // A player's profile from the database, or null.

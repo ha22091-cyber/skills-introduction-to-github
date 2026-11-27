@@ -11,7 +11,7 @@
 //                                    bottom. Your moves are SENT (game.online.send), not carried out: every move,
 //                                    yours too, is carried out when it comes back from the database (receiveMove), in
 //                                    the database's order, so both screens stay the same (js/net/online.js says why)
-import { newMatch, applyAction, isAllowed, SEATS } from "../core/game.js";
+import { newMatch, applyAction, isAllowed, waitingFor, SEATS } from "../core/game.js";
 import { DEFAULT_DECK } from "../core/deck.js";
 import { FACTIONS } from "../core/factions.js";
 import { ABILITIES, other } from "../core/abilities.js";
@@ -21,11 +21,11 @@ import { takeSnapshot, animateCards, MOVE_MS } from "./animate.js";
 import { takeLook, showChanges, loseLife, breakGems } from "./effects.js";
 import { takeAbilityLook, readAbilityEffects, playAbilityEffects } from "./ability-effects.js";
 import { banner, wait } from "./banner.js";
-import { askCoinCall, showCoinResult, showCoinWait } from "./coin-toss.js";
+import { askCoinCall, showCoinResult, showCoinWait, hideCoin } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
 import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
 import { openCardView, showWholePile, chooseCard } from "./card-view.js";
-import { playSound, playRowSound, playFactionMusic } from "./audio.js";
+import { playSound, playRowSound, playFactionMusic, playWeatherSound, stopWeatherSound } from "./audio.js";
 import { showWarning } from "./warning.js";
 
 const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
@@ -56,6 +56,27 @@ let waitingGiveUp = null;
 let queue = [];
 let sending = false;
 const statusBox = document.getElementById("online-status");
+
+// ONLINE, THE SYNC CHECK (2026-11-25): both screens must hold the same match. Each move you send carries a short
+// summary of YOUR match ("sync": after how many moves of the log, and what it looked like then). The other screen
+// compares it with its own summary at that same point (checks[n] = the summary after n moves of the log). If they
+// differ, the screens disagree (e.g. one computer runs an older cards.js) and the player is told, instead of the
+// match silently freezing on one side. applied = how many moves of the log this screen has carried out.
+let applied = 0;
+let checks = [];
+let outOfSyncShown = false;
+
+// ONLINE, THE TURN TIMER (2026-11-25, the user's numbers): a player who makes no move for 3 minutes loses. For the
+// last 30 seconds the strip at the top counts down on both screens. At 0 the WAITING player's screen sends
+// { type: "timeout" } (core/game.js), so the win goes through the log like any move and both screens end the same.
+// The clock restarts each time a move of the log is carried out here (and when the page opens: a reload gives the
+// other player a fresh 3 minutes).
+const TURN_LIMIT_MS = 3 * 60 * 1000;
+const COUNTDOWN_MS = 30 * 1000;
+let lastMoveAt = 0; // Date.now() when this screen last carried out a move of the log
+let clock = null; // the setInterval that checks the time, once a second
+let statusText = ""; // what showStatus says (the countdown goes after it)
+let timerText = "";
 
 // main.js calls this once.
 export function setupMatchFlow() {
@@ -136,11 +157,19 @@ export function startOnlineMatch(setup, past = []) {
 	queue = [];
 	sending = false;
 	waitingGiveUp = null;
+	checks = [];
+	outOfSyncShown = false;
 	hideEndScreen();
-	for (const move of past) {
+	past.forEach((move, n) => {
+		checks[n] = summaryOf(match);
 		if (match.phase === "roundEnd") applyAction(match, { type: "nextRound" });
-		if (!applyAction(match, move)) console.warn("A move in the log was refused (skipped):", move);
-	}
+		if (!applyAction(match, withoutSync(move))) console.warn("A move in the log was refused (skipped):", move);
+	});
+	applied = past.length;
+	checks[applied] = summaryOf(match);
+	lastMoveAt = Date.now();
+	clearInterval(clock);
+	clock = setInterval(tick, 1000);
 	// Banners already behind us aren't shown again.
 	shown = { round: past.length > 0 ? match.round : 0, turn: match.turn, results: match.rounds.length };
 	renderBoard(match, game.view);
@@ -161,40 +190,121 @@ function drain() {
 	if (!game.online || game.busy || queue.length === 0 || game.match.phase === "roundEnd") return;
 	const move = queue.shift();
 	if (move.seat === game.online.seat) sending = false;
+	checkSync(move);
 	// Both screens refuse the same moves (they have the same match), so skipping one keeps them the same.
-	if (!carryOut(move)) {
+	// (carryOut changes the match at once; only its animations come later.)
+	const done = carryOut(withoutSync(move));
+	applied++;
+	checks[applied] = summaryOf(game.match);
+	lastMoveAt = Date.now(); // the turn timer starts again
+	if (!done) {
 		console.warn("A move in the log was refused (skipped):", move);
 		drain();
 	}
 }
 
 // ONLINE: one of your moves goes to the database (it's carried out when it comes back, in drain).
+// It carries the sync check: after how many moves of the log you sent it, and what your match looked like then.
 function sendMove(action) {
 	const online = game.online;
 	if (action.seat !== online.seat || game.match.phase === "matchEnd") return false;
 	if (action.type !== "giveUp" && (game.busy || sending)) return false;
 	if (!isAllowed(game.match, action)) return false;
 	sending = true;
-	online.send(action).catch((error) => {
-		sending = false;
-		console.error(error);
-		showWarning("Your move wasn't sent", [error.message || String(error), "Check the internet connection and try again."]);
-	});
+	const sync = { at: applied, state: summaryOf(game.match) };
+	online
+		.send({ ...action, sync })
+		// false: nothing was written (the match is over already), so nothing will come back to clear `sending`.
+		.then((written) => {
+			if (written === false) sending = false;
+		})
+		.catch((error) => {
+			sending = false;
+			console.error(error);
+			showWarning("Your move wasn't sent", [error.message || String(error), "Check the internet connection and try again."]);
+			// The coin call or the card carousel closed when you clicked: open it again, so the match can go on.
+			askAgain();
+		});
 	return true;
 }
 
-// ONLINE: a line at the top of the board while you wait for the other player ("Waiting for ... to redraw").
+// ONLINE: a move you clicked didn't go out. Whatever the screen was asking you (the coin, a card to choose, the
+// redraw) is asked again. Not while busy: then the screen asks by itself once its animations end.
+function askAgain() {
+	if (!game.busy && game.match.phase !== "matchEnd") whatNext();
+}
+
+// The sync check's short summary of a match: whose turn, the round, the lives, how many cards are where, and the
+// random numbers' position (seed) and the next card id (nextUid), which differ at once if the two decks were built
+// differently. null at the end of a round: the screens clear the board themselves then (nextRound), not always at
+// the same moment, so that point isn't compared.
+function summaryOf(match) {
+	if (match.phase === "roundEnd") return null;
+	// Per player: lives, passed, redraws left, cards in hand / deck / discard, then each row's card count and power.
+	const rows = (p) => Object.values(p.rows).map((r) => `${r.length}x${r.reduce((sum, card) => sum + card.power, 0)}`);
+	const side = (p) => [p.lives, p.passed ? 1 : 0, p.redrawsLeft, p.hand.length, p.deck.length, p.discard.length, ...rows(p)].join(",");
+	const choosing = match.choice ? match.choice.seat : "-";
+	return `${match.phase} turn:${match.turn} round:${match.round} seed:${match.seed} uid:${match.nextUid} choice:${choosing} weather:${match.weather.length} p1:${side(match.p1)} p2:${side(match.p2)}`;
+}
+
+// A move from the log without its sync check (the engine doesn't need it).
+function withoutSync(move) {
+	const { sync, ...action } = move;
+	return action;
+}
+
+// Compares the sender's summary with this screen's summary at the same point of the log. Told once per match.
+function checkSync(move) {
+	if (!move.sync || outOfSyncShown) return;
+	const mine = checks[move.sync.at];
+	if (mine == null || move.sync.state == null || mine === move.sync.state) return;
+	outOfSyncShown = true;
+	console.error("OUT OF SYNC after move", move.sync.at, "\n theirs:", move.sync.state, "\n mine:  ", mine);
+	showWarning("The two screens don't agree", [
+		"Your match and your opponent's are no longer the same, so a turn may never come.",
+		"Both players: press Ctrl+F5 (reload without the cache). The match goes on where it was.",
+	]);
+}
+
+// ONLINE: a line at the top of the board while you wait for the other player ("Waiting for ... to redraw"),
+// and the turn timer's countdown after it.
 function showStatus(text) {
-	statusBox.textContent = text;
-	statusBox.hidden = !text;
+	statusText = text;
+	const line = [statusText, timerText].filter(Boolean).join(" · ");
+	statusBox.textContent = line;
+	statusBox.hidden = !line;
+}
+
+function showTimer(text) {
+	if (text === timerText) return;
+	timerText = text;
+	showStatus(statusText);
+}
+
+// ONLINE, once a second: how long the match has waited for a move. See TURN_LIMIT_MS.
+function tick() {
+	const match = game.match;
+	if (!game.online || match.phase === "matchEnd") return showTimer("");
+	const waiting = waitingFor(match);
+	const left = TURN_LIMIT_MS - (Date.now() - lastMoveAt);
+	if (waiting.length === 0 || left > COUNTDOWN_MS) return showTimer("");
+	const me = game.view.me;
+	const seconds = Math.max(0, Math.ceil(left / 1000));
+	if (waiting.includes(me)) return showTimer(`${seconds} s left to make your move!`);
+	const op = waiting[0];
+	showTimer(`${match[op].name} has ${seconds} s left, then you win`);
+	// Time's up: you claim the win. (Refused while the screen is busy or a move is on its way: tried again next second.)
+	if (left <= 0) doMove({ type: "timeout", seat: me });
 }
 
 // ONLINE, the coin toss: the host (p1) calls it; the guest watches the coin and waits.
 // (The screen stays free meanwhile: the coin's move can come back from the database at any moment.)
 function nextCoin() {
 	const match = game.match;
-	if (game.online.seat === "p1") askCoinCall("Heads or tails?").then((call) => doMove({ type: "coin", seat: "p1", call: call }));
-	else showCoinWait(`${match.p1.name} is calling heads or tails...`);
+	// If the call can't go out, the buttons come back (askAgain): otherwise both players would wait forever.
+	if (game.online.seat === "p1") {
+		askCoinCall("Heads or tails?").then((call) => doMove({ type: "coin", seat: "p1", call: call }) || askAgain());
+	} else showCoinWait(`${match.p1.name} is calling heads or tails...`);
 }
 
 // The opponent's deck: the default deck's cards, under the banner of a faction other than yours, picked at
@@ -263,13 +373,27 @@ function carryOut(action) {
 
 // After a move: draw it (and wait for the cards to land), show what happened, then hand the match to whoever
 // plays next. After the coin toss, the coin lands first and the board is drawn after it, so you see the deal.
+// A mistake in an animation or a banner must never freeze the match: the move is already in the match (applyAction
+// ran), so if showing it fails, the error goes to the Console (F12) and the match simply goes on (whatNext).
+// Without this, game.busy stayed true for good: no clicks, and online no more moves from the other player.
 async function next(action, played, before) {
 	game.busy = true;
+	try {
+		await showMove(action, played, before);
+	} catch (error) {
+		console.error("Showing a move failed (the match goes on):", action, error);
+	}
+	whatNext();
+}
+
+async function showMove(action, played, before) {
 	const match = game.match;
 	if (action.type === "coin") await showCoinResult(match.coin, coinText(match));
 	// A unit's sound starts as the card takes off: the row sounds get loud about 0.5 to 0.9 seconds in, so the hit
 	// comes around the landing. (A horn has no row, so no sound yet.)
 	if (played && played.type === "unit") playRowSound(played.row);
+	// A weather card: its storm sound (only the Sandstorm has one so far); Clear Weather fades it out (ui/audio.js).
+	if (played && played.type === "special") playWeatherSound(played.ability);
 	// A decoy lands on the row of the unit it swapped with (that unit is back in the hand now).
 	if (played && action.target) {
 		const unit = match[action.seat].hand.find((c) => c.uid === action.target);
@@ -293,6 +417,7 @@ async function next(action, played, before) {
 	if (action.seat && match[action.seat].seenCards.length > before.seen[action.seat]) await cardShown(action.seat);
 	if (match.rounds.length > shown.results) {
 		shown.results = match.rounds.length;
+		stopWeatherSound(); // the round is over, so its weather (and the storm's sound) goes
 		const winner = match.rounds[match.rounds.length - 1].winner;
 		if (winner && isMine(winner)) playSound("round_win"); // no sound yet for a lost round or a tie
 		if (game.online && game.online.onRound) game.online.onRound(match); // the lobby's live games show the scores
@@ -300,15 +425,24 @@ async function next(action, played, before) {
 		breakGems(); // the loser's life gem breaks as the result shows (drawMove got it ready)
 		await banner(title, text, undefined, winner ? bannerOf(winner) : null); // undefined: the usual time
 	}
-
-	whatNext();
 }
 
-// What the match needs now: the end screen, a choice, the redraw, a turn, or the next round.
+// What the match needs now: the end screen, a choice, the redraw, a turn, or the next round. (Online also the coin,
+// when its call has to be asked again.) Most of these wait for banners: if one fails, the screen is freed anyway.
 function whatNext() {
+	Promise.resolve()
+		.then(nextStep)
+		.catch((error) => {
+			console.error("The next step failed (the screen is freed):", error);
+			ready();
+		});
+}
+
+function nextStep() {
 	const match = game.match;
 	if (match.phase === "matchEnd") return endScreen();
 	if (match.choice) return nextChoice();
+	if (match.phase === "coin" && game.online) return nextCoin();
 	if (match.phase === "redraw") return nextRedraw();
 	if (match.phase === "play") return nextTurn();
 	if (match.phase === "roundEnd") return goOn({ type: "nextRound" });
@@ -332,7 +466,8 @@ async function nextChoice() {
 	if (ready()) return; // a Give up was waiting
 	const cards = sortHand(match[choice.seat][choice.from].filter((c) => choice.cards.includes(c.uid)));
 	chooseCard(`${ABILITIES[choice.ability].name}: choose a card to bring back`, cards, (card) => {
-		doMove({ type: "choose", seat: choice.seat, uid: card.uid });
+		// The carousel has closed: if the choice can't go out, it opens again (else the match would wait forever).
+		if (!doMove({ type: "choose", seat: choice.seat, uid: card.uid })) askAgain();
 	});
 }
 
@@ -414,7 +549,8 @@ async function nextRedraw() {
 async function nextTurn() {
 	const match = game.match;
 	hideRedraw();
-	showStatus("");
+	// Online, the strip at the top always says whose turn it is while you wait, not only the short banner.
+	showStatus(game.online && match.turn !== game.view.me ? `Waiting for ${match[match.turn].name} to play...` : "");
 	if (match.round !== shown.round) {
 		shown.round = match.round;
 		shown.turn = match.turn;
@@ -451,7 +587,11 @@ function endScreen() {
 		result = match.winner === game.view.me ? "victory" : "defeat";
 		title = result === "victory" ? "Victory" : "Defeat";
 	}
-	const text = match.gaveUp ? `${match[match.gaveUp].name} gave up` : "";
+	let text = match.gaveUp ? `${match[match.gaveUp].name} gave up` : "";
+	if (match.timedOut) text = `${match[match.timedOut].name} ran out of time`;
+	clearInterval(clock); // the turn timer (online)
+	showTimer("");
+	hideCoin(); // (online, the host may have run out of time before calling the coin)
 	showEndScreen(match, game.view, title, text, result);
 	game.busy = false;
 	waitingGiveUp = null; // the match is over: nothing left to give up
