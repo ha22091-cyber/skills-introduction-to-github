@@ -3,7 +3,7 @@
   on both sides of the board. Every row has two strips:
     .row-weather  under the cards
     .row-dust     over the cards, thin, so the cards look half hidden but stay readable
-  This file is the still version. css/weather-motion.css makes the sandstorm move.
+  This file is the still version. css/weather-motion.css makes the sandstorm, the rain and the sunstroke move.
 
   A NEW WEATHER LOOK (another weather, or another faction's): add a block like the sandstorm's below, with the ability id
   from js/core/abilities.js. The pictures are 950 x 138: transparent at the top, with the weather along the bottom.

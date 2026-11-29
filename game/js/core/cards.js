@@ -179,6 +179,35 @@ export const CARDS = {
 		count: 2,
 		quote: "The spear for the charge, the bow for the chase.",
 	},
+	// AVENGER (2026-11-28, like Gwent's Cow and Chort): a weak fish of the rivers. When it leaves the board (the end of
+	// a round, burned by Scorch, sacrificed for a wish) the Kulullû takes its place on the board, and stays for the
+	// next round. In the codex, a button flips the card to its other side, the Kulullû.
+	fish: {
+		name: "Fish",
+		faction: "mesopotamia",
+		type: "unit",
+		row: "close",
+		power: 2,
+		ability: "avenger",
+		group: "",
+		image: "fish.jpg",
+		count: 1,
+		quote: "Fish fish.",
+		summons: "kulullu", // the card that takes its place
+	},
+	// THE KULULLÛ, the Fish-Man of Babylonian myth: brought only by the Fish (count 0, nobody can put it in a deck).
+	kulullu: {
+		name: "Kulullû",
+		faction: "mesopotamia",
+		type: "unit",
+		row: "close",
+		power: 8,
+		ability: "",
+		group: "",
+		image: "kulullu.jpg",
+		count: 0,
+		quote: "Tiamat made me to destroy. Marduk taught me to guard.",
+	},
 
 	// ---------- MONSTERS ----------
 	// THE BURDEN (Sindbad's Old Man of the Sea): he climbs on a unit on the opponent's close-combat row, and it loses
@@ -195,6 +224,103 @@ export const CARDS = {
 		count: 1,
 		quote: "Carry me across the stream, kind traveller. Just this once.",
 	},
+	// TANTAL - OF THE MARSHES: a legendary shapeshifter of the southern Iraqi marshes (power 10, immune to weather,
+	// Scorch, buffs, horns, and targeting abilities; randomly takes one of its forms each match).
+	tantal_of_the_marshes: {
+		name: "Tantal - of the Marshes",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 10,
+		ability: "",
+		group: "",
+		image: "tantal_of_the_marshes_2.jpg",
+		count: 1,
+		quote: "Look away for one heartbeat, and the reeds wear a different face.",
+		legendary: true,
+		images: [
+			"tantal_of_the_marshes_1.jpg",
+			"tantal_of_the_marshes_2.jpg",
+			"tantal_of_the_marshes_3.jpg",
+			"tantal_of_the_marshes_4.jpg",
+		],
+	},
+	// AL-SA'LUWA: Graverobber — steals a unit from your opponent's discard pile and plays it on your side at once.
+	// Image not chosen yet (image: "").
+	al_saluwa: {
+		name: "Al-Sa'luwa",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 3,
+		ability: "graverobber",
+		group: "",
+		image: "",
+		count: 1,
+		quote: "Why wake your own dead when theirs still remember how to fight?",
+	},
+	humbaba: {
+		name: "Humbaba",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 6,
+		ability: "",
+		group: "",
+		image: "humbaba.jpg",
+		count: 1,
+		quote: "His roar is the flood-storm, his breath is fire, and the cedars guard his gate.",
+	},
+	// THE GHOUL PACK: playing one calls the rest from your hand and deck (Pack). When all 4 are on your board
+	// together, each counts double (2 -> 4, 16 total); if even one is missing, none get the buff.
+	ghoul_scavenger: {
+		name: "Ghoul - Scavenger",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 2,
+		ability: "pack",
+		group: "ghouls",
+		image: "ghoul_scavenger.jpg",
+		count: 1,
+		quote: "First to gnaw the bone, first to call the pack.",
+	},
+	ghoul_stalker: {
+		name: "Ghoul - Stalker",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 2,
+		ability: "pack",
+		group: "ghouls",
+		image: "ghoul_stalker.jpg",
+		count: 1,
+		quote: "A lantern of hunger burning behind cracked ribs.",
+	},
+	ghoul_ravager: {
+		name: "Ghoul - Ravager",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 2,
+		ability: "pack",
+		group: "ghouls",
+		image: "ghoul_ravager.jpg",
+		count: 1,
+		quote: "From the rafters and shadows, it drops on the straggler.",
+	},
+	ghoul_hunter: {
+		name: "Ghoul - Hunter",
+		faction: "monsters",
+		type: "unit",
+		row: "close",
+		power: 2,
+		ability: "pack",
+		group: "ghouls",
+		image: "ghoul_hunter.jpg",
+		count: 1,
+		quote: "Alone it scuttles; with all four, the whole pack feasts.",
+	},
 
 	// ---------- SPECIAL CARDS: no row and no power; their ability is the whole card ----------
 	// THE GENIE: a special card with no power. It grants one of three wishes, paid for by sacrificing your own units
@@ -208,7 +334,7 @@ export const CARDS = {
 		ability: "wish",
 		group: "",
 		image: "genie.jpg",
-		count: 1,
+		count: 10,
 		quote: "Three wishes. None of them free.",
 	},
 	// MAJNOON, "the madman" (2026-11-20): LURED AWAY (abilities.js). Your opponent's weakest unit goes mad and walks
@@ -223,7 +349,7 @@ export const CARDS = {
 		group: "",
 		image: "majnoon.jpg",
 		count: 2,
-		quote: "He calls the weakest by name, and they follow him into the dark.",
+		quote: "Do not answer when the wind says your name.",
 	},
 	// THE WATER OF LIFE (2026-11-20): pick one of your rows: EVERY card there that needs activation is activated (a
 	// Desert Stranger becomes the Ghoul Unveiled). Its icon is our own drawing (assets/icons/water_of_life.svg).
@@ -332,5 +458,17 @@ export const CARDS = {
 		image: "",
 		count: "",
 		quote: "A king listens only to victory.",
+	},
+	red_king: {
+		name: "The Red King",
+		faction: "monsters",
+		type: "leader",
+		row: "",
+		power: "",
+		ability: "crimson_flame",
+		group: "",
+		image: "red_king.jpg",
+		count: "",
+		quote: "Seven kings rule the fire; I am the ember that never cools.",
 	},
 };

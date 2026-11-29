@@ -43,9 +43,9 @@ What exists now (the "Status" paragraph above and parts of "Lobby prototype" are
   local; drain waits while phase is roundEnd. p1 calls the coin, p2 sees `showCoinWait`; redraw is simultaneous with a
   "Waiting for X to redraw" strip (`#online-status`). Texts use `view.me` (not "p1"). End screen: only "Back to the
   lobby"; `onEnd` → finishMatch then reportResult (idempotent via pXReported). Host's screen saves rounds per round.
-- Lobby (`lobby-demo.html`): fake data removed (NAMES/LEADERS/timers/demo buttons). Lists follow `watchLobby`; waiting
+- Lobby (`ui/lobby.js` + `css/lobby.css`, a screen of `index.html` since 2026-11-27; it was `lobby-demo.html`): fake data removed (NAMES/LEADERS/timers/demo buttons). Lists follow `watchLobby`; waiting
   games hidden after 150 s without heartbeat, playing ones after 15 min without a move; your own stale waiting game
-  is cancelled on load; pagehide cancels hosting + deletes presence. Opponent found → 3 s → match page. Your own live
+  is cancelled on load; leaving the lobby (Back, Sign out) or pagehide cancels hosting + deletes presence + stops the listeners (a "visit", `screens.md`). Opponent found → 3 s → match page (`index.html?match=<id>`; its end screen comes back with `?lobby`). Your own live
   match shows "Back in". Watch = real replay from the log (catch up silently, then one move per 1.3 s). Leaderboard =
   top 10 by wins + "···" + your rank (unless in top 10), refreshed every 60 s with your record and players online.
   Decks are kept in localStorage (`aom-lobby-decks`). Viewers per live game = count of presence.watching (only while
@@ -80,7 +80,7 @@ What exists now (the "Status" paragraph above and parts of "Lobby prototype" are
 - The user must publish `firebase/firestore.rules` in the console before online play works on the real project.
 
 ## Lobby prototype (2026-11-17)
-`game/lobby-demo.html`: a standalone page like `codex-demo.html`, not linked from the game; the user will ask later
+(History: merged into `index.html` as `#lobby-screen` on 2026-11-27, see `screens.md`.) `game/lobby-demo.html`: a standalone page like `codex-demo.html`, not linked from the game; the user will ask later
 to merge it into `index.html` as a screen. All data is made up (fake names, games, leaderboard; a timer adds/removes
 games every few seconds; hosting "finds" an opponent after 7-12 s). It uses `css/style.css`, `css/factions.css`,
 `starterDeck` from `core/deck.js` (deck sizes) and `playSound` from `ui/audio.js`.
@@ -137,7 +137,7 @@ the `net/` interface (`listOpenGames`, `hostGame`, `joinGame`, `topPlayers`...).
 | Lobby layout | **One screen** (user's idea, agreed): open-games list in the middle (live), leaderboard panel on a side (top N + your rank), "Host a match" button and waiting state at the bottom. Mockup below |
 | Scale | Online tests: up to ~30-40 players at once. Classroom: 5-20 devices. Both are well within free tiers / a laptop |
 | When you sign in | **Only when the player clicks Multiplayer** (user, 2026-11-17; "this is the way I'm gonna configure the database"). Main menu → Multiplayer → a Sign in screen (nickname + password; Create account for a new nickname) → the lobby. Single player, the deck builder and the codex never ask for an account. Once signed in, stay signed in for the session (Firebase keeps the session by itself), so the second click on Multiplayer goes straight to the lobby. **Not built yet** (user: "don't do it now"); the menu demo's Multiplayer button still opens the lobby demo directly |
-| Online board look | **Online matches (and watching) use the SAME board as single player** (user, 2026-11-18): `index.html`'s board, `css/board.css`, `ui/board.js renderBoard`, the same animations and banners. Only the move source changes (the other player instead of the AI). The demo's watch screen (`lobby-demo.html #watch`) is a stand-in, NOT the design to keep. For viewers: a view option in `renderBoard` that shows the top player's hand face up too (today the opponent's hand is a face-down fan), and no Pass / Give up buttons |
+| Online board look | **Online matches (and watching) use the SAME board as single player** (user, 2026-11-18): `index.html`'s board, `css/board.css`, `ui/board.js renderBoard`, the same animations and banners. Only the move source changes (the other player instead of the AI). The lobby's watch screen (`#watch` in `#lobby-screen`) is a stand-in, NOT the design to keep. For viewers: a view option in `renderBoard` that shows the top player's hand face up too (today the opponent's hand is a face-down fan), and no Pass / Give up buttons |
 | Leaderboard | **Not on the main menu** (removed 2026-11-17: it only opened the lobby, so it was a second door to the same room). It lives in the lobby |
 
 ## Still open (ask the user when the topic comes up)

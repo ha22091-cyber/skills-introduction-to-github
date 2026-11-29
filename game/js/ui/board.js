@@ -40,6 +40,12 @@ export function renderBoard(match, view) {
 		showCards(`${place}-leader`, player.leader ? [player.leader] : []);
 		// The crown next to the leader is lit while the leader's ability can still be used.
 		document.getElementById(`${place}-leader-crown`).classList.toggle("ready", player.leaderReady);
+		if (place === "me") {
+			document.getElementById("me-leader").classList.toggle(
+				"ready",
+				match.phase === "play" && !match.choice && match.turn === seat && player.leaderReady,
+			);
+		}
 		showCards(`${place}-discard`, player.discard.slice(-1)); // only the top card shows
 
 		// The profile glows on that player's turn, and says "Passed" once they've passed.
@@ -151,7 +157,12 @@ function showRow(match, seat, zoneId, row) {
 		markCard(el, match, card); // the Old Man's token, the violet mark of Possessed (ability-effects.js)
 		return el;
 	});
-	document.getElementById(zoneId).replaceChildren(...elements);
+	const zone = document.getElementById(zoneId);
+	zone.replaceChildren(...elements);
+	const ember = match[seat].embers && match[seat].embers[row];
+	zone.classList.toggle("embers", Boolean(ember));
+	if (ember) zone.dataset.embers = ember.turns;
+	else delete zone.dataset.embers;
 }
 
 // The weather picture on a row: its two strips, under and over the cards (css/weather.css).

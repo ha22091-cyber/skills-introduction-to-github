@@ -14,8 +14,9 @@
 // The full story, with examples: docs/ai.md
 // Data and logic only, no HTML, like everything in core/.
 import { ROWS, CARDS } from "./cards.js";
-import { ABILITIES, WISHES, other, powerOf, weakestUnits, sleepers } from "./abilities.js";
+import { ABILITIES, WISHES, other, powerOf, weakestUnits, sleepers, isTargetableUnit, choicePile } from "./abilities.js";
 import { applyAction, isAllowed, totalScore } from "./game.js";
+import { canShapeshift } from "./perks.js";
 
 // THE AI'S NUMBERS. Change them to make it bolder or more careful. All of them are in points (card power),
 // except giveUpCards, which counts cards.
@@ -80,6 +81,7 @@ const PLANS = {
 	// Worth more once there's a good unit in the discard pile to bring back. (What comes back shows in the score:
 	// the AI also tries out the choice, see tryOut.)
 	resurrection: { hold: true },
+	graverobber: { hold: true },
 	// The Genie: what the wish brings besides points. (The cost, the units sacrificed, shows in the score.)
 	wish: {
 		hold: true,
@@ -121,6 +123,8 @@ const PLANS = {
 	destiny: { hold: true, until: 6 },
 	// Clear Weather: once the weather costs it 8 or more. (Without this line it would wait until its units are gone.)
 	clear: { hold: true },
+	// The Red King: wait until Crimson Flame scores at least 4 on activation.
+	crimson_flame: { hold: true, until: 4 },
 	// summon, buff, bond, agile, shapeshift: no line. The score shows everything they do.
 };
 
@@ -132,8 +136,27 @@ export function chooseMove(match, seat, level = "hard") {
 	if (match.phase === "play" && match.choice) {
 		return match.choice.seat === seat ? bestChoice(match, seat, situation(match, seat)).move : null;
 	}
-	if (match.phase === "play" && match.turn === seat) return choosePlay(match, seat);
+	// The Monsters' shapeshift is a free action, so it comes before the turn's real move.
+	if (match.phase === "play" && match.turn === seat) return shapeshiftMove(match, seat) || choosePlay(match, seat);
 	return null;
+}
+
+// THE MONSTERS' SHAPESHIFT (core/perks.js): once per match, free. The AI uses it as soon as it can (the Desert
+// Stranger's true form is much stronger; Tantal's other form changes nothing), and swaps away the card of its hand
+// that's worth the least.
+function shapeshiftMove(match, seat) {
+	if (!canShapeshift(match, seat)) return null;
+	const player = match[seat];
+	const move = { type: "shapeshift", seat: seat };
+	if (player.hand.length > 0 && player.deck.length > 0) {
+		move.uid = [...player.hand].sort((a, b) => handWorth(a) - handWorth(b))[0].uid;
+	}
+	return isAllowed(match, move) ? move : null;
+}
+
+// Roughly what a card in the hand is worth: a unit its power, a special card about as much as one more card.
+function handWorth(card) {
+	return card.type === "unit" ? Number(card.power) || 0 : settings.cardWorth;
 }
 
 // Redraw: swap the weakest plain unit (no ability) under settings.redrawBelow, up to 2 times. Then keep the
@@ -214,6 +237,29 @@ function everyPlay(match, seat, now) {
 			}
 		}
 	}
+	// Leader ability (once per match): try each mode/row if it has modes, or a single activation.
+	const player = match[seat];
+	if (player.leaderReady && player.leader) {
+		const leader = player.leader;
+		const ability = ABILITIES[leader.ability];
+		const plan = PLANS[leader.ability] || {};
+		const modes = ability && ability.modes ? Object.keys(ability.modes) : [undefined];
+		const rows = ability && ability.modes ? ROWS : [undefined];
+		for (const mode of modes) {
+			for (const row of rows) {
+				const move = { type: "leader", seat: seat };
+				if (mode) move.mode = mode;
+				if (row) move.row = row;
+				if (!isAllowed(match, move)) continue;
+				const tried = tryOut(match, seat, move, now);
+				const option = { move: move, card: leader, gain: tried.gain, extra: tried.extra };
+				if (plan.extra) option.extra += plan.extra(now, option);
+				option.hold = Boolean(plan.hold);
+				option.until = plan.until || settings.holdUntil;
+				options.push(option);
+			}
+		}
+	}
 	return options;
 }
 
@@ -229,13 +275,13 @@ function rowChoices(ability) {
 // (Possessed, the Old Man, leaving out the ones it may not pick; with none left, [undefined]: it's played with no
 // pick), or [undefined]. card: the card being played.
 function targetChoices(match, seat, ability, card) {
-	if (ability && ability.targetsOwnUnit) return ROWS.flatMap((r) => match[seat].rows[r]);
+	if (ability && ability.targetsOwnUnit) return ROWS.flatMap((r) => match[seat].rows[r].filter(isTargetableUnit));
 	// Lured Away: each of the opponent's weakest units (none: the engine won't allow it, so it isn't played).
 	if (ability && ability.luresWeakest) return weakestUnits(match, other(seat));
 	// Tablet of Destinies: each of our cards waiting to be activated.
 	if (ability && ability.targetsSleeper) return sleepers(match, seat);
 	if (ability && ability.targetsEnemyUnit) {
-		const allowed = (c) => c.type === "unit" && (!ability.canTarget || ability.canTarget(card, c));
+		const allowed = (c) => isTargetableUnit(c) && (!ability.canTarget || ability.canTarget(card, c));
 		const units = (ability.enemyRows || ROWS).flatMap((r) => match[other(seat)].rows[r].filter(allowed));
 		return units.length > 0 ? units : [undefined];
 	}
@@ -262,7 +308,14 @@ function tryOut(match, seat, move, now) {
 // offer is tried out like a move, and the one worth the most wins: its points, plus what its own ability brings
 // (PLANS: a spy that comes back draws 2 cards). Gives back { move, extra }.
 function bestChoice(match, seat, now) {
-	const pile = match[seat][match.choice.from];
+	const pile = choicePile(match, match.choice);
+	// The Code of Hammurabi (core/perks.js): the card goes to the hand, so trying it out changes no score. It
+	// keeps the one worth the most.
+	if (match.choice.perk) {
+		const offered = match.choice.cards.map((uid) => pile.find((c) => c.uid === uid));
+		const best = offered.sort((a, b) => handWorth(b) - handWorth(a))[0];
+		return { move: { type: "choose", seat: seat, uid: best.uid }, extra: 0 };
+	}
 	let top = null;
 	for (const uid of match.choice.cards) {
 		const card = pile.find((c) => c.uid === uid);
@@ -281,7 +334,7 @@ function bestChoice(match, seat, now) {
 // When even all its units together can't pay, it gives back all of them: the engine then says no to the move.
 function cheapestSacrifice(match, seat, cost) {
 	const units = ROWS.flatMap((row) => match[seat].rows[row])
-		.filter((c) => c.type === "unit")
+		.filter(isTargetableUnit)
 		.map((c) => ({ uid: c.uid, power: powerOf(match, c, seat) }))
 		.sort((a, b) => a.power - b.power);
 	const several = [];

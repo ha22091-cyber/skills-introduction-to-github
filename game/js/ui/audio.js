@@ -23,17 +23,31 @@
 // folder, or change the name here.
 const MUSIC = {
 	menu: ["menu.mp3"], // the title, the main menu and the deck builder
-	// The codex (codex-demo.html). A TRY-OUT (2026-11-24): "Call of the Ancients" (A Plague Tale: Requiem, copyrighted:
+	// The codex (js/ui/codex.js: it starts this list itself, a moment after it opens). A TRY-OUT (2026-11-24): "Call of the Ancients" (A Plague Tale: Requiem, copyrighted:
 	// swap it before the game is published), its first 30 s + 5 s of silence, so the loop has a quiet pause.
 	codex: ["codex.mp3"],
 
 	// A match: the soundtrack of YOUR faction (the player at this screen), picked at random from its list.
 	// The ids are the factions' ids (core/factions.js).
-	mesopotamia: ["mesopotamia-1.mp3", "mesopotamia-2.mp3"],
-	arabs: ["arabs-1.mp3", "arabs-2.mp3"],
+	// Mesopotamia (2026-11-29): "Olympus Aflame" (Hades II, copyrighted: a TRY-OUT for the class demo, swap it before
+	// the game is published). Made quieter to sit with the other sounds, 7 min. One track in the list, so it loops.
+	mesopotamia: ["mesopotamia-olympus-aflame.mp3"],
+	// Arabs (2026-11-29): "Tisser la Beauté" (Sirène, copyrighted: a TRY-OUT for the class demo, swap it before the
+	// game is published). The whole song, 3 min 15 s, made quieter to sit with the other sounds. The usual Arab music
+	// (the user's choice: common, not rare). Alone in the list for now, so it loops; add the main track next to it.
+	arabs: ["arabs-rare-tisser-la-beaute.mp3"],
 	monsters: ["monsters-1.mp3", "monsters-2.mp3"],
 	kurds: ["kurds-1.mp3", "kurds-2.mp3"],
 	match: ["battle.mp3"], // a match whose faction has no list above (the ?abilities test deck has no faction)
+};
+
+// EASTER EGGS (2026-11-29): a rare track that sometimes plays INSTEAD of the list's usual music. Each time a track of
+// that list starts (a match begins, or a track ends), there's `chance` of it being this one: 0.1 = 1 time in 10.
+// TO MAKE IT RARER OR MORE COMMON: change the chance (0.05 = 1 in 20, 0.25 = 1 in 4).
+// Jinn and Monsters: "Pusher" (Justice feat. Gesaffelstein, from GTA VI, copyrighted: a TRY-OUT for the class demo,
+// swap it before the game is published). The whole song, 7 min.
+const RARE_MUSIC = {
+	monsters: { file: "monsters-rare-pusher.mp3", chance: 0.1 },
 };
 
 // Which list each screen plays (the ids of the .screen sections in index.html). The board isn't here: a match picks
@@ -41,6 +55,8 @@ const MUSIC = {
 const SCREEN_MUSIC = {
 	"menu-screen": "menu",
 	"deck-builder-screen": "menu", // the same list as the menu: it just keeps playing, it doesn't start again
+	"lobby-screen": "menu", // the multiplayer lobby: the menu's music too
+	// (The codex isn't here: it starts its own list a moment after it opens, js/ui/codex.js.)
 };
 
 const SOUND_FILES = [
@@ -50,10 +66,11 @@ const SOUND_FILES = [
 	"pass", // a player passes
 	"round1_start", // round 1 starts
 	"round_win", // a player at this screen wins a round
+	"round_lose", // the other side wins a round: your life gem breaks (2026-11-29, copied from the reference's sfx/)
 	"turn_me", "turn_op", // your turn, the opponent's turn
 	"menu_buy", // deck builder: a card goes from the collection into your deck
 	"discard", // deck builder: a card goes from your deck back to the collection
-	// The codex (codex-demo.html). TRY-OUTS (2026-11-26), copied from the reference's sfx/: the user decides if they stay.
+	// The codex (js/ui/codex.js). TRY-OUTS (2026-11-26), copied from the reference's sfx/: the user decides if they stay.
 	"menu_opening", // the codex opens
 	"redraw", // the redraw window ("swap your cards") opens at the start of a match (js/ui/redraw.js); and, for
 	// now, the codex shows another faction (the user hasn't decided that one yet)
@@ -61,6 +78,26 @@ const SOUND_FILES = [
 	// The Sandstorm weather card (WEATHER_SOUNDS below). Made 2026-11-26 from the user's sandstorm recording: 3.9 s of
 	// it, about 3 semitones lower, softer, quieter, with a 0.6 s fade in and a 2 s fade out.
 	"sandstorm",
+	// Rain and Sunstroke (2026-11-28), the same kind of clip: about 5 s, fades in and out, no loop, as loud as the storm.
+	// Made from free Mixkit sound effects (mixkit.co, free license, no credit needed):
+	//   rain       heavy rain drops, the hiss softened a little and given some body, and a thunder crash 0.45 s in:
+	//              the lightning flash on the rows comes at the same moment (css/weather-motion.css)
+	//   sunstroke  a hot whoosh, then a low burning roar (a fire sound, deeper and muffled) with a few ember crackles
+	"rain",
+	"sunstroke",
+	// The Genie (2026-11-28, js/ui/wish.js and js/ui/genie-magic.js), also made from free Mixkit sound effects:
+	//   genie_wish     the wish window opens: a mysterious harp and a soft magic swoosh (3.8 s)
+	//   genie_granted  a wish is granted (both players hear it): a magic whoosh, then at 0.7 s a sparkling poof,
+	//                  a puff of smoke and a shining choir, when the burst shows on the board (4.7 s)
+	"genie_wish",
+	"genie_granted",
+	// The Red King's Crimson Flame (2026-11-28, js/ui/crimson-flame.js), also from free Mixkit sound effects:
+	//   crimson_flame  he calls the fire (as his banner shows): a roar that swells up, then crackling embers (2.9 s)
+	//   fire_hit       a fireball hits a unit: a short sizzling burst with a soft thump (0.9 s; up to six in a row)
+	//   embers_burn    a burning row flares up at the start of a turn: a flare of flame and a few crackles (1.8 s)
+	"crimson_flame",
+	"fire_hit",
+	"embers_burn",
 ];
 
 // Which sound a card makes when it's played, by its row.
@@ -71,7 +108,7 @@ const ROW_SOUNDS = { close: "common1", ranged: "common2", siege: "common3" };
 // arrive, then it's quiet again. Only ONE weather sound plays at a time: a new one (or Clear Weather, or the end of
 // the round) fades out the one still playing, so rain + sandstorm + sunstroke never pile up.
 // TO ADD ONE: put e.g. rain.mp3 in assets/audio/sounds/, add "rain" to SOUND_FILES and rain: "rain" here.
-const WEATHER_SOUNDS = { sandstorm: "sandstorm" };
+const WEATHER_SOUNDS = { sandstorm: "sandstorm", rain: "rain", sunstroke: "sunstroke" };
 
 // ---------- The player's settings ----------
 
@@ -222,13 +259,22 @@ export function playMusic(name) {
 	fadeTo(0, startTrack);
 }
 
+// Silence: the music playing now fades out, and nothing comes after it (the codex's quiet moment before its own
+// music). The next playMusic or screen with music starts again.
+export function stopMusic() {
+	playMusic(null);
+}
+
 // A track of the list, picked at random, from the start.
 function startTrack() {
 	const files = MUSIC[list] || [];
 	if (files.length === 0 || !settings.music) return music.pause();
-	const file = files[Math.floor(Math.random() * files.length)]; // each name in the list has the same chance
+	// The list's Easter egg, once in a while (RARE_MUSIC above); otherwise one of the list, each with the same chance.
+	const rare = RARE_MUSIC[list];
+	const file = rare && Math.random() < rare.chance ? rare.file : files[Math.floor(Math.random() * files.length)];
 	music.src = `assets/audio/music/${file}`;
-	music.loop = files.length === 1; // a list of one: the same track again, with no gap
+	// A list of one: the same track again, with no gap. Not with an Easter egg: each new start rolls the dice again.
+	music.loop = files.length === 1 && !rare;
 	music.volume = 0;
 	music.play().then(() => fadeTo(settings.musicVolume)).catch(() => {}); // blocked before the first click: see below
 }

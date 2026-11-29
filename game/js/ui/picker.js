@@ -12,7 +12,8 @@
 //   items      the list (anything: cards, card ids, faction ids, ...)
 //   start      which item is in the middle first
 //   render     item -> the element to show for it
-//   describe   item -> { name, text, meta }: the words under the middle one (meta: a small line on top, optional)
+//   describe   item -> { name, text, meta, icon }: the words under the middle one (meta: a small line on top, optional;
+//              icon: an ability's icon file in assets/icons/, shown before the name, optional)
 //   onPick     item -> what happens when it's chosen. Left out: the picker is only for looking
 //   required   true: one MUST be chosen, so Esc and a click on the background don't close it (Resurrection)
 //   moveSound  the sound of going to another item ("card" if left out)
@@ -104,7 +105,16 @@ function draw() {
 
 	const info = open.describe(open.items[open.index]);
 	document.getElementById("picker-meta").textContent = info.meta || "";
-	document.getElementById("picker-name").textContent = info.name;
+	// The name, with the ability's icon in front of it when there is one (the card view, the leader choice).
+	const name = document.getElementById("picker-name");
+	name.textContent = info.name;
+	if (info.icon) {
+		const icon = document.createElement("img");
+		icon.className = "picker-icon";
+		icon.src = `assets/icons/${info.icon}`;
+		icon.alt = "";
+		name.prepend(icon);
+	}
 	document.getElementById("picker-text").textContent = info.text;
 }
 

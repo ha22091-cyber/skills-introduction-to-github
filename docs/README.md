@@ -11,9 +11,11 @@ the topic (table below) and `history.md` if it's a decision. Last cleaned up: 20
 | `rules.md` | **the user's own** game-rules blueprint (their words; partly empty on purpose). Don't rewrite it; suggest edits |
 | `cards-guide.md` | writing cards in `cards.js`: fields, types, rows, factions, **every ability** (ids, flags, rules, decisions) |
 | `ai.md` | the computer opponent (`core/ai.js`): rules list, PLANS, levels, measurements. Written for the user's presentation |
-| `screens.md` | screens and UI systems: menu, deck builder, board, animations, card view, picker, demo pages |
+| `screens.md` | screens and UI systems: menu, deck builder, board, codex, lobby ("every screen in one page"), animations, card view, picker |
 | `multiplayer-plan.md` | multiplayer, accounts, Firebase, lobby, leaderboard, Vercel, XAMPP: decisions + design + status |
 | `multiplayer-fix-report.md` | **user-facing** report (2026-11-25): why online matches got stuck, what was fixed (busy freeze, lost coin/choice prompts, the **sync check** `sync: { at, state }` on every sent move), what's still open. Copy on the user's Desktop. `online-sync-issues.md` = Antigravity's earlier bug list (2026-11-24) |
+| `code-audit.md` | full project code audit (2026-11-28): multiplayer & sync risks, Firestore security rules weaknesses, core engine edge cases, and UI/code-quality improvements (read-only list; no fixes applied) |
+| `how-the-game-works.md` | plain-English architecture & algorithm guide (lockstep multiplayer, sequential move transactions, seeded RNG, AI simulation, animations) formatted for easy copy-paste into presentations |
 | `history.md` | dated decisions, balance test results, what was tried and dropped |
 | `icon-brief.md` | a brief the user pastes into the **Claude app** (which has Blender) to make the card icons: style, sizes, file names, Priority A (missing) and B (replace Witcher icons). When PNGs come back, wire them in `ui/card-factory.js` (ROW_ICONS, ABILITY_ICONS, SPECIAL_ICONS) |
 | `../firebase/README.md` | **user-facing**: Firebase setup steps, data model, rules file |
@@ -23,15 +25,34 @@ the topic (table below) and `history.md` if it's a decision. Last cleaned up: 20
 Not docs but kept: `Multiplayer Guide 1 - Firebase and GitHub Pages.docx`, `Multiplayer Guide 2 - XAMPP over the
 router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their content is covered by `multiplayer-plan.md`.
 
-## Current state (2026-11-24)
-- **New on 2026-11-26: codex sound effects** (`codex-demo.html`, comment block under its imports): hover a grid card
+## Current state (2026-11-28)
+- **New on 2026-11-28: the Fish and the Kulullû** (user's request, user's pictures). `fish` (Old Mesopotamia, close,
+  power 2, `avenger`, count 1) → when it leaves the board (round end, Scorch, a wish's sacrifice; not a Decoy) the
+  `kulullu` (close, power 8, count 0) takes its place and stays for the next round, like Gwent's Cow → Chort. The
+  user asked to "check the internet" for a sea-guarding monster: the Kulullû, the Babylonian Fish-Man (one of
+  Tiamat's eleven monsters in Enûma Eliš, later a guardian: its image on the gate of Marduk's chamber). Power 2 / 8,
+  close row, count 1 and the faction were Claude's picks, NOT confirmed by the user. Stories in `lore.js`.
+  **Codex: two-sided cards** (`screens.md`): a card with `summons` or `transformsInto` gets a ↻ button under its
+  big picture (or F) that turns it over in 3D to its other side; a back side with count 0 (Kulullû, Ghoul Unveiled)
+  isn't in the grid on its own anymore (Claude's choice: tell the user it's one line to undo).
+- **New on 2026-11-27: no demo pages anymore** (user: "use index.html as the main thing... it's the final version").
+  The codex and the multiplayer lobby are screens of `index.html` (`#codex-screen`: `js/ui/codex.js`,
+  `css/codex.css`; `#lobby-screen`: `js/ui/lobby.js`, `css/lobby.css`), so fullscreen stays on. `menu-demo.html`,
+  `lobby-demo.html`, `codex-demo.html` deleted. An online match still reloads the page (`?match=<id>`, back with
+  `?lobby`). How it works and what was renamed: `screens.md`, "Every screen in one page". Below, older notes that
+  say `codex-demo.html` / `lobby-demo.html` now mean those screens.
+- **Hosting (2026-11-27):** GitHub Pages of `ha22091-cyber/AGE-OF-Mythology-test` (private repo, public site
+  `ha22091-cyber.github.io/AGE-OF-Mythology-test/`, root `index.html` → `game/`). The user switched Pages from branch
+  `demo` to `main` the same day; checked: the site serves `main` (`main` = `demo` = 7214d9a then, so it looked
+  unchanged). This merge is NOT committed or pushed yet.
+- **New on 2026-11-26: codex sound effects** (now `js/ui/codex.js`, comment block under its imports): hover a grid card
   → `card`, click a card → `explaining` (both already in the game), and three TRY-OUTS copied from the reference's
   `sfx/` the user is still deciding on: `menu_opening` (codex opens; replayed at the first click if the browser
   blocked it), `redraw` (another faction), `game_buy` (another tab/filter). **`redraw` is a yes (user, 2026-11-26)
   for the match's redraw window**: it plays when the window opens (`ui/redraw.js` `showRedraw`, only if it was
   hidden, so not after each swap). The user picks from the listening page
   `Desktop\Age of Mythology - Sound preview\sound-preview.html` (copies, outside the project). The codex music
-  starts 2 s after the page opens (`MUSIC_DELAY` in `codex-demo.html`, the user's wish). A "no" → delete the file from
+  starts 2 s after the codex opens (`MUSIC_DELAY` in `js/ui/codex.js`, the user's wish). A "no" → delete the file from
   `assets/audio/sounds/`, its line in `SOUND_FILES` (`ui/audio.js`) and its `playSound` call in the codex.
   `playSound()` now returns a promise of true/false (did it really play).
 - **New on 2026-11-24:** three Old Mesopotamia abilities on no card yet (`eye`, `scribe`, `gardens`: `cards-guide.md`),
@@ -46,24 +67,20 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
   player / Deck builder → deck builder → Start game → board vs AI (hard or easy at random) → end screen (Play again,
   Change deck, Main menu). Multiplayer → (skipped if already logged in) step 1 "Play online": two buttons
   **Create new account** / **Log in** (the user's design, 2026-11-21) → step 2 the form (Back/Esc → step 1) →
-  **real Firebase accounts** → `lobby-demo.html` (shows the signed-in player's nickname/wins/losses; Sign out; a gate sends anyone
-  not signed in back to the menu). Codex →
-  `codex-demo.html`. How to play: "coming soon".
-- **Online play (2026-11-22, built and tested; rules NOT yet published by the user):** `lobby-demo.html` is now the
-  REAL lobby (name kept): open games, live games + watch screen, players online, leaderboard, your record, all from
+  **real Firebase accounts** → the lobby screen (shows the signed-in player's nickname/wins/losses; Sign out; a gate
+  sends anyone not signed in back to the menu). Codex → the codex screen. How to play: "coming soon".
+- **Online play (2026-11-22, built and tested; rules NOT yet published by the user):** the lobby (then
+  `lobby-demo.html`, a screen of `index.html` since 2026-11-27) is the REAL lobby: open games, live games + watch screen, players online, leaderboard, your record, all from
   Firestore via `net/online.js`. Host → others see it → Join → both go to `index.html?match=<id>` (the real board,
   `ui/online-match.js` + online mode in `ui/match-flow.js`). Result counted on `players/{uid}`. Menu has Sign out
   (top right, `#menu-account`). Details, data model and test method: `multiplayer-plan.md`, "Online play (built)".
-- **Demo pages** (standalone, fake data): `codex-demo.html`, `menu-demo.html` (old copy of the menu; the game's copy
-  is the real one).
 - **Firebase:** project `age-of-mythology`, config pasted (2026-11-21), `firebase-test.html` all green. Accounts
-  (`net/accounts.js`) wired into the menu's Sign in and the lobby demo. The menu loads the Firebase code only when
+  (`net/accounts.js`) wired into the menu's Sign in and the lobby. The menu loads the Firebase code only when
   needed (dynamic `import()`), so the game still starts offline. `firebase/firestore.rules` IS published (a players
   delete was refused, 2026-11-21); the 2026-11-22 version (matches, moves, presence) must be published again by the
   user. Tested sign-up on the user's Live Server
   (`127.0.0.1:5500/game/index.html`): works. Claude's test accounts were deleted; their `players` docs (ClaudeTest,
   ClaudeTest2, ClaudeTest3) remain for the user to delete in the console, maybe also one `connectiontest…@aom.local` account.
-  `menu-demo.html`'s Multiplayer now sends to `index.html` (its own Sign in was fake and confused the user).
 - **Game Master** (2026-11-21, user's request; files `ui/game-master.js`, "gm" moves in `core/game.js`): an account
   with `role: "gm"` in `players/{uid}` (set only in the console; rules block players from writing it). Logged in
   once → `game.gm` → his next match marks his seat (`match.gm`), `view.seeAll` shows the opponent's hand face up.
@@ -78,12 +95,15 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
   this PC's login (`hamzaaahmad67-png`). Fixed by a second remote `test` = `https://ha22091-cyber@github.com/...`
   (the username makes Git Credential Manager keep a separate `ha22091-cyber` login): `git push test online:milestone-1`
   worked (fast-forward 7df6f76..0d54e10). `origin` was changed by the user to `ha22091-cyber/skills-introduction-to-github`.
-- **Cards:** 22 in `cards.js` (2026-11-20 clean-up: most imageless placeholders deleted, all abilities kept).
-  Placeholders left so every faction has 22 units: Camel Rider, Archer, Catapult, Ifrit, Roc, Desert Stranger,
-  Ghoul Unveiled, both leaders. Factions' own cards: Mesopotamia 3 (Assyrians), Monsters 1 (Old Man), Arabs 0, Kurds 0.
-- **Not built:** leader abilities in a match, the music FILES (the code is ready: `ui/audio.js` MUSIC), How to play, real codex/lobby screens in `index.html` (the lobby
-  is still its own page, so going to it leaves fullscreen), "claim win" when the opponent leaves mid-match, mobile
-  layout (discussed: a second layout via media queries; not started).
+- **Cards:** 24 in `cards.js` (2026-11-20 clean-up: most imageless placeholders deleted, all abilities kept; Fish
+  and Kulullû added 2026-11-28). Placeholders left so every faction has 22 units: Camel Rider, Archer, Catapult,
+  Ifrit, Roc, Desert Stranger, Ghoul Unveiled, both leaders. Factions' own cards: Mesopotamia 4 + the Kulullû
+  (Assyrians, Fish), Monsters 1 (Old Man), Arabs 0, Kurds 0. The Fish is NOT in the Mesopotamia starter deck
+  (`FACTION_STARTER_CARDS`): the player adds it in the deck builder.
+- **Not built:** leader abilities in a match, the music FILES (the code is ready: `ui/audio.js` MUSIC), How to play,
+  an online match without a page reload (it reloads `index.html?match=<id>`, so fullscreen comes back at the first
+  click), "claim win" when the opponent leaves mid-match, mobile layout (discussed: a second layout via media
+  queries; not started).
 - Tests are ad-hoc headless-Chrome pages in Claude's session scratchpad (not in the repo).
 
 ## Code map (game/js)
@@ -94,17 +114,22 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 - `ui/` = screens: `match-flow.js` (runs a match), `board.js` (renderBoard), `play-card.js` (what glows/clicks),
   `animate.js`, `effects.js`, `ability-effects.js`, `deck-builder.js`, `main-menu.js`, `picker.js`, `card-view.js`,
   `wish.js`, `banner.js`, `end-screen.js`, `coin-toss.js`, `redraw.js`, `warning.js`, `audio.js` (music + sounds),
-  `sound-settings.js` (the ♫/speaker buttons), `screens.js`.
+  `sound-settings.js` (the ♫/speaker buttons), `screens.js`, `codex.js` (the codex screen), `lobby.js` (the
+  multiplayer lobby screen: open/live games, leaderboard, deck screen, watch screen).
 - `net/` = online: `firebase-config.js`, `firebase.js`, `accounts.js`, `online.js` (lobby, matches, moves, presence,
   leaderboard). `ui/online-match.js` connects a match page to it.
-- `main.js` = entry; `index.html?match=<id>` plays an online match; `?menu` opens the menu without "Click to start"
-  (the lobby's and codex's Back use it); `?hotseat|sandstorm|abilities` skip the menu; `?ai=easy|hard`; `?zones`
-  shows zones.
+- `main.js` = entry; `index.html?match=<id>` plays an online match; `?lobby` opens the lobby (the match's end screen
+  comes back with it); `?menu` opens the menu without "Click to start"; `?hotseat|sandstorm|abilities` skip the
+  menu; `?ai=easy|hard`; `?zones` shows zones.
+- `game/` has only two pages: `index.html` (the game) and `firebase-test.html` (a connection test).
 
 ## Conventions the user asked for (keep them)
 - No commits/pushes unless asked. Don't edit `TODAY.md`. Don't uncomment or touch things the user is mid-way on.
 - Learning style: short "✶ Insight" boxes, plain beginner words. The user prefers short answers and a recommendation.
 - Build only what's asked now; when building, finish it (no TODO(human)) and document it here.
+- **`index.html` is the game; no demo pages** (2026-11-27: "it's the final version", tweaks still expected, the
+  codex most). A new screen = a `.screen` section in `index.html` + its own `css/` and `js/ui/` file
+  (`screens.md`, "Every screen in one page"). Generic class names in a new screen's CSS: scope them.
 - Fake players in demos: fictional gamer tags (DuneWalker, NightRoc...), never real first names.
 - Card pictures: 420×600 JPG (7:10), lowercase with `_`, in `game/assets/sm/`. Crop for the user when asked.
 - Sign-in: nickname + password only, no email shown, any password length (hidden suffix). See multiplayer-plan.
@@ -118,7 +143,7 @@ router (LAN).docx`: Word guides for the user (2026-11-18, not in git). Their con
 | **Our own render (safe)** | `assets/backgrounds/codex_palace_hall.jpg` (the Blender palace hall; Poly Haven CC0 textures, credit optional) |
 | **Copyrighted music (try-out only, replace before publishing)** | `assets/audio/music/codex.mp3` ("Call of the Ancients", A Plague Tale: Requiem soundtrack; first 30 s + 5 s silence, made with ffmpeg 2026-11-24; original kept in the user's `Desktop\YouTube Audio`) |
 | **Public domain** | `assets/sm/clear_weather.jpg` (Fromentin, "On the Nile", CC0) |
-| **User-supplied, source unknown** | `assyrian_spearman/archer/horseman.jpg` (look like modern history-book paintings: probably copyrighted), `genie.jpg`, `old_man_of_the_sea.jpg` (old book illustrations: probably public domain), `majnoon.jpg` (signed digital art: probably copyrighted), `sandstorm.jpg`, `bad_wather.jpg`, `assets/board/board.jpg` |
+| **User-supplied, source unknown** | `fish.jpg` (2026-11-28, a photo-like carp, looks AI-made), `kulullu.jpg` (2026-11-28, fantasy digital art of an angler-fish man: probably copyrighted), `assyrian_spearman/archer/horseman.jpg` (look like modern history-book paintings: probably copyrighted), `genie.jpg`, `old_man_of_the_sea.jpg` (old book illustrations: probably public domain), `majnoon.jpg` (signed digital art: probably copyrighted), `sandstorm.jpg`, `bad_wather.jpg`, `assets/board/board.jpg` |
 
 ## Open questions (ask the user when the topic comes up)
 - Factions: each faction's idea and perk (`rules.md` §8), leaders' abilities (§9), their own cards.

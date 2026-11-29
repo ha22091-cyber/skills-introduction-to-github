@@ -4,12 +4,13 @@
 import { CARDS, ROWS } from "./cards.js";
 import { ABILITIES } from "./abilities.js";
 import { FACTIONS } from "./factions.js";
+import { randomInt } from "./random.js";
 
 // Every card block in cards.js has exactly these fields, in this order.
 const FIELDS = ["name", "faction", "type", "row", "power", "ability", "group", "image", "count", "quote"];
-// And these only when its ability needs them (abilities.js): Avenger names the card that takes its place,
-// a Shapeshifter names its true form. Both are card ids from cards.js.
-const OPTIONAL_FIELDS = ["summons", "transformsInto"];
+// And these only when its ability or rarity needs them: Avenger names the card that takes its place, a Shapeshifter
+// names its true form, a legendary unit sets legendary: true, and a card with multiple random forms lists images.
+const OPTIONAL_FIELDS = ["summons", "transformsInto", "legendary", "images"];
 const TYPES = ["unit", "leader", "special"];
 
 // Two "archer" cards in a deck are two separate objects with different uids, so the game can tell them apart.
@@ -18,7 +19,11 @@ const TYPES = ["unit", "leader", "special"];
 export function createCard(match, id) {
 	const data = CARDS[id];
 	if (!data) throw new Error(`There is no card "${id}" in cards.js`);
-	return { ...data, id: id, uid: match.nextUid++ };
+	const card = { ...data, id: id, uid: match.nextUid++ };
+	if (Array.isArray(data.images) && data.images.length > 0) {
+		card.image = data.images[randomInt(match, data.images.length)];
+	}
+	return card;
 }
 
 // The check, once when the game loads.
@@ -42,12 +47,18 @@ for (const [id, card] of Object.entries(CARDS)) {
 	const ability = ABILITIES[card.ability];
 	if (card.ability && !ability) problem(`there is no ability "${card.ability}" in abilities.js.`);
 	if (card.ability === "summon" && !card.group) problem('Summon needs a group, like group: "ghouls".');
+	if (card.ability === "pack" && (!card.group || card.type !== "unit")) {
+		problem('Pack goes on unit cards with a group, like group: "ghouls".');
+	}
 	if (card.ability === "buff" && card.type !== "unit") problem('a buff goes on unit cards: type: "unit".');
 	if (card.ability === "bond" && !card.group) problem('Bond needs a group, like group: "brothers" (the same on every card of the team).');
 	if (card.ability === "bond" && card.type !== "unit") problem('Bond goes on unit cards: type: "unit".');
-	if (card.ability === "resurrection" && card.type !== "unit") problem('Resurrection goes on unit cards: type: "unit".');
+	if ((card.ability === "resurrection" || card.ability === "graverobber") && card.type !== "unit") {
+		problem(`${ABILITIES[card.ability].name} goes on unit cards: type: "unit".`);
+	}
 	// Reveal is for leaders (and legendary cards, once they exist): too strong for a normal card (2026-11-15).
 	if (card.ability === "reveal" && card.type !== "leader") problem('Reveal is for leader cards only: type: "leader".');
+	if (ability && ability.leaderOnly && card.type !== "leader") problem(`${ability.name} is for leader cards only: type: "leader".`);
 	if (ability && ability.needsWish && card.type !== "special") problem('the wish goes on special cards: type: "special".');
 	if (ability && ability.weatherRow && card.type !== "special") problem('weather goes on special cards: type: "special".');
 	if (ability && ability.chooseRow && card.type !== "special") problem('the horn goes on special cards: type: "special".');
@@ -73,6 +84,15 @@ for (const [id, card] of Object.entries(CARDS)) {
 	}
 	if (card.ability === "shapeshift" && !(CARDS[card.transformsInto] && CARDS[card.transformsInto].type === "unit")) {
 		problem('a Shapeshifter needs transformsInto: the id of a unit card in cards.js, like transformsInto: "ghoul_unveiled".');
+	}
+	if ("legendary" in card && typeof card.legendary !== "boolean") {
+		problem("legendary must be true or false.");
+	}
+	if (card.legendary && card.type !== "unit") {
+		problem('legendary only goes on unit cards: type: "unit".');
+	}
+	if ("images" in card && (!Array.isArray(card.images) || card.images.length === 0 || card.images.some((img) => typeof img !== "string" || !img))) {
+		problem('images must be a non-empty list of file names, like images: ["a.jpg", "b.jpg"].');
 	}
 	// count 0: nobody owns it; only an ability brings it into a match (Avenger, Transformation).
 	if (card.type !== "leader" && !(Number.isInteger(card.count) && card.count >= 0)) {

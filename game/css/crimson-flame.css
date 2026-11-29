@@ -1,0 +1,162 @@
+/*
+  THE RED KING'S CRIMSON FLAME (js/ui/crimson-flame.js makes the pieces; the rules are in js/core/abilities.js).
+  The fire was simulated in Blender (real fire, not drawn) and rendered as flipbooks: tall pictures with one frame
+  under the other, that the animations below step through, like the rain and the sun (css/weather-motion.css).
+    assets/effects/fire-blaze.webp  the fire rising out of a whole row and dying down: 20 frames, played once (1.25 s)
+    assets/effects/fire-burst.webp  a burst of flame where it hits: 12 frames, 256 x 256, played once (0.5 s)
+    assets/effects/fire-row.webp    a row on fire (Scorching Embers): 24 frames, 760 x 123, a loop (1 s)
+  They are only downloaded the first time the Red King uses his fire in a match (0.39 MB together).
+    .fx.fire-blaze      the blaze over the row he picked (the code sets --w and --h, the row's size, and when it starts)
+    .fx.fire-burst      a burst of flame (the code sets --s, its size, and when it starts)
+    .fx.fire-lick       the same, for the flames of a burning row as it burns
+    .card.fire-cast     the Red King's card as he calls the fire
+    .card.fire-hit      a unit hit by the flames: a red-hot flash
+    .card.fire-burnt    a unit burnt to 0: it chars and fades
+    .row-cards.embers   a row under Scorching Embers (board.js sets it): flames all along it, under the cards, and
+                        thinner over their lower part
+    .row-cards.fire-flare  that row flaring up, when it burns at the start of a turn
+*/
+
+/* ---------- The blaze ---------- */
+
+/* The fire rising out of a row (2026-11-29, in place of the fireballs), simulated in Blender like the other fire
+   pictures. Its bottom middle is on the row's bottom middle (crimson-flame.js puts it there): a little wider than
+   the row, and about twice as high, so the flames reach up above it. Over the cards. Until it starts it shows nothing
+   (its picture is pushed out of the box); the last step lands past the last frame, so nothing is left when it ends. */
+.fx.fire-blaze {
+	--fw: calc(var(--w) * 1.06);
+	--fh: calc(var(--fw) / 3.2); /* the frames are 3.2 times as wide as high */
+	width: var(--fw);
+	height: var(--fh);
+	margin: calc(var(--fh) * -0.94) 0 0 calc(var(--fw) / -2);
+	background: url("../assets/effects/fire-blaze.webp") 0 calc(var(--fh) * 2) / 100% 2000% no-repeat;
+	animation: fire-blaze-flip 1.25s steps(20) forwards; /* the code sets the delay */
+}
+
+@keyframes fire-blaze-flip {
+	from { background-position: 0 0; }
+	to { background-position: 0 calc(var(--fh) * -20); }
+}
+
+/* ---------- A burst of flame ---------- */
+
+.fx.fire-burst,
+.fx.fire-lick {
+	--s: calc(200 * var(--px));
+	width: var(--s);
+	height: var(--s);
+	margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+	background: url("../assets/effects/fire-burst.webp") 0 0 / var(--s) calc(var(--s) * 12) no-repeat;
+	animation: fire-burst-flip 0.5s steps(12) both; /* the code sets the delay */
+}
+
+/* The last step lands past the last frame: nothing is left when it ends. */
+@keyframes fire-burst-flip {
+	to { background-position: 0 calc(var(--s) * -12); }
+}
+
+/* Every other burst is mirrored, so they don't all lean the same way. */
+.fx.fire-burst.mirror,
+.fx.fire-lick.mirror {
+	transform: scaleX(-1);
+}
+
+/* ---------- The cards ---------- */
+
+/* The Red King calls the fire: his card glows crimson for a moment. */
+.card.fire-cast {
+	animation: fire-cast 1.4s ease-out;
+}
+
+@keyframes fire-cast {
+	0% { box-shadow: 0 0 0 0 rgb(255 60 20 / 0); filter: none; }
+	20% { box-shadow: 0 0 calc(30 * var(--px)) calc(10 * var(--px)) rgb(220 40 20 / 0.9); filter: brightness(1.25) saturate(1.3); }
+	100% { box-shadow: 0 0 0 0 rgb(255 60 20 / 0); filter: none; }
+}
+
+/* A fireball hits: the card flashes red-hot and cools again. */
+.card.fire-hit {
+	animation: fire-hit 0.55s ease-out;
+}
+
+@keyframes fire-hit {
+	0% { filter: brightness(1.7) sepia(0.8) saturate(4) hue-rotate(-25deg); }
+	100% { filter: none; }
+}
+
+/* Burnt to 0: the card chars black and red, and fades. It goes to the discard pile when the board is drawn again. */
+.card.fire-burnt {
+	animation: fire-burnt 0.7s ease-in forwards;
+}
+
+@keyframes fire-burnt {
+	0% { filter: brightness(1.6) sepia(1) saturate(4) hue-rotate(-25deg); }
+	100% { filter: brightness(0.3) sepia(1) saturate(3) hue-rotate(-30deg); opacity: 0.35; scale: 0.92; }
+}
+
+/* ---------- A row under Scorching Embers ---------- */
+
+/* Flames all along the row, under the cards. A row is 808 x 124: each frame is stretched to it. */
+.row-cards.embers {
+	background: url("../assets/effects/fire-row.webp") 0 0 / 100% 2400% no-repeat;
+	animation: fire-row-flip 1s steps(24) infinite, embers-glow 2.6s ease-in-out infinite;
+}
+
+/* The same flames over the cards, but only their lower part and see-through, so the cards stay readable. */
+.row-cards.embers::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	background: inherit;
+	background-position: 0 0;
+	-webkit-mask-image: linear-gradient(to top, #000 0%, #000 18%, transparent 55%);
+	mask-image: linear-gradient(to top, #000 0%, #000 18%, transparent 55%);
+	opacity: 0.5;
+	animation: fire-row-flip 1s steps(24) infinite;
+	animation-delay: -0.5s; /* not the same frame as the flames under the cards */
+}
+
+@keyframes fire-row-flip {
+	to { background-position: 0 calc(124 * var(--px) * -24); }
+}
+
+@keyframes embers-glow {
+	0%, 100% { box-shadow: inset 0 0 calc(18 * var(--px)) rgb(255 70 20 / 0.4), 0 0 calc(12 * var(--px)) rgb(230 60 20 / 0.55); }
+	50% { box-shadow: inset 0 0 calc(28 * var(--px)) rgb(255 90 20 / 0.6), 0 0 calc(20 * var(--px)) rgb(230 60 20 / 0.75); }
+}
+
+/* The row burns (the start of a turn), or catches fire (the big fireball lands): it flares up for a moment, and the
+   flames over the cards rise higher. (Its last burn: the embers are out, only the flare shows.) */
+.row-cards.fire-flare {
+	animation: fire-flare 0.9s ease-out;
+}
+
+.row-cards.embers.fire-flare {
+	animation: fire-row-flip 1s steps(24) infinite, fire-flare 0.9s ease-out;
+}
+
+.row-cards.fire-flare::before {
+	-webkit-mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 90%);
+	mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 90%);
+	opacity: 0.8;
+}
+
+@keyframes fire-flare {
+	0% { box-shadow: inset 0 0 calc(60 * var(--px)) rgb(255 120 40 / 0.9), 0 0 calc(40 * var(--px)) calc(8 * var(--px)) rgb(230 60 20 / 0.9); }
+	100% { box-shadow: inset 0 0 calc(18 * var(--px)) rgb(255 70 20 / 0.4), 0 0 calc(12 * var(--px)) rgb(230 60 20 / 0.55); }
+}
+
+/* Players who asked their computer for less motion: the flames stand still. */
+@media (prefers-reduced-motion: reduce) {
+	.row-cards.embers,
+	.row-cards.embers::before,
+	.row-cards.embers.fire-flare {
+		animation: none;
+	}
+
+	.fx.fire-blaze {
+		display: none;
+	}
+}

@@ -12,6 +12,10 @@
 	<!-- The sandstorm in motion (css/weather-motion.css). Delete this one line to get the still picture back. -->
 	<link rel="stylesheet" href="css/weather-motion.css">
 	<link rel="stylesheet" href="css/ability-effects.css">
+	<!-- The Genie's purple magic smoke (js/ui/genie-magic.js). -->
+	<link rel="stylesheet" href="css/genie-magic.css">
+	<!-- The Red King's Crimson Flame: fireballs, bursts of flame, a burning row (js/ui/crimson-flame.js). -->
+	<link rel="stylesheet" href="css/crimson-flame.css">
 	<link rel="stylesheet" href="css/deck-builder.css">
 	<link rel="stylesheet" href="css/picker.css">
 	<link rel="stylesheet" href="css/menu.css">
@@ -20,6 +24,10 @@
 	<!-- The ♫ and speaker buttons: music and sound effects on/off. Each screen has a <div class="sound-toggles"> where
 	     they fit its layout; js/ui/sound-settings.js fills them. -->
 	<link rel="stylesheet" href="css/sound.css">
+	<!-- The codex and the multiplayer lobby. Last, like they were on their own pages: after the cards, factions and
+	     sound buttons they use. -->
+	<link rel="stylesheet" href="css/codex.css">
+	<link rel="stylesheet" href="css/lobby.css">
 	<!-- type="module" lets JS files import each other. Modules wait for the HTML to finish loading, so this can sit in <head>. -->
 	<script type="module" src="js/main.js"></script>
 </head>
@@ -160,6 +168,285 @@
 			<div id="deck-builder-deck" class="deck-panel-cards"></div>
 		</section>
 
+		<!-- THE CODEX SCREEN: every card of every faction, with its story (js/ui/codex.js, css/codex.css). The menu's
+		     Codex button opens it. data-faction gives the whole screen that faction's colors (css/factions.css). -->
+		<section id="codex-screen" class="screen" data-faction="mesopotamia" data-tab="cards" hidden>
+
+			<header id="codex-top">
+				<div id="codex-title">
+					<h1>Codex</h1>
+					<button id="codex-back">‹ Back to the menu</button>
+				</div>
+
+				<!-- THE FACTION SWITCH, in the middle: the arrows go to the faction before or after; the button opens
+				     the menu with all of them. -->
+				<div id="codex-switch">
+					<button class="codex-arrow" id="codex-prev" title="The faction before">‹</button>
+					<button id="codex-faction">
+						<span class="faction-pennant"></span>
+						<span>
+							<span id="codex-faction-name"></span>
+							<span class="codex-change">Change faction ▾</span>
+						</span>
+					</button>
+					<button class="codex-arrow" id="codex-next" title="The next faction">›</button>
+					<div id="codex-menu" hidden></div>
+				</div>
+
+				<div id="codex-right">
+					<nav id="codex-tabs">
+						<button data-tab="cards">Cards</button>
+						<button data-tab="abilities">Abilities</button>
+						<button data-tab="story">Story</button>
+					</nav>
+					<div class="sound-toggles" id="codex-sound"></div>
+				</div>
+			</header>
+
+			<!-- LEFT: the faction: its pennant, its perk, what it's about, some numbers. -->
+			<aside id="codex-about" class="codex-panel"></aside>
+
+			<!-- MIDDLE: what the tab shows. Cards: filters and the card grid. Abilities: every ability. Story: text. -->
+			<div id="codex-main" class="codex-panel"></div>
+
+			<!-- RIGHT: the card you clicked. -->
+			<aside id="codex-detail" class="codex-panel"></aside>
+
+			<footer id="codex-hint">
+				<span>← → another faction · click a card to read its story · F turn a two-sided card over</span>
+				<span>Cards marked "sample" and the grey italic texts are placeholders.</span>
+			</footer>
+		</section>
+
+		<!-- THE MULTIPLAYER LOBBY: the open games, the leaderboard, Host a match (js/ui/lobby.js, css/lobby.css). The
+		     menu's Multiplayer opens it after Sign in. It has three views, one shown at a time: the lobby itself, the
+		     deck screen (#decks) and the watch screen (#watch). -->
+		<section id="lobby-screen" class="screen" hidden>
+			<section id="lobby" class="lobby-view" data-faction="arabs">
+
+				<header id="lobby-top">
+					<button class="lobby-link" id="lobby-back">‹ Back to the menu</button>
+					<div id="lobby-title">
+						<h1>Multiplayer</h1>
+						<span id="lobby-online"><i class="online-dot"></i><span id="online-count">–</span> players online</span>
+					</div>
+					<div id="lobby-me">
+						<div class="sound-toggles" id="lobby-sound"></div>
+						<span class="avatar" id="lobby-me-avatar"></span>
+						<span><b id="lobby-me-name"></b><small id="lobby-me-record"></small></span>
+						<button class="lobby-link" id="lobby-sign-out">Sign out</button>
+					</div>
+				</header>
+
+				<!-- THE OPEN GAMES: everyone waiting for an opponent. Newest at the top; your own game above them all. -->
+				<div id="games" class="lobby-panel">
+					<div class="panel-head">
+						<h2 id="games-title">Open games</h2>
+						<span id="games-count"></span>
+					</div>
+					<div id="games-columns">
+						<span></span><span>Host</span><span>Faction</span><span>Deck</span><span>Waiting</span><span></span>
+					</div>
+					<div id="games-list"></div>
+					<div id="games-empty" hidden>
+						<span class="faction-pennant" data-faction="neutral"></span>
+						<b>No open games right now</b>
+						<span>Host one, and it shows up here for everyone.</span>
+					</div>
+
+					<!-- THE LIVE GAMES (the "Watch a game" button, bottom right, shows them here instead of the open games):
+					     matches being played right now. Watch opens the watch screen (#watch, below). -->
+					<div id="live-columns">
+						<span></span><span>Players</span><span>Round</span><span>Rounds won</span><span>Watching</span><span>Time</span><span></span>
+					</div>
+					<div id="live-list"></div>
+					<div id="live-empty" hidden>
+						<span class="faction-pennant" data-faction="neutral"></span>
+						<b>Nobody is playing right now</b>
+						<span>When two players start a match, it shows up here.</span>
+					</div>
+				</div>
+
+				<!-- THE LEADERBOARD: the top 10, then your own place, then your record. -->
+				<aside id="leaders" class="lobby-panel">
+					<div class="panel-head">
+						<h2>Leaderboard</h2>
+						<span>Most wins</span>
+					</div>
+					<ol id="leaders-list"></ol>
+					<div id="my-stats">
+						<div><b id="stat-wins"></b><span>Wins</span></div>
+						<div><b id="stat-losses"></b><span>Losses</span></div>
+						<div><b id="stat-rate"></b><span>Win rate</span></div>
+					</div>
+				</aside>
+
+				<!-- THE BOTTOM BAR: your deck on the left, Host a match (or the waiting) in the middle, keys on the right. -->
+				<footer id="lobby-bottom">
+					<!-- YOUR DECK: the whole box is one button. It opens the deck screen (#decks, below). -->
+					<button id="my-deck" title="Change your deck">
+						<span class="faction-pennant"></span>
+						<span>
+							<small>Your deck</small>
+							<b id="my-deck-name"></b>
+							<span id="my-deck-size"></span>
+						</span>
+						<span class="my-deck-change">Change deck ›</span>
+					</button>
+
+					<button id="host-button">Host a match</button>
+					<div id="waiting" hidden>
+						<span class="waiting-ring"><span class="spin"></span><span class="faction-pennant"></span></span>
+						<span>
+							<b>Waiting for an opponent<span class="dots"><i>.</i><i>.</i><i>.</i></span></b>
+							<small>Your game is at the top of the list, for everyone to see.</small>
+						</span>
+						<span id="waiting-time">0:00</span>
+						<button class="line-button" id="cancel-button">Cancel</button>
+					</div>
+
+					<div id="lobby-right">
+						<div id="lobby-hint">
+							<span><kbd>H</kbd> host · <kbd>W</kbd> watch · <kbd>Esc</kbd> cancel</span>
+						</div>
+						<!-- WATCH A GAME: switches the middle panel between the open games and the live games. -->
+						<button id="watch-button">
+							<span class="eye">👁</span>
+							<span>
+								<b id="watch-label">Watch a game</b>
+								<small><i class="live-dot"></i><span id="live-count"></span></small>
+							</span>
+						</button>
+					</div>
+				</footer>
+
+				<!-- OPPONENT FOUND: both players with their factions, a countdown, then the match (index.html?match=...). -->
+				<div id="found" hidden>
+					<div class="found-strip">
+						<div id="found-title">Opponent found!</div>
+						<div class="versus">
+							<div class="side left" id="found-you">
+								<span><b></b><small></small></span>
+								<span class="faction-pennant"></span>
+							</div>
+							<div class="vs">VS</div>
+							<div class="side" id="found-them">
+								<span class="faction-pennant"></span>
+								<span><b></b><small></small></span>
+							</div>
+						</div>
+						<div id="found-text"></div>
+					</div>
+				</div>
+
+			</section>
+
+			<!-- THE DECK SCREEN, opened by your deck's box in the lobby. Each faction has its own deck: choosing a faction
+			     chooses its deck. "Edit the cards" would open the deck builder. Save: back to the lobby with this deck. -->
+			<section id="decks" class="lobby-view" hidden>
+				<header id="decks-top">
+					<button class="lobby-link" id="decks-back">‹ Back to the lobby</button>
+					<div>
+						<h1>Your deck</h1>
+						<span>Choose a faction, then add or remove cards. Each faction has its own deck.</span>
+					</div>
+				</header>
+
+				<div id="faction-choices"></div>
+
+				<div id="deck-edit">
+					<div class="lobby-panel deck-column">
+						<div class="panel-head">
+							<h2>Collection</h2>
+							<span>Click a card to add it</span>
+						</div>
+						<div class="card-grid" id="bank-cards"></div>
+					</div>
+
+					<div id="deck-side">
+						<div id="deck-leader"></div>
+						<span class="leader-hint">Leader · click to change</span>
+						<dl class="deck-stats">
+							<div><dt>Total cards</dt><dd id="stat-total"></dd></div>
+							<div><dt>Units</dt><dd id="stat-units"></dd></div>
+							<div><dt>Special cards</dt><dd id="stat-specials"></dd></div>
+							<div><dt>Unit strength</dt><dd id="stat-strength"></dd></div>
+						</dl>
+						<div id="deck-problems"></div>
+					</div>
+
+					<div class="lobby-panel deck-column">
+						<div class="panel-head">
+							<h2>Deck</h2>
+							<span>Click a card to remove it</span>
+						</div>
+						<div class="card-grid" id="deck-cards"></div>
+					</div>
+				</div>
+
+				<footer id="decks-bottom">
+					<button class="line-button" id="decks-cancel">Cancel</button>
+					<button id="save-deck">Save and back to the lobby</button>
+					<span class="decks-keys"><kbd>←</kbd> <kbd>→</kbd> faction · <kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel</span>
+				</footer>
+			</section>
+
+			<!-- THE WATCH SCREEN: a match being played, seen by a viewer. A viewer sees BOTH hands face up (the players
+			     never see each other's). The players' names on the left, the board in the middle (top player above the
+			     gold line, bottom player below it), the weather and the moves on the right. -->
+			<section id="watch" class="lobby-view" hidden>
+				<header id="watch-top">
+					<button class="lobby-link" id="watch-back">‹ Back to the live games</button>
+					<div id="watch-title">
+						<span class="live-badge"><i class="live-dot"></i>Live</span>
+						<h1><span id="watch-name-a"></span><i>vs</i><span id="watch-name-b"></span></h1>
+					</div>
+					<div id="watch-info">
+						<b><span class="eye">👁</span> <span id="watch-viewers"></span> watching · <span id="watch-clock"></span></b>
+						<small>You're a viewer: you see both hands.</small>
+					</div>
+				</header>
+
+				<div id="watch-main">
+					<aside id="watch-players">
+						<div class="watch-profile" id="wp-top"></div>
+						<div id="watch-round"></div>
+						<div class="watch-profile" id="wp-bottom"></div>
+					</aside>
+					<div id="watch-board"></div>
+					<aside id="watch-side">
+						<div class="lobby-panel" id="watch-weather-box">
+							<div class="panel-head"><h2>Weather</h2></div>
+							<div id="watch-weather"></div>
+						</div>
+						<div class="lobby-panel" id="watch-log-box">
+							<div class="panel-head"><h2>Moves</h2><span>Newest on top</span></div>
+							<ol id="watch-log"></ol>
+						</div>
+					</aside>
+				</div>
+
+				<!-- A round's result, and the match's. -->
+				<div id="watch-banner" hidden>
+					<div class="watch-strip">
+						<div id="watch-banner-title"></div>
+						<div id="watch-banner-text"></div>
+						<div id="watch-banner-buttons"></div>
+					</div>
+				</div>
+			</section>
+
+			<div id="lobby-toast" hidden></div>
+
+			<!-- WHO'S SIGNED IN: covers the lobby until Firebase answers. Nobody signed in, or no connection: it says so
+			     and offers the way back to the menu (where Sign in is). -->
+			<div id="auth-gate">
+				<b id="auth-gate-title">Checking your account...</b>
+				<span id="auth-gate-text"></span>
+				<button class="line-button" id="auth-gate-button" hidden>‹ Back to the menu</button>
+			</div>
+		</section>
+
 		<!-- MATCH SCREENS: drawn over the board when the match needs them (js/ui/match-flow.js, css/match.css). -->
 
 		<!-- ONLINE: a line at the top of the board ("Connecting...", "Waiting for X to redraw"): js/ui/match-flow.js
@@ -195,6 +482,14 @@
 			<p id="wish-text"></p>
 			<div id="wish-list"></div>
 			<button class="overlay-button" id="wish-cancel">Never mind</button>
+		</div>
+
+		<!-- LEADER ABILITY (js/ui/play-card.js): choose to activate your leader (or pick a mode for The Red King). -->
+		<div id="leader-mode" class="overlay" hidden>
+			<h2 id="leader-mode-title"></h2>
+			<p id="leader-mode-text"></p>
+			<div id="leader-mode-list"></div>
+			<button class="overlay-button" id="leader-mode-cancel">Never mind</button>
 		</div>
 		<div id="wish-bar" hidden>
 			<span id="wish-bar-text"></span>
@@ -270,7 +565,7 @@
 
 		<!-- THE TITLE SCREEN AND THE MAIN MENU: what the game opens on (js/ui/main-menu.js, css/menu.css). First
 		     "Click to start" (that click turns on fullscreen), then the game's name and the buttons.
-		     Each button says where it goes: data-screen = a screen of this page, data-go = another page,
+		     Each button says where it goes: data-screen = a screen of this page (every screen is in this page),
 		     data-sign-in = Sign in first, data-soon = "coming soon". --i = its place in the arrival animation. -->
 		<section id="menu-screen" class="screen">
 			<div id="embers"></div>
@@ -289,10 +584,10 @@
 					<div class="menu-divider name-line" style="--i: 0"><i class="mini-star"></i></div>
 				</header>
 				<button class="menu-item primary" style="--i: 0" data-screen="deck-builder-screen" data-desc="Choose your deck, then play a match against the computer.">Single player</button>
-				<button class="menu-item primary" style="--i: 1" data-go="lobby-demo.html" data-sign-in data-desc="Sign in, then host a match, join one, or watch one, online.">Multiplayer</button>
+				<button class="menu-item primary" style="--i: 1" data-screen="lobby-screen" data-sign-in data-desc="Sign in, then host a match, join one, or watch one, online.">Multiplayer</button>
 				<div class="menu-divider" style="--i: 2"><i class="mini-star"></i></div>
 				<button class="menu-item" style="--i: 3" data-screen="deck-builder-screen" data-desc="Choose your faction and build each faction's deck.">Deck builder</button>
-				<button class="menu-item" style="--i: 4" data-go="codex-demo.html" data-desc="Every card and ability, faction by faction.">Codex</button>
+				<button class="menu-item" style="--i: 4" data-screen="codex-screen" data-desc="Every card and ability, faction by faction.">Codex</button>
 				<button class="menu-item" style="--i: 5" data-soon="How to play" data-desc="The rules, step by step.">How to play</button>
 				<div id="menu-desc"></div>
 			</nav>
@@ -312,6 +607,10 @@
 					<button type="button" id="menu-sign-in">Sign in</button>
 				</div>
 			</div>
+
+			<!-- THE BOTTOM LEFT CORNER: the game's version, e.g. "Version 3f9a1c07" (js/ui/main-menu.js showVersion,
+			     css/menu.css). Two players can only play online with the same version: compare it on both screens. -->
+			<div id="menu-version" hidden></div>
 
 			<!-- SIGN IN: Multiplayer asks for your nickname and password first (docs/multiplayer-plan.md: only
 			     Multiplayer needs an account), and so does the Sign in button in the top right corner. Real Firebase
@@ -353,7 +652,7 @@
 						</div>
 					</form>
 					<button type="button" id="sign-in-back">‹ Back to the menu</button>
-					<small class="sign-in-demo">Your nickname is your account: no email needed. Any password length.</small>
+					<small class="sign-in-note">Your nickname is your account: no email needed. Any password length.</small>
 				</div>
 			</div>
 		</section>

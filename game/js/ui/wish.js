@@ -8,11 +8,12 @@
 // Only when you grant the wish is one move sent to the engine, with both choices in it:
 //   { type: "play", seat, uid, wish: "scorch", sacrifice: [12, 30] }
 // The engine checks it like every move (core/game.js). The wishes and their costs: WISHES in core/abilities.js.
-// The look is in css/match.css.
-import { WISHES, powerOf } from "../core/abilities.js";
+// The look is in css/match.css. The purple smoke in the corners while you wish: js/ui/genie-magic.js.
+import { WISHES, powerOf, isTargetableUnit } from "../core/abilities.js";
 import { ROWS } from "../core/cards.js";
 import { getCardData } from "./card-factory.js";
 import { playSound } from "./audio.js";
+import { wishSmoke, endWishSmoke } from "./genie-magic.js";
 
 const overlay = document.getElementById("wish");
 const list = document.getElementById("wish-list");
@@ -37,12 +38,12 @@ export function setupWish() {
 	document.addEventListener("keydown", (event) => {
 		if (wishing && event.key === "Escape") stop();
 	});
-	// Step 2: a click on one of your units adds it to the sacrifice, or takes it back.
+	// Step 2: a click on one of your targetable units adds it to the sacrifice, or takes it back (legendary units are immune).
 	document.addEventListener("click", (event) => {
 		if (!wishing || !wishing.wish) return;
 		const el = event.target.closest(MY_UNITS);
 		const card = el ? getCardData(el) : null;
-		if (!card || card.type !== "unit") return;
+		if (!isTargetableUnit(card)) return;
 		if (wishing.chosen.has(card.uid)) wishing.chosen.delete(card.uid);
 		else wishing.chosen.add(card.uid);
 		playSound("card");
@@ -70,7 +71,8 @@ export function openWish(game, card, onMove) {
 		list.append(button);
 	}
 	overlay.hidden = false;
-	playSound("explaining");
+	playSound("genie_wish"); // a harp and a magic swoosh (js/ui/audio.js)
+	wishSmoke("window"); // purple smoke swirls in the corners of the screen
 }
 
 // A wish was clicked: step 2 starts.
@@ -79,6 +81,7 @@ function choose(id) {
 	overlay.hidden = true;
 	bar.hidden = false;
 	playSound("card");
+	wishSmoke("sacrifice"); // the smoke stays, lighter, while you pick the units
 	showSacrifice();
 }
 
@@ -89,7 +92,7 @@ function showSacrifice() {
 	let sum = 0;
 	for (const el of document.querySelectorAll(MY_UNITS)) {
 		const card = getCardData(el);
-		const isUnit = Boolean(card) && card.type === "unit";
+		const isUnit = isTargetableUnit(card);
 		const chosen = isUnit && wishing.chosen.has(card.uid);
 		el.classList.toggle("target", isUnit); // the glow of a card you can click (css/board.css)
 		el.classList.toggle("chosen", chosen);
@@ -138,14 +141,17 @@ function stop() {
 	overlay.hidden = true;
 	bar.hidden = true;
 	wishing = null;
+	endWishSmoke();
 }
 
-// The power of all your units on the board together: the most you could sacrifice.
+// The power of all your sacrificeable units on the board together: the most you could sacrifice.
 function myPower() {
 	const { match, view } = wishing.game;
 	let sum = 0;
 	for (const row of ROWS) {
-		for (const card of match[view.me].rows[row]) sum += shownPower(card);
+		for (const card of match[view.me].rows[row]) {
+			if (isTargetableUnit(card)) sum += shownPower(card);
+		}
 	}
 	return sum;
 }

@@ -1,5 +1,5 @@
 // ONLINE PLAY (2026-11-22): the lobby (open games, live games, players online, the leaderboard) and the moves of an
-// online match, in Firestore. The screens (lobby-demo.html, js/ui/online-match.js) only call the functions here;
+// online match, in Firestore. The screens (js/ui/lobby.js, js/ui/online-match.js) only call the functions here;
 // they never use Firebase directly. Like everything in js/net/, this is NOT part of the rules engine (core/).
 // A PHP/MySQL version for the classroom (docs/multiplayer-plan.md, "XAMPP path") can later offer the same functions.
 //
@@ -43,10 +43,51 @@ const uid = () => auth.currentUser && auth.currentUser.uid;
 // A time from Firestore in milliseconds (0 while the server hasn't filled it in yet).
 export const ms = (time) => (time && time.toMillis ? time.toMillis() : 0);
 
-// The player as the match stores them. deck: a deck list { name, faction, leader, cards }.
-function seatOf(player, deck) {
-	return { uid: player.uid, nickname: player.nickname, wins: player.wins || 0, deck: plain(deck) };
+// The player as the match stores them. deck: a deck list { name, faction, leader, cards }. The deck also carries
+// the game's version (see gameVersion below): there, the database rules let it in without being changed.
+function seatOf(player, deck, version) {
+	return { uid: player.uid, nickname: player.nickname, wins: player.wins || 0, deck: { ...plain(deck), version } };
 }
+
+// THE GAME'S VERSION (2026-11-29). Both computers must run the SAME rules (the files in core/): with other card
+// numbers or other rules, the same seed and the same moves give two different matches, and the sync check says
+// "The two screens don't agree". That happens when one player opens the game from another link (the GitHub Pages
+// site with last week's upload, and the other one from the PC with Live Server), or with an old copy in the cache.
+// So each player's version goes into the match, and a match with two different versions doesn't start.
+// The version is worked out from the rules files themselves (a short "fingerprint" of their text), so nobody has to
+// remember to change a number: change one letter in core/ and the version changes. (Windows saves line ends as
+// \r\n and GitHub as \n: those are ignored, so the same files give the same version everywhere.)
+const RULES_FILES = ["game.js", "abilities.js", "cards.js", "create-card.js", "deck.js", "factions.js", "random.js"];
+let version = null;
+
+export function gameVersion() {
+	if (!version) {
+		version = Promise.all(
+			RULES_FILES.map(async (file) => {
+				const response = await fetch(new URL(`../core/${file}`, import.meta.url));
+				if (!response.ok) throw new Error(`The game's file core/${file} couldn't be loaded.`);
+				return response.text();
+			})
+		).then((texts) => fingerprint(texts.join("\n").replace(/\r/g, "")));
+		version.catch(() => (version = null)); // a network problem: try again next time
+	}
+	return version;
+}
+
+// A text turned into 8 letters and digits (the "FNV-1a" hash): the same text always gives the same 8, and a
+// different text almost surely others. Like a fingerprint, it can't be turned back into the text.
+function fingerprint(text) {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++) {
+		hash ^= text.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+// What the player is told when the two versions differ.
+export const OTHER_VERSION =
+	"You and your opponent aren't playing the same version of the game, so your two screens would show two different matches. Both players: open the game from the same link, press Ctrl+F5, and start a new match.";
 
 // Firestore refuses `undefined` (a move like { type: "play", row: undefined }): this keeps only real values.
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -69,9 +110,10 @@ async function retried(transaction) {
 
 // HOST A MATCH: a new match, waiting in the open games. Gives back its id.
 export async function hostGame(player, deck) {
+	const mine = await gameVersion();
 	const ref = await addDoc(matches, {
 		status: "waiting",
-		host: seatOf(player, deck),
+		host: seatOf(player, deck, mine),
 		guest: null,
 		players: [player.uid],
 		seed: newSeed(),
@@ -97,6 +139,7 @@ export function cancelGame(id) {
 // JOIN an open game. In a transaction: if two players click Join at the same moment, only one gets in.
 // Throws an Error with a message for the player when the game is gone.
 export async function joinGame(id, player, deck) {
+	const mine = await gameVersion();
 	await retried(async (t) => {
 		const snapshot = await t.get(matchRef(id));
 		const match = snapshot.data();
@@ -104,8 +147,10 @@ export async function joinGame(id, player, deck) {
 		// (No time yet, while the server fills it in: not "gone".)
 		const seen = ms(match.lastSeen);
 		if (seen && Date.now() - seen > WAITING_GONE_MS) throw new Error("This game's host has left.");
+		// The host runs another version of the game (another link, or an old copy): the match would split apart.
+		if (match.host.deck.version !== mine) throw new Error(OTHER_VERSION);
 		t.update(matchRef(id), {
-			guest: seatOf(player, deck),
+			guest: seatOf(player, deck, mine),
 			players: [match.host.uid, player.uid],
 			status: "playing",
 			startedAt: serverTimestamp(),

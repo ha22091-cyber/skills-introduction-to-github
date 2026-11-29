@@ -90,3 +90,27 @@ topic files (see `README.md`). Merged on 2026-11-21 from the deleted `changes-20
   any card of the game into his hand, match controls. Built as engine moves (`type: "gm"`) so online can replay them.
 - Icons: Blender is only reachable from the Claude app, not Claude Code, and the user's Blender usage is limited:
   icons are drawn as SVG by hand unless the user asks for Blender.
+
+## 2026-11-27: no demo pages, codex and lobby inside index.html
+- User: "from now on use index.html as the main thing... there's no demo anymore, it's the final version". The codex
+  and the lobby became screens of `index.html` (fullscreen no longer breaks); `menu-demo.html`, `lobby-demo.html`,
+  `codex-demo.html` deleted. Chosen over just renaming the pages: CLAUDE.md wants every screen in one page.
+- The online match stays a reload (`index.html?match=<id>` / `?lobby`): `online-match.js` and `match-flow.js` assume
+  one match per page load (listeners never removed), and reloading a match was already safe.
+- Lobby CSS scoped with native CSS nesting (`#lobby-screen { ... }`) instead of renaming its many generic classes;
+  the nesting's extra weight broke one deliberately weak `:where()` rule (the ♫ shrank), now kept outside the block.
+  Found while moving: on the old page the leaderboard's `.leader` row rule also styled leader CARDS (renamed
+  `.leader-row`), and `.deck` would have picked up the board's card-back `::before` (renamed `.deck-size`).
+- Hosting: GitHub Pages of `AGE-OF-Mythology-test` switched by the user from `demo` to `main`; it worked (the site
+  served `main`), but `main` and `demo` were the same commit, so nothing looked different.
+
+## 2026-11-28: the Fish and the Kulullû, two-sided cards in the codex
+- User: a card that, when the round ends or it's killed, turns into a more powerful card (like Gwent), with their
+  two pictures, and "check the internet" for a mythological sea guardian. The engine's Avenger already did exactly
+  this (since 2026-11-16, no card used it), so only two cards were added: Fish → Kulullû. Researched: Kulullû
+  (Babylonian Fish-Man, one of Tiamat's eleven monsters, later protective) fit better than Bahamut (the cosmic fish
+  under the earth) or the Dandan (a giant fish in the Nights): it guards, and it's Mesopotamian like the river carp.
+- Picked by Claude, to confirm with the user: Old Mesopotamia, close row, power 2 → 8, one copy.
+- Tested: engine (round end, wish sacrifice, Scorch, Decoy = no Kulullû, deck rules) and a real match on the board
+  (Kulullû 8 on the row in round 2).
+- Codex: two-sided cards flip in 3D (↻ button or F); count-0 back sides left out of the grid.

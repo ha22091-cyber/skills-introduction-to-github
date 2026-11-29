@@ -49,6 +49,8 @@ Two more fields, **only** on the cards whose ability needs them (write them afte
 |---|---|---|
 | `summons` | an Avenger: the card that takes its place when it leaves the board | a card id: `summons: "anqa"` |
 | `transformsInto` | a Shapeshifter: its true form | a card id: `transformsInto: "ghoul_unveiled"` |
+| `legendary` | a Legendary unit (immune to weather, Scorch, buffs, horns, and card abilities) | `legendary: true` |
+| `images` | a card that randomly picks one of several pictures each match | `images: ["form_1.jpg", "form_2.jpg"]` |
 
 ## 3. The types: there are 3
 
@@ -56,7 +58,7 @@ Two more fields, **only** on the cards whose ability needs them (write them afte
 |---|---|---|---|---|
 | `"unit"` | A fighter. It goes on one of your rows and its power counts for your score. Most of a deck. | yes | yes | yes |
 | `"special"` | No row, no power: the ability is the whole card. Cards today: Genie, Majnoon, Water of Life, Tablet of Destinies, Clear Weather, Decoy, Sandstorm, Rain. | `""` | `""` | yes |
-| `"leader"` | One per deck, in its own slot. Its ability works once per match. **Not usable yet** (milestone 2): shown only. | `""` | `""` | `""` |
+| `"leader"` | One per deck, in its own slot. Click it during your turn to use its ability once per match. | `""` | `""` | `""` |
 
 Deck rules: **at least 22 units**, **at most 10 specials**, and **1 leader** (it doesn't count in either).
 
@@ -95,9 +97,11 @@ they come back as soon as a card gets the ability. "Card now" = the card using i
 | `ability:` | Name | What it does | Goes on | Card now |
 |---|---|---|---|---|
 | `"summon"` | Summon | Also plays every card with the same `group` from your hand and your deck (called cards don't use their own ability) | unit (needs a `group`) | none |
+| `"pack"` | Pack | Also plays every card with the same `group` from your hand and your deck. When **every** member of the group in `cards.js` is on your board together, each counts double (miss even one, and none are buffed) | unit (needs a `group`) | Ghoul pack (Scavenger, Stalker, Ravager, Hunter) |
 | `"spy"` | Spy | Goes on the **opponent's** row (its power counts for them) and draws you 2 cards | unit | none |
 | `"reveal"` | Reveal | You see **one** card of the opponent's hand, picked at random. It stays face up for you while they hold it | **leader only** (warned otherwise) | Scheherazade (leader abilities can't be used in a match yet) |
 | `"steal"` | Steal | Takes the top card of the opponent's deck into your hand | unit or leader | Shahryar (leader) |
+| `"crimson_flame"` | Crimson Flame | Choose one on an enemy row: deal 6 spread fire damage, or ignite it with Scorching Embers for 3 turns (1 damage/turn). Your strongest unit gains +1 boost for each unit destroyed | **leader only** | The Red King (Monsters leader) |
 | `"buff"` | Buff | Every *other* unit in its row counts +1, even in bad weather | unit | none |
 | `"horn"` | Horn | You choose one of your rows: every unit in it counts double. One horn per row | special | none |
 | `"sunstroke"` | Sunstroke | Every close card, on both sides, drops to power 1 until the round ends | special | none |
@@ -105,12 +109,13 @@ they come back as soon as a card gets the ability. "Card now" = the card using i
 | `"rain"` | Rain | The same, for siege cards | special | Rain |
 | `"decoy"` | Decoy | You choose a unit on one of your rows (not one the Old Man rides): it goes back to your hand, the decoy (power 0) takes its place. Can take back a spy the opponent put on your side. No icons on the card | special | Decoy |
 | `"resurrection"` | Resurrection | Choose a unit from your discard pile: it is played at once, and its ability happens too. Only units. Nothing there: just a unit | unit | none |
+| `"graverobber"` | Graverobber | Choose a unit from your **opponent's** discard pile: it is played on your side at once, and its ability happens too (skips legendary units). Nothing there: just a unit | unit | Al-Sa'luwa |
 | `"bond"` | Bond | Bond cards with the same `group` in the same row: two count double, three triple (Gwent's Tight Bond) | unit (needs a `group`) | none |
 | `"wish"` | Wish | The Genie: choose a wish (sight 2 / plunder 4 / fire 6: `WISHES`), pay by sacrificing your own units (power shown on the board, overpaying allowed). Needs a unit on your rows | special | Genie |
 | `"possess"` | Possessed | Pick a unit on the opponent's side: it loses half its power (rounded down, fixed at that moment), this card gains it | unit, **Monsters only** | none |
 | `"burden"` | The Burden | Rides an enemy close-combat unit: -1 at the start of each of their turns (never below 0); that unit can't be Decoyed. When he leaves the board it gets the power back; played again, he picks a card he hasn't ridden | unit | Old Man of the Sea |
 | `"agile"` | Agile | You choose: close-combat row or ranged row. Its `row` must be one of them; it forgets the choice when it leaves the board | unit | Assyrian Horseman |
-| `"avenger"` | Avenger | When it leaves the board, the card in its `summons` field appears on its row (a new card, not from the deck) | unit (needs `summons`) | none |
+| `"avenger"` | Avenger | When it leaves the board, the card in its `summons` field appears on its row (a new card, not from the deck): at the end of the round, burned by Scorch, sacrificed for a wish. NOT when a Decoy takes it back to the hand | unit (needs `summons`) | Fish → Kulullû (2026-11-28) |
 | `"shapeshift"` | Shapeshifter | **Needs activation**: activated (Water of Life on its row, or the Tablet on it), it becomes the card in its `transformsInto` field | unit (needs `transformsInto`) | Desert Stranger → Ghoul Unveiled |
 | `"transform"` | Water of Life | Pick one of your rows: **every** card there that needs activation is activated. Used once | special | Water of Life |
 | `"destiny"` | Tablet of Destinies | Pick **one** card on your rows that needs activation: it is activated. Can't be played without one | special | Tablet of Destinies |

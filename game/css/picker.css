@@ -126,6 +126,14 @@
 	color: var(--color-sand);
 }
 
+/* An ability's icon, in front of its name (js/ui/picker.js). */
+.picker-icon {
+	width: calc(58 * var(--px));
+	height: calc(58 * var(--px));
+	margin-right: calc(12 * var(--px));
+	vertical-align: middle;
+}
+
 #picker-text {
 	margin: 0;
 	font-size: calc(19 * var(--px));

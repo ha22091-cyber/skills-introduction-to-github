@@ -1,0 +1,1763 @@
+/*
+  THE MULTIPLAYER LOBBY (index.html #lobby-screen, js/ui/lobby.js). Moved here from its own page (lobby-demo.html) on
+  2026-11-27: the lobby is now a screen of the game, so fullscreen stays on.
+  The screen holds three views, one shown at a time: the lobby itself (#lobby), the deck screen (#decks) and the
+  watch screen (#watch).
+
+  WHY EVERYTHING IS INSIDE "#lobby-screen { ... }": the lobby uses short class names like .avatar, .faction, .tag or
+  .lane, and the rest of the game has its own rules for some of them. A rule written inside the block below only
+  works inside the lobby screen (CSS nesting: "#lobby-screen { .tag { ... } }" means "#lobby-screen .tag"). So the
+  lobby can't change the board, and the board can't change the lobby.
+  The animations (@keyframes) are at the bottom, outside the block: CSS doesn't allow them inside one.
+  The catch: "#lobby-screen" makes every rule inside the block a little STRONGER (an id counts more than a class).
+  That's fine for the lobby's own rules, but a rule meant to be weak must stay outside: see "WEAK ON PURPOSE" below.
+*/
+#lobby-screen {
+	/* Its own layers (the sign-in gate, the messages) stay inside this screen: the card view (right-click a card,
+	   css/picker.css) always opens on top of them. */
+	isolation: isolate;
+
+	/* The three views fill the screen. */
+	.lobby-view {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* THE SCREEN: a top bar, the open games and the leaderboard side by side, and a bar at the bottom.
+	   data-faction on #lobby is YOUR deck's faction: the glow at the top and your pennants take its colors. */
+	#lobby {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) calc(470 * var(--px));
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		gap: calc(22 * var(--px)) calc(28 * var(--px));
+		padding: calc(24 * var(--px)) calc(56 * var(--px)) calc(20 * var(--px));
+		background:
+			radial-gradient(ellipse at 50% -14%, color-mix(in srgb, var(--f-main) 50%, transparent), transparent 58%),
+			linear-gradient(rgba(6, 6, 8, 0.88), rgba(6, 6, 8, 0.88)),
+			url("../assets/board/boardvd.jpg") center / cover no-repeat;
+		color: #dedede;
+	}
+
+	/* (The buttons' font: under this block, see "WEAK ON PURPOSE".) */
+
+	/* ---------- The top bar ---------- */
+	#lobby-top {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+	}
+
+	.lobby-link {
+		justify-self: start;
+		padding: 0;
+		border: none;
+		background: none;
+		color: #a9a294;
+		font-size: calc(22 * var(--px));
+	}
+
+	.lobby-link:hover {
+		color: var(--color-sand);
+	}
+
+	#lobby-title {
+		text-align: center;
+	}
+
+	#lobby-title h1 {
+		margin: 0;
+		font-size: calc(50 * var(--px));
+		font-weight: normal;
+		letter-spacing: calc(7 * var(--px));
+		text-transform: uppercase;
+		color: #f0d79a;
+		text-shadow: 0 0 calc(18 * var(--px)) rgba(212, 167, 90, 0.45);
+	}
+
+	#lobby-online {
+		display: inline-flex;
+		align-items: center;
+		gap: calc(8 * var(--px));
+		font-size: calc(17 * var(--px));
+		color: #a9a294;
+	}
+
+	.online-dot {
+		width: calc(10 * var(--px));
+		height: calc(10 * var(--px));
+		border-radius: 50%;
+		background: #4cd57a;
+		box-shadow: 0 0 calc(8 * var(--px)) #4cd57a;
+		animation: breathe 2s ease-in-out infinite;
+	}
+
+
+	/* The ♫ and speaker buttons (css/sound.css), left of your name. */
+	#lobby-sound {
+		--sound-size: 44;
+		margin-right: calc(18 * var(--px));
+	}
+
+	#lobby-me {
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: calc(14 * var(--px));
+	}
+
+	#lobby-me b {
+		display: block;
+		font-size: calc(24 * var(--px));
+		color: #f3e3bd;
+	}
+
+	#lobby-me small {
+		font-size: calc(16 * var(--px));
+		color: #a9a294;
+	}
+
+	/* A round avatar with a player's first letter, in the color of their faction. */
+	.avatar {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: calc(52 * var(--px));
+		height: calc(52 * var(--px));
+		border: calc(2 * var(--px)) solid #c9a45c;
+		border-radius: 50%;
+		background: linear-gradient(160deg, var(--f-main), var(--f-dark));
+		color: #fff;
+		font-size: calc(24 * var(--px));
+	}
+
+	/* ---------- The two panels ---------- */
+	.lobby-panel {
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		padding: calc(20 * var(--px)) calc(24 * var(--px));
+		border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.35);
+		border-radius: calc(12 * var(--px));
+		background: rgba(10, 9, 8, 0.74);
+	}
+
+	.panel-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: calc(14 * var(--px));
+	}
+
+	.panel-head h2 {
+		margin: 0;
+		font-size: calc(30 * var(--px));
+		font-weight: normal;
+		color: #f0d79a;
+	}
+
+	.panel-head span {
+		font-size: calc(18 * var(--px));
+		color: #a9a294;
+	}
+
+	/* ---------- The open games ---------- */
+	#games {
+		--cols: calc(52 * var(--px)) minmax(0, 1.3fr) minmax(0, 1.3fr) calc(110 * var(--px)) calc(100 * var(--px)) calc(190 * var(--px));
+	}
+
+	#games-columns,
+	.game-row {
+		display: grid;
+		grid-template-columns: var(--cols);
+		align-items: center;
+		gap: calc(18 * var(--px));
+	}
+
+	#games-columns {
+		padding: 0 calc(20 * var(--px)) calc(8 * var(--px)) calc(24 * var(--px));
+		font-size: calc(14 * var(--px));
+		letter-spacing: calc(2 * var(--px));
+		text-transform: uppercase;
+		color: #8a8478;
+	}
+
+	#games-list {
+		min-height: 0;
+		flex: 1;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: #4a4a4a transparent;
+	}
+
+	/* One open game. Its faction (data-faction) colors the stripe on the left and the pennant. */
+	.game-row {
+		max-height: calc(90 * var(--px));
+		margin-bottom: calc(10 * var(--px));
+		padding: calc(12 * var(--px)) calc(20 * var(--px)) calc(12 * var(--px)) calc(18 * var(--px));
+		border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.2);
+		border-left: calc(6 * var(--px)) solid var(--f-main);
+		border-radius: calc(10 * var(--px));
+		background: linear-gradient(to right, color-mix(in srgb, var(--f-main) 26%, transparent), rgba(16, 15, 14, 0.88) 40%);
+		transition: border-color 0.15s, background-color 0.15s;
+		animation: row-in 0.45s ease-out both;
+	}
+
+	.game-row:hover {
+		border-color: rgba(201, 164, 92, 0.55);
+		border-left-color: var(--f-light);
+	}
+
+	/* Your own game, while you wait: at the top, in gold. */
+	.game-row.mine {
+		border-color: #f0c96a;
+		box-shadow: 0 0 calc(16 * var(--px)) rgba(240, 201, 106, 0.35);
+	}
+
+	/* A game someone joined (or you cancelled): it lights up, then slides away and the gap closes. */
+	.game-row.leaving {
+		pointer-events: none;
+		animation: row-out 1s ease-in forwards;
+	}
+
+
+
+	.host b {
+		display: block;
+		overflow: hidden;
+		font-size: calc(23 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.host small {
+		font-size: calc(15 * var(--px));
+		color: #a9a294;
+	}
+
+	.game-row.mine .host small {
+		color: #f0c96a;
+		letter-spacing: calc(1.5 * var(--px));
+		text-transform: uppercase;
+	}
+
+	.faction {
+		display: flex;
+		align-items: center;
+		gap: calc(12 * var(--px));
+		font-size: calc(20 * var(--px));
+	}
+
+	.faction .faction-pennant {
+		--pennant-w: calc(30 * var(--px));
+	}
+
+	.deck-size,
+	.since {
+		font-size: calc(19 * var(--px));
+		color: #bdb6a6;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.action {
+		justify-self: end;
+	}
+
+	/* The buttons with a gold edge: Join, Cancel. */
+	.line-button {
+		padding: calc(10 * var(--px)) calc(30 * var(--px));
+		border: calc(2 * var(--px)) solid #c9a45c;
+		border-radius: calc(6 * var(--px));
+		background: rgba(16, 16, 18, 0.95);
+		color: #f3e3bd;
+		font-size: calc(21 * var(--px));
+		transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+	}
+
+	.line-button:hover {
+		background: linear-gradient(#f6dc98, #c9a45c);
+		color: #1a120a;
+		box-shadow: 0 0 calc(14 * var(--px)) rgba(240, 201, 106, 0.6);
+	}
+
+	/* While you host or join, the other Join buttons rest (and so do the Watch buttons). */
+	#lobby.busy .join:not(.joining),
+	#lobby.busy .watch,
+	#lobby.busy #watch-button {
+		opacity: 0.3;
+		pointer-events: none;
+	}
+
+	.join.joining {
+		pointer-events: none;
+		border-color: #f0c96a;
+		color: #f0c96a;
+	}
+
+	.tag {
+		font-size: calc(18 * var(--px));
+		font-style: italic;
+		color: #f0c96a;
+	}
+
+	.tag.joined {
+		color: #8be0b3;
+	}
+
+	/* No open games: a message in the middle of the panel. */
+	#games {
+		position: relative;
+	}
+
+	#games-empty {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: calc(10 * var(--px));
+		color: #a9a294;
+		text-align: center;
+	}
+
+	#games-empty .faction-pennant {
+		--pennant-w: calc(80 * var(--px));
+		margin-bottom: calc(12 * var(--px));
+		opacity: 0.5;
+	}
+
+	#games-empty b {
+		font-size: calc(30 * var(--px));
+		font-weight: normal;
+		color: #e8dcc0;
+	}
+
+	#games-empty span {
+		font-size: calc(20 * var(--px));
+	}
+
+	/* ---------- The leaderboard ---------- */
+	#leaders-list {
+		flex: 1;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.leader-row {
+		display: grid;
+		grid-template-columns: calc(40 * var(--px)) minmax(0, 1fr) auto calc(64 * var(--px));
+		align-items: center;
+		gap: calc(14 * var(--px));
+		padding: calc(8 * var(--px)) calc(10 * var(--px));
+		border-bottom: calc(1 * var(--px)) solid rgba(255, 255, 255, 0.06);
+		font-size: calc(20 * var(--px));
+	}
+
+	.rank {
+		display: grid;
+		place-items: center;
+		width: calc(34 * var(--px));
+		height: calc(34 * var(--px));
+		border-radius: 50%;
+		font-size: calc(17 * var(--px));
+		color: #a9a294;
+	}
+
+	/* Gold, silver and bronze for the top 3. */
+	.leader-row:nth-child(1) .rank {
+		background: radial-gradient(circle at 35% 30%, #fff1c2, #d9a93c);
+		color: #2a1d06;
+	}
+
+	.leader-row:nth-child(2) .rank {
+		background: radial-gradient(circle at 35% 30%, #ffffff, #a9b0ba);
+		color: #20242a;
+	}
+
+	.leader-row:nth-child(3) .rank {
+		background: radial-gradient(circle at 35% 30%, #ffd7b5, #b8743f);
+		color: #2a1606;
+	}
+
+	.leader-row .name {
+		overflow: hidden;
+		color: #ece4d0;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.leader-row .record {
+		font-size: calc(15 * var(--px));
+		color: #8a8478;
+	}
+
+	.leader-row .wins {
+		text-align: right;
+		color: #f0d79a;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.leaders-gap {
+		padding: calc(2 * var(--px)) 0;
+		text-align: center;
+		color: #6f6a60;
+		letter-spacing: calc(6 * var(--px));
+	}
+
+	/* Your own place, under the top 10. */
+	.leader-row.you {
+		margin-top: calc(2 * var(--px));
+		border: calc(1.5 * var(--px)) solid #f0c96a;
+		border-radius: calc(8 * var(--px));
+		background: rgba(240, 201, 106, 0.08);
+	}
+
+	.leader-row.you .name {
+		color: #f6dc98;
+	}
+
+	/* Your record, under the leaderboard. */
+	#my-stats {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		margin-top: calc(14 * var(--px));
+		padding-top: calc(14 * var(--px));
+		border-top: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.25);
+		text-align: center;
+	}
+
+	#my-stats b {
+		display: block;
+		font-size: calc(30 * var(--px));
+		font-weight: normal;
+		color: #f0d79a;
+	}
+
+	#my-stats span {
+		font-size: calc(14 * var(--px));
+		letter-spacing: calc(2 * var(--px));
+		text-transform: uppercase;
+		color: #8a8478;
+	}
+
+	/* ---------- The bottom bar: like the game's banners, black with gold lines ---------- */
+	#lobby-bottom {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		min-height: calc(124 * var(--px));
+		padding: calc(14 * var(--px)) calc(30 * var(--px));
+		border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
+		background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 12%, rgba(5, 8, 14, 0.93) 88%, transparent);
+	}
+
+	/* YOUR DECK: one big button. A click anywhere on it (the pennant, the name, "Change deck") opens the deck screen. */
+	#my-deck {
+		justify-self: start;
+		display: flex;
+		align-items: center;
+		gap: calc(18 * var(--px));
+		padding: calc(10 * var(--px)) calc(22 * var(--px)) calc(10 * var(--px)) calc(16 * var(--px));
+		border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.5);
+		border-radius: calc(10 * var(--px));
+		background: linear-gradient(to right, color-mix(in srgb, var(--f-main) 35%, transparent), rgba(16, 15, 14, 0.9) 70%);
+		color: inherit;
+		text-align: left;
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+
+	#my-deck:hover {
+		border-color: #f0c96a;
+		box-shadow: 0 0 calc(18 * var(--px)) color-mix(in srgb, var(--f-light) 45%, transparent);
+	}
+
+	#my-deck .faction-pennant {
+		--pennant-w: calc(56 * var(--px));
+		transition: transform 0.15s;
+	}
+
+	#my-deck:hover .faction-pennant {
+		transform: translateY(calc(-4 * var(--px))) scale(1.06);
+	}
+
+	#my-deck small {
+		display: block;
+		font-size: calc(14 * var(--px));
+		letter-spacing: calc(2 * var(--px));
+		text-transform: uppercase;
+		color: #a9a294;
+	}
+
+	#my-deck b {
+		display: block;
+		font-size: calc(26 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	#my-deck-size {
+		font-size: calc(15 * var(--px));
+		color: #a9a294;
+	}
+
+	.my-deck-change {
+		margin-left: calc(10 * var(--px));
+		padding: calc(8 * var(--px)) calc(16 * var(--px));
+		border: calc(1.5 * var(--px)) solid #c9a45c;
+		border-radius: calc(6 * var(--px));
+		font-size: calc(19 * var(--px));
+		color: #f3e3bd;
+		white-space: nowrap;
+	}
+
+	#my-deck:hover .my-deck-change {
+		background: linear-gradient(#f6dc98, #c9a45c);
+		color: #1a120a;
+	}
+
+	/* After Save: the box flashes once, so you see your new deck arrive. */
+	#my-deck.saved {
+		animation: deck-saved 0.9s ease-out;
+	}
+
+
+	/* While you host or join, your deck can't change. */
+	#lobby.busy #my-deck {
+		pointer-events: none;
+		opacity: 0.5;
+	}
+
+	/* Host a match: the one big gold button. It breathes a little, so the eye finds it. */
+	#host-button {
+		padding: calc(18 * var(--px)) calc(74 * var(--px));
+		border: calc(2 * var(--px)) solid #f0c96a;
+		border-radius: calc(8 * var(--px));
+		background: linear-gradient(#4a3512, #1d1406);
+		color: #f6dc98;
+		font-size: calc(32 * var(--px));
+		letter-spacing: calc(3 * var(--px));
+		text-transform: uppercase;
+		animation: host-glow 2.6s ease-in-out infinite;
+		transition: transform 0.12s, filter 0.12s;
+	}
+
+	#host-button:hover {
+		transform: scale(1.04);
+		filter: brightness(1.25);
+	}
+
+
+	/* Waiting for an opponent: it takes the Host button's place. */
+	#waiting {
+		display: flex;
+		align-items: center;
+		gap: calc(24 * var(--px));
+	}
+
+	.waiting-ring {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: calc(80 * var(--px));
+		height: calc(80 * var(--px));
+	}
+
+	.waiting-ring .spin {
+		position: absolute;
+		inset: 0;
+		border: calc(3 * var(--px)) solid rgba(201, 164, 92, 0.2);
+		border-top-color: #f0c96a;
+		border-radius: 50%;
+		animation: spin 1.1s linear infinite;
+	}
+
+	.waiting-ring .faction-pennant {
+		--pennant-w: calc(36 * var(--px));
+	}
+
+
+	#waiting b {
+		display: block;
+		font-size: calc(27 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	#waiting small {
+		font-size: calc(16 * var(--px));
+		color: #a9a294;
+	}
+
+	.dots i {
+		font-style: normal;
+		animation: dot 1.4s infinite;
+	}
+
+	.dots i:nth-child(2) {
+		animation-delay: 0.2s;
+	}
+
+	.dots i:nth-child(3) {
+		animation-delay: 0.4s;
+	}
+
+
+	#waiting-time {
+		min-width: calc(80 * var(--px));
+		font-size: calc(30 * var(--px));
+		color: #f0d79a;
+		font-variant-numeric: tabular-nums;
+	}
+
+	#cancel-button:hover {
+		background: linear-gradient(#f39185, #a3242a);
+		color: #fff;
+		box-shadow: 0 0 calc(14 * var(--px)) rgba(243, 145, 133, 0.6);
+	}
+
+	/* Right side of the bar: the keys, then Watch a game. */
+	#lobby-right {
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: calc(26 * var(--px));
+	}
+
+	#lobby-hint {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: calc(8 * var(--px));
+		font-size: calc(15 * var(--px));
+		color: #8a8478;
+	}
+
+	& kbd {
+		padding: 0 calc(6 * var(--px));
+		border: calc(1 * var(--px)) solid #5a554c;
+		border-radius: calc(4 * var(--px));
+		font: inherit;
+		color: #cfc7b4;
+	}
+
+	/* ---------- Opponent found: the game's banner, black with gold lines ---------- */
+	#found {
+		position: absolute;
+		inset: 0;
+		z-index: 80;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		background: rgba(0, 0, 0, 0.55);
+		animation: fade-in 0.25s ease-out both;
+	}
+
+
+	.found-strip {
+		padding: calc(30 * var(--px)) 0 calc(26 * var(--px));
+		border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.75);
+		background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.96) 18%, rgba(5, 8, 14, 0.96) 82%, transparent);
+		text-align: center;
+		animation: strip-open 0.4s ease-out both;
+	}
+
+
+	#found-title {
+		font-size: calc(54 * var(--px));
+		font-weight: bold;
+		letter-spacing: calc(3 * var(--px));
+		color: #f3e3bd;
+	}
+
+	.versus {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: calc(60 * var(--px));
+		margin: calc(22 * var(--px)) auto calc(16 * var(--px));
+		width: calc(1100 * var(--px));
+	}
+
+	.side {
+		display: flex;
+		align-items: center;
+		gap: calc(20 * var(--px));
+	}
+
+	.side.left {
+		justify-content: flex-end;
+		text-align: right;
+	}
+
+	.side .faction-pennant {
+		--pennant-w: calc(70 * var(--px));
+	}
+
+	.side b {
+		display: block;
+		font-size: calc(36 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	.side small {
+		font-size: calc(19 * var(--px));
+		color: var(--f-light);
+	}
+
+	.vs {
+		font-size: calc(64 * var(--px));
+		font-weight: bold;
+		color: #f0c96a;
+		text-shadow: 0 0 calc(20 * var(--px)) rgba(240, 201, 106, 0.6);
+	}
+
+	#found-text {
+		font-size: calc(26 * var(--px));
+		color: #e8dcc0;
+	}
+
+	/* ---------- THE DECK SCREEN: choose your faction (each one has its own deck), see the deck, save ---------- */
+	#decks {
+		display: grid;
+		grid-template-rows: auto auto minmax(0, 1fr) auto;
+		gap: calc(18 * var(--px));
+		padding: calc(24 * var(--px)) calc(56 * var(--px)) calc(20 * var(--px));
+		background:
+			radial-gradient(ellipse at 50% -14%, color-mix(in srgb, var(--f-main) 50%, transparent), transparent 58%),
+			linear-gradient(rgba(6, 6, 8, 0.9), rgba(6, 6, 8, 0.9)),
+			url("../assets/board/boardvd.jpg") center / cover no-repeat;
+		color: #dedede;
+		animation: fade-in 0.25s ease-out both;
+	}
+
+	#decks-top {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+	}
+
+	#decks-top div {
+		text-align: center;
+	}
+
+	#decks-top h1 {
+		margin: 0;
+		font-size: calc(46 * var(--px));
+		font-weight: normal;
+		letter-spacing: calc(6 * var(--px));
+		text-transform: uppercase;
+		color: #f0d79a;
+	}
+
+	#decks-top span {
+		font-size: calc(18 * var(--px));
+		color: #a9a294;
+	}
+
+	/* The 4 factions, side by side. Each one is its own deck. */
+	#faction-choices {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: calc(18 * var(--px));
+	}
+
+	.faction-choice {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: calc(18 * var(--px));
+		padding: calc(14 * var(--px)) calc(20 * var(--px));
+		border: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.25);
+		border-radius: calc(12 * var(--px));
+		background: linear-gradient(160deg, color-mix(in srgb, var(--f-main) 22%, transparent), rgba(12, 11, 10, 0.9) 70%);
+		color: inherit;
+		text-align: left;
+		opacity: 0.7;
+		transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+	}
+
+	.faction-choice:hover {
+		opacity: 1;
+	}
+
+	.faction-choice.picked {
+		opacity: 1;
+		border-color: var(--f-light);
+		background: linear-gradient(160deg, color-mix(in srgb, var(--f-main) 55%, transparent), rgba(12, 11, 10, 0.9) 75%);
+		box-shadow: 0 0 calc(22 * var(--px)) color-mix(in srgb, var(--f-light) 50%, transparent);
+		transform: translateY(calc(-4 * var(--px)));
+	}
+
+	.faction-choice .faction-pennant {
+		--pennant-w: calc(58 * var(--px));
+	}
+
+	.faction-choice b {
+		display: block;
+		font-size: calc(26 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	.faction-choice small {
+		font-size: calc(16 * var(--px));
+		color: #a9a294;
+	}
+
+	/* "In use": the deck you play with now. */
+	.in-use {
+		position: absolute;
+		top: calc(-11 * var(--px));
+		right: calc(14 * var(--px));
+		padding: calc(1 * var(--px)) calc(10 * var(--px));
+		border-radius: calc(20 * var(--px));
+		background: #f0c96a;
+		font-size: calc(13 * var(--px));
+		letter-spacing: calc(1.5 * var(--px));
+		text-transform: uppercase;
+		color: #1a120a;
+	}
+
+	/* EDITING THE DECK, like the deck builder: the collection on the left (click a card: it goes into the deck), the
+	   leader and the numbers in the middle, the deck on the right (click a card: it goes back). */
+	#deck-edit {
+		min-height: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) calc(280 * var(--px)) minmax(0, 1fr);
+		gap: calc(24 * var(--px));
+	}
+
+	.deck-column .panel-head span {
+		font-size: calc(16 * var(--px));
+	}
+
+	.card-grid {
+		min-height: 0;
+		flex: 1;
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
+		gap: calc(12 * var(--px));
+		padding: calc(6 * var(--px)) calc(4 * var(--px));
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: #4a4a4a transparent;
+	}
+
+	.card-grid .card {
+		--card-w: 100;
+		--card-h: 144;
+		cursor: pointer;
+		transition: transform 0.12s, box-shadow 0.12s;
+	}
+
+	.card-grid .card:hover {
+		transform: translateY(calc(-5 * var(--px)));
+		box-shadow: 0 0 calc(14 * var(--px)) rgba(240, 201, 106, 0.7);
+	}
+
+	#deck-side {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: calc(10 * var(--px));
+		padding-top: calc(10 * var(--px));
+	}
+
+	#deck-leader .card {
+		--card-w: 150;
+		--card-h: 214;
+		cursor: pointer;
+	}
+
+	#deck-leader .card:hover {
+		box-shadow: 0 0 calc(16 * var(--px)) rgba(240, 201, 106, 0.7);
+	}
+
+	.leader-hint {
+		font-size: calc(14 * var(--px));
+		color: #8a8478;
+	}
+
+	.deck-stats {
+		width: 100%;
+		margin: calc(8 * var(--px)) 0 0;
+		font-size: calc(18 * var(--px));
+	}
+
+	.deck-stats div {
+		display: flex;
+		justify-content: space-between;
+		padding: calc(6 * var(--px)) 0;
+		border-bottom: calc(1 * var(--px)) solid rgba(255, 255, 255, 0.06);
+	}
+
+	.deck-stats dt {
+		color: #a9a294;
+	}
+
+	.deck-stats dd {
+		margin: 0;
+		color: #f0d79a;
+	}
+
+	/* A number that breaks a deck rule (fewer than 22 units, more than 10 special cards). */
+	.deck-stats dd.bad {
+		color: #ff6a6a;
+	}
+
+	/* What's wrong with the deck, in words. Save is refused while there's something here. */
+	#deck-problems {
+		width: 100%;
+		font-size: calc(15 * var(--px));
+		line-height: 1.35;
+		color: #ff8a80;
+	}
+
+	#deck-problems.shake {
+		animation: shake 0.4s;
+	}
+
+
+	/* How many copies, under the card's name. */
+	.count-badge {
+		display: block;
+		width: fit-content;
+		margin: calc(3 * var(--u)) auto 0;
+		padding: 0 calc(9 * var(--u));
+		border: calc(1 * var(--u)) solid rgba(201, 164, 92, 0.8);
+		border-radius: calc(20 * var(--u));
+		font-size: calc(11 * var(--u));
+		color: #f0d79a;
+	}
+
+	#decks-bottom {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: calc(24 * var(--px));
+		min-height: calc(100 * var(--px));
+		border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.7);
+		background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.93) 12%, rgba(5, 8, 14, 0.93) 88%, transparent);
+	}
+
+	#save-deck {
+		padding: calc(16 * var(--px)) calc(56 * var(--px));
+		border: calc(2 * var(--px)) solid #f0c96a;
+		border-radius: calc(8 * var(--px));
+		background: linear-gradient(#4a3512, #1d1406);
+		color: #f6dc98;
+		font-size: calc(28 * var(--px));
+		letter-spacing: calc(2 * var(--px));
+		transition: transform 0.12s, filter 0.12s;
+	}
+
+	#save-deck:hover {
+		transform: scale(1.04);
+		filter: brightness(1.25);
+	}
+
+	.decks-keys {
+		position: absolute;
+		right: calc(86 * var(--px));
+		font-size: calc(15 * var(--px));
+		color: #8a8478;
+	}
+
+	/* ---------- Watch a game: the button (bottom right) ---------- */
+	#watch-button {
+		display: flex;
+		align-items: center;
+		gap: calc(14 * var(--px));
+		padding: calc(10 * var(--px)) calc(24 * var(--px)) calc(10 * var(--px)) calc(18 * var(--px));
+		border: calc(2 * var(--px)) solid #c9a45c;
+		border-radius: calc(10 * var(--px));
+		background: rgba(16, 16, 18, 0.95);
+		color: #f3e3bd;
+		text-align: left;
+		transition: background 0.12s, box-shadow 0.12s, border-color 0.12s;
+	}
+
+	#watch-button:hover,
+	#watch-button.on {
+		border-color: #f0c96a;
+		box-shadow: 0 0 calc(16 * var(--px)) rgba(240, 201, 106, 0.45);
+	}
+
+	#watch-button.on {
+		background: linear-gradient(#3a2a10, #1a1206);
+	}
+
+	.eye {
+		font-size: calc(30 * var(--px));
+		line-height: 1;
+	}
+
+	#watch-button b {
+		display: block;
+		font-size: calc(23 * var(--px));
+		font-weight: normal;
+	}
+
+	#watch-button small {
+		display: flex;
+		align-items: center;
+		gap: calc(7 * var(--px));
+		font-size: calc(15 * var(--px));
+		color: #a9a294;
+	}
+
+	/* The red "live" dot. */
+	.live-dot {
+		display: inline-block;
+		flex: none;
+		width: calc(10 * var(--px));
+		height: calc(10 * var(--px));
+		border-radius: 50%;
+		background: #ff4d3d;
+		box-shadow: 0 0 calc(8 * var(--px)) #ff4d3d;
+		animation: breathe 1.4s ease-in-out infinite;
+	}
+
+	/* ---------- The live games, in the middle panel ---------- */
+	/* The panel shows one list at a time: the open games, or (class "live") the live games. */
+	#games.live > #games-columns,
+	#games.live > #games-list,
+	#games.live > #games-empty,
+	#games:not(.live) > #live-columns,
+	#games:not(.live) > #live-list,
+	#games:not(.live) > #live-empty {
+		display: none !important;
+	}
+
+	#games {
+		--live-cols: calc(88 * var(--px)) minmax(0, 2.4fr) calc(110 * var(--px)) calc(130 * var(--px)) calc(110 * var(--px)) calc(80 * var(--px)) calc(150 * var(--px));
+	}
+
+	#live-columns {
+		display: grid;
+		grid-template-columns: var(--live-cols);
+		gap: calc(18 * var(--px));
+		padding: 0 calc(20 * var(--px)) calc(8 * var(--px)) calc(24 * var(--px));
+		font-size: calc(14 * var(--px));
+		letter-spacing: calc(2 * var(--px));
+		text-transform: uppercase;
+		color: #8a8478;
+	}
+
+	#live-list {
+		min-height: 0;
+		flex: 1;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: #4a4a4a transparent;
+	}
+
+	/* A live game: like an open game's row (.game-row), with its own columns. */
+	.game-row.live-row {
+		grid-template-columns: var(--live-cols);
+	}
+
+	/* The two players' round avatars, one over the other. */
+	.duo {
+		display: flex;
+	}
+
+	.duo .avatar {
+		width: calc(46 * var(--px));
+		height: calc(46 * var(--px));
+		font-size: calc(21 * var(--px));
+	}
+
+	.duo .avatar + .avatar {
+		margin-left: calc(-12 * var(--px));
+	}
+
+	.players {
+		display: flex;
+		align-items: center;
+		gap: calc(12 * var(--px));
+		min-width: 0;
+		font-size: calc(21 * var(--px));
+		color: #f3e3bd;
+	}
+
+	.players .who {
+		display: flex;
+		align-items: center;
+		gap: calc(8 * var(--px));
+		min-width: 0;
+		white-space: nowrap;
+	}
+
+	.players .who b {
+		overflow: hidden;
+		font-weight: normal;
+		text-overflow: ellipsis;
+	}
+
+	.players .faction-pennant {
+		--pennant-w: calc(22 * var(--px));
+	}
+
+	.players i,
+	#watch-title h1 i {
+		font-size: 0.75em;
+		color: #c9a45c;
+	}
+
+	.live-row .round,
+	.live-row .viewers,
+	.live-row .live-time {
+		font-size: calc(19 * var(--px));
+		color: #bdb6a6;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.live-row .won {
+		font-size: calc(22 * var(--px));
+		color: #f0d79a;
+	}
+
+	#live-empty {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: calc(10 * var(--px));
+		color: #a9a294;
+		text-align: center;
+	}
+
+	#live-empty .faction-pennant {
+		--pennant-w: calc(80 * var(--px));
+		margin-bottom: calc(12 * var(--px));
+		opacity: 0.5;
+	}
+
+	#live-empty b {
+		font-size: calc(30 * var(--px));
+		font-weight: normal;
+		color: #e8dcc0;
+	}
+
+	#live-empty span {
+		font-size: calc(20 * var(--px));
+	}
+
+	/* ---------- The watch screen ---------- */
+	#watch {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		gap: calc(14 * var(--px));
+		padding: calc(18 * var(--px)) calc(40 * var(--px)) calc(22 * var(--px));
+		background:
+			radial-gradient(ellipse at 50% -14%, rgba(255, 77, 61, 0.16), transparent 50%),
+			linear-gradient(rgba(6, 6, 8, 0.86), rgba(6, 6, 8, 0.86)),
+			url("../assets/board/boardvd.jpg") center / cover no-repeat;
+		color: #dedede;
+	}
+
+	#watch button {
+		font: inherit;
+		cursor: pointer;
+	}
+
+	#watch-top {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+	}
+
+	#watch-title {
+		display: flex;
+		align-items: center;
+		gap: calc(18 * var(--px));
+	}
+
+	#watch-title h1 {
+		display: flex;
+		align-items: baseline;
+		gap: calc(16 * var(--px));
+		margin: 0;
+		font-size: calc(38 * var(--px));
+		font-weight: normal;
+		letter-spacing: calc(2 * var(--px));
+		color: #f0d79a;
+	}
+
+	.live-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: calc(8 * var(--px));
+		padding: calc(5 * var(--px)) calc(14 * var(--px));
+		border: calc(1.5 * var(--px)) solid #ff4d3d;
+		border-radius: calc(20 * var(--px));
+		background: rgba(255, 77, 61, 0.15);
+		font-size: calc(17 * var(--px));
+		letter-spacing: calc(3 * var(--px));
+		text-transform: uppercase;
+		color: #ffb4a8;
+	}
+
+	#watch-info {
+		justify-self: end;
+		text-align: right;
+	}
+
+	#watch-info b {
+		display: block;
+		font-size: calc(21 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+		font-variant-numeric: tabular-nums;
+	}
+
+	#watch-info .eye {
+		font-size: calc(22 * var(--px));
+	}
+
+	#watch-info small {
+		font-size: calc(15 * var(--px));
+		color: #a9a294;
+	}
+
+	#watch-main {
+		min-height: 0;
+		display: grid;
+		grid-template-columns: calc(320 * var(--px)) minmax(0, 1fr) calc(300 * var(--px));
+		gap: calc(22 * var(--px));
+	}
+
+	/* Every card on this screen is a little smaller than on the board. */
+	#watch .card {
+		--card-w: 66;
+		--card-h: 95;
+		flex: none;
+	}
+
+	/* The players, on the left: the top player's box at the top, the bottom player's at the bottom. */
+	#watch-players {
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: calc(14 * var(--px));
+	}
+
+	.watch-profile {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: calc(10 * var(--px)) calc(14 * var(--px));
+		padding: calc(14 * var(--px)) calc(16 * var(--px));
+		border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.3);
+		border-left: calc(6 * var(--px)) solid var(--f-main);
+		border-radius: calc(10 * var(--px));
+		background: linear-gradient(to right, color-mix(in srgb, var(--f-main) 22%, transparent), rgba(12, 11, 10, 0.88) 60%);
+		transition: box-shadow 0.25s, border-color 0.25s, opacity 0.25s;
+	}
+
+	/* Whose turn it is: a gold glow. */
+	.watch-profile.active {
+		border-color: #f0c96a;
+		box-shadow: 0 0 calc(20 * var(--px)) rgba(240, 201, 106, 0.45);
+	}
+
+	.wp-who {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: calc(12 * var(--px));
+	}
+
+	.wp-who b {
+		display: block;
+		font-size: calc(23 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	.wp-who small {
+		display: flex;
+		align-items: center;
+		gap: calc(6 * var(--px));
+		font-size: calc(15 * var(--px));
+		color: #a9a294;
+	}
+
+	.wp-who .faction-pennant {
+		--pennant-w: calc(18 * var(--px));
+	}
+
+	.wp-leader .card {
+		--card-w: 58;
+		--card-h: 83;
+	}
+
+	.wp-numbers {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: calc(6 * var(--px));
+		font-size: calc(16 * var(--px));
+		color: #a9a294;
+	}
+
+	.wp-total {
+		font-size: calc(46 * var(--px));
+		line-height: 1;
+		color: #f6dc98;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.wp-gems {
+		display: flex;
+		gap: calc(10 * var(--px));
+	}
+
+	.wp-gems i {
+		width: calc(16 * var(--px));
+		height: calc(16 * var(--px));
+		border: calc(1.5 * var(--px)) solid #f0c96a;
+		background: radial-gradient(circle at 35% 30%, #ffb4a8, #c0262e);
+		transform: rotate(45deg);
+	}
+
+	.wp-gems i.lost {
+		border-color: #5a554c;
+		background: #2a2724;
+	}
+
+	.wp-state {
+		font-size: calc(16 * var(--px));
+		font-style: italic;
+		color: #f0c96a;
+	}
+
+	.watch-profile.passed .wp-state {
+		color: #a9a294;
+	}
+
+	/* The round, between the two players. */
+	#watch-round {
+		padding: calc(12 * var(--px)) calc(16 * var(--px));
+		border-block: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.45);
+		text-align: center;
+	}
+
+	#watch-round b {
+		display: block;
+		font-size: calc(26 * var(--px));
+		font-weight: normal;
+		letter-spacing: calc(3 * var(--px));
+		text-transform: uppercase;
+		color: #f0d79a;
+	}
+
+	#watch-round div {
+		font-size: calc(16 * var(--px));
+		color: #a9a294;
+	}
+
+	/* The board: 8 lanes. Top player: hand, siege, ranged, close. A gold line. Bottom player: close, ranged,
+	   siege, hand. Each row lane: its score, its horn slot, its cards. */
+	#watch-board {
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: calc(5 * var(--px));
+		padding: calc(10 * var(--px)) calc(14 * var(--px));
+		border: calc(1.5 * var(--px)) solid rgba(201, 164, 92, 0.3);
+		border-radius: calc(12 * var(--px));
+		background: rgba(10, 9, 8, 0.6);
+	}
+
+	.lane {
+		display: grid;
+		grid-template-columns: calc(60 * var(--px)) calc(70 * var(--px)) minmax(0, 1fr);
+		align-items: center;
+		gap: calc(10 * var(--px));
+		height: calc(101 * var(--px));
+		padding: 0 calc(10 * var(--px));
+		border-radius: calc(8 * var(--px));
+		background: rgba(255, 255, 255, 0.035);
+		transition: background 0.4s;
+	}
+
+	/* A row under weather: tinted with the weather's color. */
+	.lane[data-weather="sunstroke"] {
+		background: rgba(255, 140, 40, 0.16);
+	}
+
+	.lane[data-weather="sandstorm"] {
+		background: rgba(214, 172, 100, 0.18);
+	}
+
+	.lane[data-weather="rain"] {
+		background: rgba(80, 130, 220, 0.18);
+	}
+
+	.lane-score {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: calc(3 * var(--px));
+	}
+
+	.lane-score b {
+		display: grid;
+		place-items: center;
+		width: calc(46 * var(--px));
+		height: calc(46 * var(--px));
+		border: calc(2 * var(--px)) solid #c9a45c;
+		border-radius: 50%;
+		background: #14110d;
+		font-size: calc(21 * var(--px));
+		font-weight: normal;
+		color: #f3e3bd;
+	}
+
+	.lane-score small {
+		font-size: calc(12 * var(--px));
+		letter-spacing: calc(1.5 * var(--px));
+		text-transform: uppercase;
+		color: #8a8478;
+	}
+
+	.lane-horn {
+		display: grid;
+		place-items: center;
+		height: calc(95 * var(--px));
+		border: calc(1 * var(--px)) dashed rgba(201, 164, 92, 0.25);
+		border-radius: calc(6 * var(--px));
+	}
+
+	.lane-cards {
+		display: flex;
+		justify-content: center;
+		gap: calc(5 * var(--px));
+		min-width: 0;
+	}
+
+	/* A HAND, face up: only a viewer sees this. Dashed and a bit see-through, so it can't be taken for a row. */
+	.lane.hand {
+		grid-template-columns: calc(140 * var(--px)) minmax(0, 1fr);
+		border: calc(1.5 * var(--px)) dashed rgba(201, 164, 92, 0.4);
+		background: rgba(240, 201, 106, 0.05);
+	}
+
+	.lane-label b {
+		display: block;
+		font-size: calc(19 * var(--px));
+		font-weight: normal;
+		color: #f0d79a;
+	}
+
+	.lane-label small {
+		font-size: calc(14 * var(--px));
+		color: #a9a294;
+	}
+
+	.board-middle {
+		height: calc(2 * var(--px));
+		margin: calc(4 * var(--px)) calc(40 * var(--px));
+		background: linear-gradient(to right, transparent, #c9a45c, transparent);
+	}
+
+	/* The card a player is about to play: it rises out of their hand. */
+	#watch .card.choosing {
+		z-index: 2;
+		transform: translateY(calc(-10 * var(--px))) scale(1.1);
+		box-shadow: 0 0 calc(18 * var(--px)) #f0c96a;
+		transition: transform 0.25s, box-shadow 0.25s;
+	}
+
+	/* A card that just landed on a row. */
+	#watch .card.fresh {
+		animation: land 0.5s ease-out;
+	}
+
+
+	/* The right side: the weather, then the moves. */
+	#watch-side {
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: calc(18 * var(--px));
+	}
+
+	#watch-side .lobby-panel {
+		padding: calc(14 * var(--px)) calc(18 * var(--px));
+	}
+
+	#watch-side .panel-head h2 {
+		font-size: calc(24 * var(--px));
+	}
+
+	#watch-side .panel-head span {
+		font-size: calc(14 * var(--px));
+	}
+
+	#watch-weather {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(6 * var(--px));
+		min-height: calc(80 * var(--px));
+		align-items: center;
+		font-size: calc(17 * var(--px));
+		font-style: italic;
+		color: #8a8478;
+	}
+
+	#watch-weather .card {
+		--card-w: 56;
+		--card-h: 80;
+	}
+
+	#watch-log-box {
+		flex: 1;
+	}
+
+	#watch-log {
+		min-height: 0;
+		flex: 1;
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+		scrollbar-width: thin;
+		scrollbar-color: #4a4a4a transparent;
+	}
+
+	#watch-log li {
+		margin-bottom: calc(6 * var(--px));
+		padding: calc(6 * var(--px)) calc(10 * var(--px));
+		border-left: calc(4 * var(--px)) solid var(--f-main);
+		border-radius: calc(4 * var(--px));
+		background: rgba(255, 255, 255, 0.04);
+		font-size: calc(16 * var(--px));
+		line-height: 1.3;
+		color: #d8d0bd;
+		animation: fade-in 0.3s ease-out;
+	}
+
+	#watch-log li.note {
+		border-left-color: #c9a45c;
+		font-style: italic;
+		color: #f0d79a;
+	}
+
+	/* A round's result, the match's result: the game's banner, black with gold lines. */
+	#watch-banner {
+		position: absolute;
+		inset: 0;
+		z-index: 80;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		background: rgba(0, 0, 0, 0.5);
+		animation: fade-in 0.25s ease-out both;
+	}
+
+	.watch-strip {
+		padding: calc(30 * var(--px)) 0 calc(26 * var(--px));
+		border-block: calc(2 * var(--px)) solid rgba(201, 164, 92, 0.75);
+		background: linear-gradient(to right, transparent, rgba(5, 8, 14, 0.96) 18%, rgba(5, 8, 14, 0.96) 82%, transparent);
+		text-align: center;
+	}
+
+	#watch-banner-title {
+		font-size: calc(54 * var(--px));
+		color: #f0d79a;
+		text-shadow: 0 0 calc(18 * var(--px)) rgba(212, 167, 90, 0.5);
+	}
+
+	#watch-banner-text {
+		margin-top: calc(6 * var(--px));
+		font-size: calc(22 * var(--px));
+		color: #cfc7b4;
+	}
+
+	#watch-banner-buttons {
+		display: flex;
+		justify-content: center;
+		gap: calc(16 * var(--px));
+		margin-top: calc(18 * var(--px));
+	}
+
+	#watch-banner-buttons:empty {
+		display: none;
+	}
+
+	/* Who's signed in (Firebase): over everything until it answers. */
+	#auth-gate {
+		position: absolute;
+		inset: 0;
+		z-index: 95;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: calc(16 * var(--px));
+		background: rgba(6, 6, 8, 0.96);
+		text-align: center;
+	}
+
+	#auth-gate[hidden] {
+		display: none;
+	}
+
+	#auth-gate b {
+		font-size: calc(36 * var(--px));
+		font-weight: normal;
+		color: #f0d79a;
+	}
+
+	#auth-gate span {
+		max-width: calc(800 * var(--px));
+		font-size: calc(21 * var(--px));
+		color: #bdb6a6;
+	}
+
+	#auth-gate button,
+	#lobby-sign-out {
+		font: inherit;
+		cursor: pointer;
+	}
+
+	#lobby-sign-out {
+		margin-left: calc(10 * var(--px));
+		font-size: calc(17 * var(--px));
+	}
+
+	#lobby-toast {
+		position: absolute;
+		top: calc(120 * var(--px));
+		left: 50%;
+		z-index: 90;
+		padding: calc(10 * var(--px)) calc(24 * var(--px));
+		border: calc(1.5 * var(--px)) solid #c9a45c;
+		border-radius: calc(8 * var(--px));
+		background: rgba(10, 9, 8, 0.95);
+		font-size: calc(19 * var(--px));
+		color: #e8dcc0;
+		transform: translateX(-50%);
+		animation: fade-in 0.2s ease-out both;
+	}
+}
+
+/* WEAK ON PURPOSE: buttons use the game's font, not the browser's. :where() makes this rule as weak as a rule can
+   be, so a button's own rule still sets its size, like the ♫ and speaker buttons (css/sound.css). Inside the block
+   above, #lobby-screen would make it strong, and the ♫ would shrink to the text's size. */
+:where(#lobby-screen #lobby, #lobby-screen #decks) button {
+	font: inherit;
+	cursor: pointer;
+}
+
+/* ---------- The lobby's animations ---------- */
+@keyframes breathe {
+	50% {
+		opacity: 0.45;
+	}
+}
+
+@keyframes row-in {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-30 * var(--px)));
+	}
+}
+
+@keyframes row-out {
+	0% {
+		filter: brightness(1);
+	}
+	25% {
+		filter: brightness(1.45);
+	}
+	60% {
+		opacity: 1;
+		transform: none;
+		max-height: calc(90 * var(--px));
+		margin-bottom: calc(10 * var(--px));
+	}
+	100% {
+		opacity: 0;
+		transform: translateX(calc(60 * var(--px)));
+		max-height: 0;
+		margin-bottom: 0;
+		padding-block: 0;
+		border-width: 0;
+	}
+}
+
+@keyframes deck-saved {
+	25% {
+		box-shadow: 0 0 calc(34 * var(--px)) var(--f-light);
+		border-color: var(--f-light);
+	}
+}
+
+@keyframes host-glow {
+	50% {
+		box-shadow: 0 0 calc(26 * var(--px)) rgba(240, 201, 106, 0.55);
+	}
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes dot {
+	0%,
+	20% {
+		opacity: 0;
+	}
+	40%,
+	100% {
+		opacity: 1;
+	}
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes strip-open {
+	from {
+		transform: scaleY(0);
+	}
+}
+
+@keyframes shake {
+	25% {
+		transform: translateX(calc(-8 * var(--px)));
+	}
+	75% {
+		transform: translateX(calc(8 * var(--px)));
+	}
+}
+
+@keyframes land {
+	from {
+		opacity: 0;
+		transform: translateY(calc(-26 * var(--px))) scale(1.25);
+		box-shadow: 0 0 calc(30 * var(--px)) #f0c96a;
+	}
+}

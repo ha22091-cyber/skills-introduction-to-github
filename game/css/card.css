@@ -32,6 +32,14 @@
 	border-color: #f0c96a;
 }
 
+/* Legendary cards (Gwent-style Hero units): bright gold border, warm glow, and a radiant sunburst power medallion. */
+.card.legendary {
+	border-color: #f5cf6b;
+	box-shadow:
+		0 calc(1 * var(--u)) calc(5 * var(--u)) rgba(245, 207, 107, 0.55),
+		0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.75);
+}
+
 /* The card in the card view: the same design, bigger. It comes after .leader so it wins for leaders too. */
 .card.big {
 	--card-w: 280;
@@ -138,10 +146,38 @@
 	color: #b3121f;
 }
 
-/* Row and ability badges, and a special card's one icon (the horn, weather: at the top, where a unit's power
+/* Legendary power badge (2026-11-29): the reference's hero medallion, power_hero.png, like Gwent's hero cards: a dark
+   disc in a ring of sun rays, with a bronze bracket over the card's top-left corner. The number is white on the dark
+   disc. The badge itself keeps the normal disc's size and place (so the number sits where it always does); the
+   picture is its ::before, bigger, placed so the picture's disc lands right behind the number.
+   The picture is 215 x 215 and its disc's middle is at (70, 74): with the picture 52 wide, that's (16.9, 17.8), so
+   it's moved 4.4 left and 5.3 up from the badge's corner (the badge's middle is at 12.5, 12.5). */
+.card.legendary .power-badge {
+	position: relative;
+	z-index: 1; /* the picture (z-index -1 below) stays behind the number but in front of the ribbon */
+	background: none;
+	box-shadow: none;
+	margin-bottom: calc(4 * var(--u)); /* the medallion's rays are wider than a disc: the row icon moves down a bit */
+	color: #fff;
+	text-shadow: 0 0 calc(1.5 * var(--u)) #000;
+}
+
+.card.legendary .power-badge::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	left: calc(-4.4 * var(--u));
+	top: calc(-5.3 * var(--u));
+	width: calc(52 * var(--u));
+	height: calc(52 * var(--u));
+	background: url("../assets/icons/power_hero.png") center / contain no-repeat;
+}
+
+/* Row, legendary, and ability badges, and a special card's one icon (the horn, weather: at the top, where a unit's power
    would be). The same size as the power disc, like the reference's. Without an icon file they show a placeholder
    symbol on a dark circle. */
 .row-badge,
+.legendary-badge,
 .ability-badge,
 .special-badge {
 	width: calc(var(--badge-size) * var(--u));
@@ -156,6 +192,7 @@
 
 /* With an icon file (the ICONS tables in js/ui/card-factory.js), the icon is the whole badge: no dark circle behind it. */
 .row-badge.has-icon,
+.legendary-badge.has-icon,
 .ability-badge.has-icon,
 .special-badge.has-icon {
 	background-color: transparent;

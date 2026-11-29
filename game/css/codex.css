@@ -1,0 +1,633 @@
+/*
+  THE CODEX SCREEN (index.html #codex-screen, js/ui/codex.js): every card of every faction, with its story.
+  3 columns under a top bar: the faction on the left, the cards (or the abilities, or the story) in the middle, the
+  card you clicked on the right. Every rule starts with #codex or .codex-, so nothing here reaches another screen.
+  Moved here from its own page (codex-demo.html) on 2026-11-27: the codex is now a screen of the game.
+*/
+/* THE SCREEN: 3 columns under a top bar. data-faction on #codex-screen gives the whole screen that faction's
+   colors (--f-main, --f-dark, --f-light: css/factions.css). */
+#codex-screen {
+	display: grid;
+	grid-template-columns: calc(330 * var(--px)) minmax(0, 1fr) calc(440 * var(--px));
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	gap: calc(20 * var(--px)) calc(26 * var(--px));
+	padding: calc(24 * var(--px)) calc(56 * var(--px)) calc(14 * var(--px));
+	/* THE BACKGROUND, 4 layers, top one first: a faint glow of the faction's color at the top, a dark edge all
+	   around (vignette), a dark veil over the picture, then the picture itself: an Assyrian palace hall.
+	   TO MAKE IT DARKER OR LIGHTER: change 0.72 in the veil line (1 = black, 0 = the picture as it is). */
+	background:
+		radial-gradient(ellipse at 50% -15%, color-mix(in srgb, var(--f-main) 22%, transparent), transparent 55%),
+		radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.8) 100%),
+		linear-gradient(rgba(5, 4, 3, 0.72), rgba(5, 4, 3, 0.72)),
+		url("../assets/backgrounds/codex_palace_hall.jpg") center / cover no-repeat;
+	color: #d2c7b4;
+}
+
+/* Buttons use the game's font, not the browser's. (:where() keeps this rule weak, so each button's own
+   rule below can still set its font size.) */
+:where(#codex-screen) button {
+	font: inherit;
+	cursor: pointer;
+}
+
+/* ---------- The top bar: the title, the faction switch in the middle, the tabs ---------- */
+#codex-top {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+}
+
+#codex-title {
+	display: flex;
+	align-items: baseline;
+	gap: calc(26 * var(--px));
+}
+
+#codex-title h1 {
+	margin: 0;
+	font-size: calc(46 * var(--px));
+	font-weight: normal;
+	letter-spacing: calc(5 * var(--px));
+	color: var(--color-sand);
+}
+
+#codex-back {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #959595;
+	font-size: calc(22 * var(--px));
+}
+
+#codex-back:hover {
+	color: var(--color-sand);
+}
+
+/* THE FACTION SWITCH: an arrow, the big button, an arrow. The button opens the menu under it. */
+#codex-switch {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: calc(12 * var(--px));
+}
+
+.codex-arrow {
+	width: calc(46 * var(--px));
+	height: calc(70 * var(--px));
+	padding: 0;
+	border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.45);
+	border-radius: calc(8 * var(--px));
+	background: rgba(4, 3, 2, 0.8);
+	color: var(--color-sand);
+	font-size: calc(40 * var(--px));
+	line-height: 1;
+}
+
+.codex-arrow:hover,
+#codex-faction:hover {
+	box-shadow: 0 0 calc(14 * var(--px)) color-mix(in srgb, var(--f-light) 35%, transparent);
+}
+
+#codex-faction {
+	display: flex;
+	align-items: center;
+	gap: calc(18 * var(--px));
+	min-width: calc(440 * var(--px));
+	padding: calc(8 * var(--px)) calc(28 * var(--px)) calc(8 * var(--px)) calc(18 * var(--px));
+	border: calc(2 * var(--px)) solid #8a6a35;
+	border-radius: calc(12 * var(--px));
+	background: linear-gradient(to right, color-mix(in srgb, var(--f-dark) 55%, #000), color-mix(in srgb, var(--f-main) 28%, #000));
+	color: #f0e2c0;
+	text-align: left;
+}
+
+#codex-faction .faction-pennant {
+	--pennant-w: calc(46 * var(--px));
+}
+
+#codex-faction-name {
+	display: block;
+	font-size: calc(32 * var(--px));
+	line-height: 1.1;
+}
+
+.codex-change {
+	display: block;
+	margin-top: calc(2 * var(--px));
+	font-size: calc(16 * var(--px));
+	letter-spacing: calc(1 * var(--px));
+	color: color-mix(in srgb, var(--f-light) 70%, #8a7a60);
+}
+
+/* The menu: every faction as a pennant with its name. */
+#codex-menu {
+	position: absolute;
+	top: calc(100% + 10 * var(--px));
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 20;
+	display: flex;
+	gap: calc(10 * var(--px));
+	padding: calc(14 * var(--px));
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(12 * var(--px));
+	background: rgba(6, 5, 4, 0.98);
+	box-shadow: 0 calc(12 * var(--px)) calc(40 * var(--px)) rgba(0, 0, 0, 0.85);
+}
+
+.codex-menu-item {
+	width: calc(132 * var(--px));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(8 * var(--px));
+	padding: calc(12 * var(--px)) calc(6 * var(--px));
+	border: calc(1.5 * var(--px)) solid transparent;
+	border-radius: calc(10 * var(--px));
+	background: none;
+	color: #dedede;
+	font-size: calc(17 * var(--px));
+	line-height: 1.15;
+}
+
+.codex-menu-item .faction-pennant {
+	--pennant-w: calc(62 * var(--px));
+}
+
+.codex-menu-item:hover,
+.codex-menu-item.current {
+	border-color: #8a6a35;
+	background: color-mix(in srgb, var(--f-main) 20%, transparent);
+}
+
+/* The right end of the top bar: the tabs, then the ♫ and speaker buttons (css/sound.css). */
+#codex-right {
+	justify-self: end;
+	display: flex;
+	align-items: center;
+	gap: calc(26 * var(--px));
+}
+
+#codex-sound {
+	--sound-size: 42;
+}
+
+/* The tabs: what the middle of the screen shows. */
+#codex-tabs {
+	display: flex;
+	gap: calc(4 * var(--px));
+}
+
+#codex-tabs button {
+	padding: calc(8 * var(--px)) calc(22 * var(--px));
+	border: 0;
+	border-bottom: calc(3 * var(--px)) solid transparent;
+	background: none;
+	color: #857a68;
+	font-size: calc(24 * var(--px));
+}
+
+#codex-tabs button:hover {
+	color: #dedede;
+}
+
+#codex-tabs button.active {
+	color: #f0e2c0;
+	border-bottom-color: #b08a4a;
+}
+
+/* ---------- The three panels ---------- */
+.codex-panel {
+	min-height: 0;
+	padding: calc(20 * var(--px));
+	overflow-y: auto;
+	border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.28);
+	border-radius: calc(12 * var(--px));
+	/* Dark, a little see-through, and the picture behind it blurred, so the text stays easy to read. */
+	background: linear-gradient(rgba(10, 8, 6, 0.8), rgba(4, 3, 2, 0.86));
+	backdrop-filter: blur(calc(6 * var(--px)));
+	box-shadow: inset 0 0 calc(30 * var(--px)) rgba(0, 0, 0, 0.6), 0 calc(8 * var(--px)) calc(30 * var(--px)) rgba(0, 0, 0, 0.6);
+	scrollbar-width: thin;
+	scrollbar-color: #4a3d2a transparent;
+}
+
+.codex-panel p {
+	margin: 0 0 calc(12 * var(--px));
+	font-size: calc(18 * var(--px));
+	line-height: 1.45;
+	color: #bcae96;
+}
+
+/* A small heading over a piece of text, in old gold. */
+.codex-label {
+	margin: calc(18 * var(--px)) 0 calc(6 * var(--px));
+	font-size: calc(15 * var(--px));
+	letter-spacing: calc(2 * var(--px));
+	text-transform: uppercase;
+	color: #b08a4a;
+}
+
+/* A note that a text is only a placeholder. */
+.codex-sample {
+	font-style: italic;
+	color: #7d7263 !important;
+}
+
+/* LEFT: the faction. */
+#codex-about {
+	text-align: center;
+}
+
+#codex-about .faction-pennant {
+	--pennant-w: calc(150 * var(--px));
+}
+
+#codex-about h2 {
+	margin: calc(12 * var(--px)) 0 0;
+	font-size: calc(32 * var(--px));
+	font-weight: normal;
+	color: #f0e2c0;
+}
+
+#codex-about .codex-label,
+#codex-about p {
+	text-align: left;
+}
+
+/* Numbers about the faction: a label on the left, its number on the right. */
+.codex-facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: calc(6 * var(--px)) calc(12 * var(--px));
+	margin: 0;
+	font-size: calc(18 * var(--px));
+	text-align: left;
+}
+
+.codex-facts dt {
+	color: #9c8f7a;
+	white-space: nowrap;
+}
+
+.codex-facts dd {
+	margin: 0;
+	color: #e6d6b4;
+	text-align: right;
+}
+
+/* MIDDLE: the cards. Filter buttons on top, then the cards in groups, 6 across. */
+#codex-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(8 * var(--px));
+	margin-bottom: calc(14 * var(--px));
+}
+
+.codex-chip {
+	padding: calc(5 * var(--px)) calc(16 * var(--px));
+	border: calc(1.5 * var(--px)) solid rgba(176, 138, 74, 0.35);
+	border-radius: calc(999 * var(--px));
+	background: rgba(0, 0, 0, 0.35);
+	color: #a89a82;
+	font-size: calc(18 * var(--px));
+}
+
+.codex-chip.active {
+	border-color: #b08a4a;
+	background: color-mix(in srgb, var(--f-main) 22%, #000);
+	color: #f0e2c0;
+}
+
+#codex-grid {
+	display: grid;
+	grid-template-columns: repeat(6, auto);
+	justify-content: start;
+	gap: calc(16 * var(--px));
+}
+
+/* A group's heading runs across all 6 columns. */
+#codex-grid h3 {
+	grid-column: 1 / -1;
+	margin: calc(4 * var(--px)) 0 0;
+	padding-bottom: calc(6 * var(--px));
+	border-bottom: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.2);
+	font-size: calc(18 * var(--px));
+	font-weight: normal;
+	letter-spacing: calc(2 * var(--px));
+	text-transform: uppercase;
+	color: #8f6c36;
+}
+
+#codex-grid .card {
+	--card-w: 142;
+	--card-h: 204;
+	cursor: pointer;
+	transition: transform 0.12s, box-shadow 0.12s;
+}
+
+#codex-grid .card:hover {
+	transform: translateY(calc(-5 * var(--px)));
+	box-shadow: 0 calc(8 * var(--px)) calc(18 * var(--px)) rgba(0, 0, 0, 0.8);
+}
+
+#codex-grid .card.selected {
+	border-color: goldenrod;
+	box-shadow: 0 0 calc(18 * var(--px)) rgba(218, 165, 32, 0.95);
+}
+
+/* "sample" across the corner of a sample card (one that isn't in cards.js yet: SAMPLES in js/ui/codex.js). */
+.codex-sample-tag {
+	position: absolute;
+	top: calc(9 * var(--u));
+	right: calc(-22 * var(--u));
+	width: calc(80 * var(--u));
+	transform: rotate(45deg);
+	background: rgba(0, 0, 0, 0.75);
+	color: #c8bba5;
+	font-size: calc(8 * var(--u));
+	letter-spacing: calc(1 * var(--u));
+	text-align: center;
+	text-transform: uppercase;
+}
+
+/* An empty place for a card that doesn't exist yet. */
+.codex-ghost {
+	width: calc(142 * var(--px));
+	height: calc(204 * var(--px));
+	display: grid;
+	place-items: center;
+	border: calc(2 * var(--px)) dashed rgba(201, 164, 92, 0.28);
+	border-radius: calc(7 * var(--px));
+	color: #6b5f4e;
+	font-size: calc(40 * var(--px));
+}
+
+/* The Abilities and Story tabs use the middle and the right column together. */
+#codex-screen[data-tab="abilities"] #codex-main,
+#codex-screen[data-tab="story"] #codex-main {
+	grid-column: 2 / -1;
+}
+
+#codex-screen[data-tab="abilities"] #codex-detail,
+#codex-screen[data-tab="story"] #codex-detail {
+	display: none;
+}
+
+#codex-abilities {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: calc(14 * var(--px));
+}
+
+.codex-ability {
+	padding: calc(14 * var(--px)) calc(18 * var(--px));
+	border-left: calc(4 * var(--px)) solid #8a6a35;
+	border-radius: calc(6 * var(--px));
+	background: rgba(0, 0, 0, 0.35);
+}
+
+/* An ability: its icon on the left, its words on the right (js/ui/codex.js drawAbilities). */
+.codex-ability {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: calc(16 * var(--px));
+	align-items: start;
+}
+
+.codex-ability-icon {
+	width: calc(64 * var(--px));
+	height: calc(64 * var(--px));
+}
+
+/* "In the game · Pack" under a card, with the ability's icon in front of it. */
+.codex-game-label {
+	display: flex;
+	align-items: center;
+	gap: calc(10 * var(--px));
+}
+
+.codex-game-icon {
+	width: calc(44 * var(--px));
+	height: calc(44 * var(--px));
+	flex: none;
+}
+
+.codex-ability h3,
+#codex-story h3 {
+	margin: 0 0 calc(6 * var(--px));
+	font-size: calc(24 * var(--px));
+	font-weight: normal;
+	color: var(--color-sand);
+}
+
+.codex-ability p {
+	margin-bottom: calc(6 * var(--px));
+}
+
+.codex-ability .codex-who {
+	font-size: calc(16 * var(--px));
+	color: #9c8f7a;
+}
+
+#codex-story {
+	max-width: calc(980 * var(--px));
+}
+
+/* RIGHT: the card you clicked, with its story under it. The card is a bit smaller than the "big" card, so
+   more of the story fits without scrolling. */
+#codex-detail .card {
+	--card-w: 220;
+	--card-h: 314;
+	margin: 0 auto calc(16 * var(--px));
+	box-shadow: 0 calc(10 * var(--px)) calc(30 * var(--px)) rgba(0, 0, 0, 0.85);
+}
+
+/* A TWO-SIDED CARD (2026-11-28, js/ui/codex.js flipCard): the Fish with the Kulullû on its back. Both sides are real
+   cards, back to back inside one box (.codex-flip-inner); the ↻ button turns the box half a circle, in 3D.
+   TO MAKE THE TURN SLOWER OR FASTER: the 0.8s in .codex-flip-inner. */
+.codex-flip {
+	position: relative;
+	width: calc(220 * var(--px));
+	height: calc(314 * var(--px));
+	margin: 0 auto calc(48 * var(--px)); /* more room under it: the button hangs from its bottom edge */
+	perspective: calc(1600 * var(--px)); /* how deep the turn looks: smaller = more dramatic */
+}
+
+.codex-flip-inner {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d; /* the two sides stay back to back while it turns */
+	transition: transform 0.8s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+.codex-flip.flipped .codex-flip-inner {
+	transform: rotateY(180deg);
+}
+
+#codex-detail .codex-flip .card {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	backface-visibility: hidden; /* each side hides when it faces away */
+}
+
+/* The back side starts turned away, so it shows when the box has turned. */
+#codex-detail .codex-flip .codex-back-side {
+	transform: rotateY(180deg);
+}
+
+/* The button, hanging from the card's bottom edge (only its top touches the card, so the quote stays readable). It
+   glows slowly until it's used, so the eye finds it. */
+.codex-flip-button {
+	position: absolute;
+	left: 50%;
+	bottom: calc(-32 * var(--px));
+	z-index: 2;
+	translate: -50% 0;
+	padding: calc(7 * var(--px)) calc(20 * var(--px));
+	border: calc(1.5 * var(--px)) solid #c9a45c;
+	border-radius: calc(999 * var(--px));
+	background: linear-gradient(#2c2010, #0d0a06);
+	color: #f0e2c0;
+	font-size: calc(17 * var(--px));
+	letter-spacing: calc(0.5 * var(--px));
+	white-space: nowrap;
+	box-shadow: 0 calc(4 * var(--px)) calc(14 * var(--px)) rgba(0, 0, 0, 0.8);
+	animation: codex-flip-glow 2.6s ease-in-out infinite;
+	transition: color 0.15s, border-color 0.15s;
+}
+
+.codex-flip.flipped .codex-flip-button {
+	animation: none;
+}
+
+.codex-flip-button:hover {
+	border-color: #f0c96a;
+	color: #fff3d6;
+	box-shadow: 0 calc(4 * var(--px)) calc(14 * var(--px)) rgba(0, 0, 0, 0.8), 0 0 calc(16 * var(--px)) rgba(240, 201, 106, 0.6);
+}
+
+@keyframes codex-flip-glow {
+	50% {
+		box-shadow: 0 calc(4 * var(--px)) calc(14 * var(--px)) rgba(0, 0, 0, 0.8), 0 0 calc(14 * var(--px)) rgba(240, 201, 106, 0.45);
+	}
+}
+
+/* The text under the card fades in again when the card turns over. */
+.codex-detail-text.changed {
+	animation: codex-text-in 0.5s ease-out;
+}
+
+@keyframes codex-text-in {
+	from {
+		opacity: 0;
+		transform: translateY(calc(8 * var(--px)));
+	}
+}
+
+/* "This card has another side": a small gold line under its ability. */
+.codex-flip-hint {
+	font-size: calc(16 * var(--px)) !important;
+	font-style: italic;
+	color: #cfae6e !important;
+}
+
+#codex-detail {
+	text-align: left;
+}
+
+/* Where the story comes from (the mythology or the book), as a small tag under the name. */
+.codex-from {
+	display: block;
+	width: fit-content;
+	margin: calc(10 * var(--px)) 0 calc(14 * var(--px));
+	padding: calc(4 * var(--px)) calc(12 * var(--px));
+	border: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.45);
+	border-radius: calc(999 * var(--px));
+	background: rgba(0, 0, 0, 0.45);
+	font-size: calc(15 * var(--px));
+	letter-spacing: calc(0.5 * var(--px));
+	color: #cfae6e;
+}
+
+/* "Who is this?": one line, a little bigger. */
+.codex-who-is {
+	font-size: calc(19 * var(--px)) !important;
+	color: #e6d6b4 !important;
+}
+
+/* The story itself: an old-paper feel, with a big first letter. */
+.codex-story-text::first-letter {
+	float: left;
+	margin: calc(4 * var(--px)) calc(8 * var(--px)) 0 0;
+	font-size: calc(46 * var(--px));
+	line-height: 0.8;
+	color: #b08a4a;
+}
+
+/* "Did you know?": a box, so the fact stands out. */
+.codex-fact {
+	margin: calc(16 * var(--px)) 0 0;
+	padding: calc(12 * var(--px)) calc(16 * var(--px));
+	border: calc(1 * var(--px)) solid rgba(176, 138, 74, 0.35);
+	border-radius: calc(8 * var(--px));
+	background: rgba(40, 28, 12, 0.45);
+}
+
+.codex-fact .codex-label {
+	margin-top: 0;
+}
+
+.codex-fact p:last-child,
+.codex-source {
+	margin-bottom: 0 !important;
+}
+
+.codex-source {
+	font-size: calc(15 * var(--px)) !important;
+	font-style: italic;
+	color: #8f826c !important;
+}
+
+/* The line between the story and the game part (ability, copies). */
+.codex-divider {
+	height: calc(1 * var(--px));
+	margin: calc(22 * var(--px)) 0 calc(4 * var(--px));
+	background: linear-gradient(to right, transparent, rgba(176, 138, 74, 0.5), transparent);
+}
+
+#codex-detail h2 {
+	margin: 0;
+	font-size: calc(32 * var(--px));
+	font-weight: normal;
+	color: var(--color-sand);
+}
+
+#codex-detail .codex-meta {
+	margin-bottom: calc(4 * var(--px));
+	font-size: calc(17 * var(--px));
+	letter-spacing: calc(1 * var(--px));
+	color: #9c8f7a;
+}
+
+#codex-detail blockquote {
+	margin: calc(6 * var(--px)) 0 0;
+	font-size: calc(17 * var(--px));
+	font-style: italic;
+	color: #a89a82;
+}
+
+/* ---------- The line at the bottom ---------- */
+#codex-hint {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: space-between;
+	font-size: calc(16 * var(--px));
+	color: #6e6454;
+}
+
+#codex-hint b {
+	font-weight: normal;
+	color: #b08a4a;
+}

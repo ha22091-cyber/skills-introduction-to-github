@@ -1,15 +1,13 @@
-// THE TITLE SCREEN AND THE MAIN MENU (index.html #menu-screen, css/menu.css). Moved into the game on 2026-11-21 from
-// the demo page menu-demo.html.
+// THE TITLE SCREEN AND THE MAIN MENU (index.html #menu-screen, css/menu.css). Moved into the game on 2026-11-21.
 // 1. THE TITLE: "Click to start". The click (or Enter / Space) turns on fullscreen, with a burst of light and sparks.
 //    Browsers only allow fullscreen and sound after a click: that's why the game starts with one.
 // 2. THE MENU: Single player, Multiplayer, then Deck builder, Codex, How to play. The mouse or the arrow keys choose,
 //    a click or Enter / Space opens. The chosen button catches fire (css/menu.css).
-//      Single player, Deck builder  -> the deck builder screen, in this page (fullscreen stays on)
-//      Multiplayer                   -> Sign in (below), then the lobby demo page (lobby-demo.html)
-//      Codex                         -> the codex demo page (codex-demo.html)
+//      Single player, Deck builder  -> the deck builder screen
+//      Multiplayer                   -> Sign in (below), then the lobby screen (ui/lobby.js)
+//      Codex                         -> the codex screen (ui/codex.js)
 //      How to play                   -> "coming soon"
-//    Opening ANOTHER PAGE leaves fullscreen (the browser does that): it stops once the lobby and the codex become
-//    screens of this page too.
+//    Every screen is in this page (since 2026-11-27 the lobby and the codex too), so fullscreen stays on.
 // 3. SIGN IN (Multiplayer): nickname + password, or "Create an account": real accounts in Firebase since
 //    2026-11-21 (js/net/accounts.js). Firebase remembers the sign-in in this browser, so once signed in, Multiplayer
 //    goes straight to the lobby. The Firebase code is loaded only when it's needed (import() below): without
@@ -17,11 +15,23 @@
 // 4. THE TOP RIGHT CORNER: the music and sound buttons (ui/sound-settings.js), then the account. Signed in: who, with
 //    a Sign out button (2026-11-22). Signed out: a Sign in button (2026-11-24), the second way to sign in. It opens
 //    the same Sign in window as Multiplayer, but afterwards you stay on the menu instead of going to the lobby.
-// 5. BACK FROM ANOTHER PAGE (the lobby, the codex): their "Back to the menu" opens index.html?menu, which skips
-//    "Click to start" and shows the menu at once. Fullscreen still needs a click: the first click turns it on.
-// showMenu() (exported) brings the menu back from another screen (the deck builder's and the end screen's buttons).
+// 5. OPENED STRAIGHT ON THE MENU: index.html?menu skips "Click to start" and shows the menu at once, and so does
+//    index.html?lobby (the end screen of an online match goes back to the lobby with it; the lobby opens over the
+//    menu). Fullscreen still needs a click: the first click turns it on.
+// showMenu() (exported) brings the menu back from another screen (the Back buttons of the deck builder, the codex,
+// the lobby, and the end screen's Main menu).
 import { playSound } from "./audio.js";
 import { showScreen } from "./screens.js";
+import { openCodex } from "./codex.js";
+import { openLobby } from "./lobby.js";
+
+// The screens that do something when they open (start their music, ask the database...): their own opening
+// function. Any other screen is just shown.
+const OPENERS = { "codex-screen": openCodex, "lobby-screen": openLobby };
+function openScreen(id) {
+	if (OPENERS[id]) OPENERS[id]();
+	else showScreen(id);
+}
 
 const menu = document.getElementById("menu-screen");
 const items = [...document.querySelectorAll("#menu-box .menu-item")]; // the menu's buttons (not Sign in's)
@@ -50,24 +60,32 @@ export function setupMainMenu() {
 	items.forEach((item, i) => item.addEventListener("mouseenter", () => started && !leaving && select(i)));
 	document.addEventListener("keydown", onKey);
 	setupSignIn();
+	showVersion();
 
-	// Coming back with the browser's Back button (from the lobby or the codex page): the browser can show this page
-	// exactly as it was left, in the middle of opening a page. Make the menu usable again.
+	// Coming back with the browser's Back button (from an online match): the browser can show this page exactly as it
+	// was left. Make the menu usable again.
 	window.addEventListener("pageshow", (event) => {
 		if (event.persisted && !menu.hidden) showMenu();
 	});
 
-	// index.html?menu: back from the lobby or the codex, so straight to the menu (see 5. at the top).
-	if (new URLSearchParams(location.search).has("menu")) openWithoutTitle();
+	// index.html?menu or ?lobby: straight to the menu (see 5. at the top).
+	const params = new URLSearchParams(location.search);
+	if (params.has("menu") || params.has("lobby")) openWithoutTitle();
 }
 
 // The menu at once, without "Click to start". Fullscreen can only start from a click, so the first click anywhere
-// on the page turns it back on (the click still does what it was for, like opening a menu button).
+// on the page turns it back on.
 function openWithoutTitle() {
 	started = true;
 	menu.classList.add("open");
 	setTimeout(() => select(0, false), 600); // after the buttons have come in
 	sparkLoop();
+	fullscreenAtFirstClick();
+}
+
+// The page was opened without "Click to start" (index.html?menu, ?lobby, ?match): the first click anywhere turns
+// fullscreen on (the click still does what it was for, like opening a menu button). main.js uses it for ?match too.
+export function fullscreenAtFirstClick() {
 	document.addEventListener("pointerdown", () => {
 		if (!document.fullscreenElement && window.self === window.top) document.documentElement.requestFullscreen?.().catch(() => {});
 	}, { once: true });
@@ -156,8 +174,7 @@ function select(index, sound = true) {
 	sparksFrom(items[index], 6, 1);
 }
 
-// Opens a button: a screen of this page (data-screen), another page (data-go), Sign in first (data-sign-in), or
-// "coming soon".
+// Opens a button: a screen (data-screen), Sign in first (data-sign-in), or "coming soon".
 function choose(index) {
 	const item = items[index];
 	// Multiplayer: straight to the lobby if someone is already signed in, otherwise Sign in first.
@@ -166,18 +183,15 @@ function choose(index) {
 		leaving = true;
 		playSound("menu_buy");
 		item.classList.add("chosen");
-		setTimeout(() => (location.href = new URL(item.dataset.go, document.baseURI).href), 500);
+		setTimeout(() => openScreen(item.dataset.screen), 500);
 		return;
 	}
-	if (item.dataset.screen || item.dataset.go) {
+	if (item.dataset.screen) {
 		leaving = true;
 		playSound("menu_buy");
 		item.classList.add("chosen");
 		sparksFrom(item, 30, 2.2);
-		setTimeout(() => {
-			if (item.dataset.screen) showScreen(item.dataset.screen);
-			else location.href = new URL(item.dataset.go, document.baseURI).href; // next to this page
-		}, 500);
+		setTimeout(() => openScreen(item.dataset.screen), 500);
 		return;
 	}
 	playSound("discard");
@@ -267,7 +281,7 @@ const message = document.getElementById("sign-in-message");
 let signing = false; // Sign in is open
 let creating = false; // "Create an account" instead of "Sign in"
 let busy = false; // waiting for Firebase's answer
-let lobbyPage = ""; // where to go once you're in ("": nowhere, stay on the menu: the corner's Sign in)
+let toLobby = false; // once you're in: on to the lobby (Multiplayer), or stay on the menu (the corner's Sign in)
 let player = null; // who's signed in in this browser ({ nickname, wins, losses }), or null
 let known = false; // Firebase has answered who's signed in (or couldn't be reached): the corner can say it
 
@@ -328,7 +342,7 @@ function setupSignIn() {
 		go.classList.add("chosen");
 		showAccount();
 		// From the corner's Sign in: the window closes and you stay on the menu (busy until then: no second send).
-		if (!lobbyPage) {
+		if (!toLobby) {
 			setTimeout(() => {
 				busy = false;
 				go.classList.remove("chosen");
@@ -339,7 +353,7 @@ function setupSignIn() {
 		// From Multiplayer: on to the lobby.
 		busy = false;
 		leaving = true;
-		setTimeout(() => (location.href = new URL(lobbyPage, document.baseURI).href), 900);
+		setTimeout(() => openScreen("lobby-screen"), 900);
 	});
 	// Step 1: the two buttons. The mouse moves the glow from one to the other; a click opens that form.
 	const choices = [document.getElementById("choose-create"), document.getElementById("choose-login")];
@@ -397,7 +411,7 @@ async function signOut() {
 // null for the corner's Sign in (then you stay on the menu).
 function openSignIn(item) {
 	signing = true;
-	lobbyPage = item ? item.dataset.go : "";
+	toLobby = Boolean(item);
 	document.getElementById("sign-in-kicker").textContent = item ? "Multiplayer" : "Your account";
 	playSound("explaining");
 	showChoice();
@@ -486,4 +500,18 @@ function showMessage(text, welcome = false) {
 	message.textContent = text;
 	message.classList.toggle("welcome", welcome);
 	document.querySelectorAll("#sign-in .field").forEach((field) => field.classList.remove("bad"));
+}
+
+// THE GAME'S VERSION in the bottom left corner (2026-11-29): the same fingerprint of the rules files that online
+// matches compare (js/net/online.js, gameVersion). Two screens showing the same version play the same game. It comes
+// with the online code, so without internet the corner stays empty (single player doesn't need it).
+function showVersion() {
+	const box = document.getElementById("menu-version");
+	import("../net/online.js")
+		.then((net) => net.gameVersion())
+		.then((version) => {
+			box.textContent = `Version ${version}`;
+			box.hidden = false;
+		})
+		.catch(() => {}); // no internet: no version shown
 }

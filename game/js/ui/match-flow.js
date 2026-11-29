@@ -14,13 +14,15 @@
 import { newMatch, applyAction, isAllowed, waitingFor, SEATS } from "../core/game.js";
 import { DEFAULT_DECK } from "../core/deck.js";
 import { FACTIONS } from "../core/factions.js";
-import { ABILITIES, other } from "../core/abilities.js";
+import { ABILITIES, WISHES, other, choicePile } from "../core/abilities.js";
 import { chooseMove } from "../core/ai.js";
 import { renderBoard, sortHand } from "./board.js";
 import { takeSnapshot, animateCards, MOVE_MS } from "./animate.js";
 import { takeLook, showChanges, loseLife, breakGems } from "./effects.js";
 import { takeAbilityLook, readAbilityEffects, playAbilityEffects } from "./ability-effects.js";
 import { banner, wait } from "./banner.js";
+import { wishGranted } from "./genie-magic.js";
+import { takeFireLook, crimsonFlame, playEmberBurns } from "./crimson-flame.js";
 import { askCoinCall, showCoinResult, showCoinWait, hideCoin } from "./coin-toss.js";
 import { setupRedraw, showRedraw, hideRedraw } from "./redraw.js";
 import { setupEndScreen, showEndScreen, hideEndScreen } from "./end-screen.js";
@@ -29,6 +31,7 @@ import { playSound, playRowSound, playFactionMusic, playWeatherSound, stopWeathe
 import { showWarning } from "./warning.js";
 
 const TURN_BANNER_MS = 900; // "Your turn", "Opponent passed": shorter than the big banners
+const WISH_BANNER_MS = 1600; // the Genie's banner: the wish's name, after the pulse
 const AI_THINK_MS = 700; // the AI waits a moment before its move, so you can follow what happens
 
 const hotseat = location.search.includes("hotseat");
@@ -350,7 +353,7 @@ function carryOut(action) {
 	// A played card comes from the hand; a chosen one (Resurrection) from the pile the choice is made from.
 	let played = null;
 	if (action.type === "play") played = match[action.seat].hand.find((c) => c.uid === action.uid);
-	if (action.type === "choose" && match.choice) played = match[action.seat][match.choice.from].find((c) => c.uid === action.uid);
+	if (action.type === "choose" && match.choice) played = choicePile(match, match.choice).find((c) => c.uid === action.uid);
 	const before = {
 		// Where every card is on the screen before the move, for the animations.
 		board: takeSnapshot(board, match, game.view),
@@ -359,6 +362,8 @@ function carryOut(action) {
 		look: takeLook(board),
 		// Every card's boost, and who the Old Man rides, for the ability effects (ability-effects.js).
 		abilities: takeAbilityLook(match),
+		// The Red King's Scorching Embers on each row, to spot a row that burns in this move (crimson-flame.js).
+		fire: takeFireLook(match),
 		lives: { p1: match.p1.lives, p2: match.p2.lives },
 		// How many single cards of the other hand each player had been shown (the wish for sight adds one).
 		seen: { p1: match.p1.seenCards.length, p2: match.p2.seenCards.length },
@@ -389,17 +394,35 @@ async function next(action, played, before) {
 async function showMove(action, played, before) {
 	const match = game.match;
 	if (action.type === "coin") await showCoinResult(match.coin, coinText(match));
+	if (action.type === "leader") {
+		const leader = match[action.seat].leader;
+		const ability = ABILITIES[leader.ability];
+		playSound(leader.ability === "crimson_flame" ? "crimson_flame" : "explaining");
+		await banner(`${match[action.seat].name}: ${leader.name}`, ability ? ability.name : "", TURN_BANNER_MS, bannerOf(action.seat));
+		// The Red King's fire, on BOTH screens (ui/crimson-flame.js): his flames hit the cards where they lie now,
+		// before the board is drawn again.
+		if (leader.ability === "crimson_flame") await crimsonFlame(board, match, game.view, action, before);
+	}
 	// A unit's sound starts as the card takes off: the row sounds get loud about 0.5 to 0.9 seconds in, so the hit
 	// comes around the landing. (A horn has no row, so no sound yet.)
 	if (played && played.type === "unit") playRowSound(played.row);
-	// A weather card: its storm sound (only the Sandstorm has one so far); Clear Weather fades it out (ui/audio.js).
+	// A weather card: its sound (Sandstorm, Rain, Sunstroke); Clear Weather fades it out (ui/audio.js).
 	if (played && played.type === "special") playWeatherSound(played.ability);
+	// The Genie: the wish is granted on BOTH screens (ui/genie-magic.js). A purple pulse bursts out of the middle of
+	// the rows and every card shakes as it passes; the sacrificed units fade out. Then the board is drawn again, and
+	// a banner names the wish.
+	const genie = played && played.ability === "wish" ? wishGranted(board, action.sacrifice) : null;
+	if (genie) await genie.gone;
 	// A decoy lands on the row of the unit it swapped with (that unit is back in the hand now).
 	if (played && action.target) {
 		const unit = match[action.seat].hand.find((c) => c.uid === action.target);
 		if (unit) playRowSound(unit.row);
 	}
 	await drawMove(action, before, played);
+	if (genie) {
+		const whose = isMine(action.seat) ? "Your wish is granted" : `${match[action.seat].name}'s wish is granted`;
+		await banner(WISHES[action.wish].name, whose, WISH_BANNER_MS, bannerOf(action.seat));
+	}
 
 	if (action.type === "pass") {
 		playSound("pass");
@@ -419,7 +442,9 @@ async function showMove(action, played, before) {
 		shown.results = match.rounds.length;
 		stopWeatherSound(); // the round is over, so its weather (and the storm's sound) goes
 		const winner = match.rounds[match.rounds.length - 1].winner;
-		if (winner && isMine(winner)) playSound("round_win"); // no sound yet for a lost round or a tie
+		// Like the reference: a sound when you win a round, another when you lose one (your gem breaks), none for a tie.
+		if (winner && isMine(winner)) playSound("round_win");
+		else if (winner) playSound("round_lose");
 		if (game.online && game.online.onRound) game.online.onRound(match); // the lobby's live games show the scores
 		const [title, text] = roundResult(match);
 		breakGems(); // the loser's life gem breaks as the result shows (drawMove got it ready)
@@ -464,8 +489,11 @@ async function nextChoice() {
 	}
 	showStatus("");
 	if (ready()) return; // a Give up was waiting
-	const cards = sortHand(match[choice.seat][choice.from].filter((c) => choice.cards.includes(c.uid)));
-	chooseCard(`${ABILITIES[choice.ability].name}: choose a card to bring back`, cards, (card) => {
+	const cards = sortHand(choicePile(match, choice).filter((c) => choice.cards.includes(c.uid)));
+	const prompt = choice.owner && choice.owner !== choice.seat
+		? `${ABILITIES[choice.ability].name}: choose a card to steal`
+		: `${ABILITIES[choice.ability].name}: choose a card to bring back`;
+	chooseCard(prompt, cards, (card) => {
 		// The carousel has closed: if the choice can't go out, it opens again (else the match would wait forever).
 		if (!doMove({ type: "choose", seat: choice.seat, uid: card.uid })) askAgain();
 	});
@@ -487,13 +515,15 @@ async function drawMove(action, before, played) {
 	// Their effects start at the landing, and the numbers they change wait for them (late).
 	const landing = Math.min(ms, MOVE_MS);
 	const effects = playAbilityEffects(board, events, landing, before.look.powers);
-	showChanges(board, before.look, landing, effects.late);
+	// A row under the Red King's Scorching Embers that burnt as the next turn started (ui/crimson-flame.js).
+	const burns = playEmberBurns(board, match, game.view, before, landing);
+	showChanges(board, before.look, landing, [...effects.late, ...burns.late]);
 	// A lost life: the gem stays lit for now, and breaks when the round's result shows (breakGems, in next).
 	for (const place of ["me", "op"]) {
 		const seat = game.view[place];
 		if (match[seat].lives < before.lives[seat]) loseLife(place, match[seat].lives);
 	}
-	const over = Math.max(ms, effects.ms);
+	const over = Math.max(ms, effects.ms, burns.ms);
 	if (over > 0) await wait(over);
 }
 

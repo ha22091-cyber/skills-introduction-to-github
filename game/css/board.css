@@ -130,20 +130,32 @@
 	justify-self: end;
 }
 
-/* Lives: a lit gem for every round you can still lose. */
+/* Lives: a lit gem for every round you can still lose. A lost round breaks one: it turns into the cracked gem.
+   (2026-11-29: the red gem is the reference's icon_gem_on.png; the cracked one is our own, made from its grey gem.)
+   position: relative lets the shards fly out from the gem's middle (breakGems in js/ui/effects.js). */
 .gem {
+	position: relative;
 	display: inline-block;
-	width: calc(20 * var(--px));
-	height: calc(20 * var(--px));
-	margin-left: calc(8 * var(--px));
-	border-radius: 50%;
-	background: radial-gradient(circle at 35% 35%, #ff9a9a, #b3121f 70%);
-	box-shadow: 0 0 calc(8 * var(--px)) #ff3b3b;
+	width: calc(28 * var(--px));
+	height: calc(28 * var(--px));
+	margin-left: calc(6 * var(--px));
+	background: url("../assets/icons/icon_gem_on.png") center / contain no-repeat;
 }
 
 .gem.lost {
-	background: #2b2b2b;
-	box-shadow: none;
+	background-image: url("../assets/icons/icon_gem_broken.png");
+}
+
+/* One small red piece of a breaking gem. effects.js makes 8 of them and throws each one out in its own direction. */
+.gem-shard {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: calc(7 * var(--px));
+	height: calc(7 * var(--px));
+	background: #c8262c;
+	clip-path: polygon(50% 0, 100% 100%, 0 80%);
+	pointer-events: none;
 }
 
 /* Leader crown, on the crown of the board picture: lit while the leader's ability can still be used,
@@ -161,6 +173,40 @@
 	opacity: 1;
 	background: radial-gradient(circle, rgba(255, 214, 120, 0.5), transparent 70%);
 	box-shadow: 0 0 calc(14 * var(--px)) rgba(255, 200, 80, 0.85);
+}
+
+#me-leader.ready .card {
+	cursor: pointer;
+	box-shadow: 0 0 calc(14 * var(--px)) rgba(255, 200, 80, 0.8);
+	transition: transform 0.15s, box-shadow 0.15s;
+}
+
+#me-leader.ready .card:hover {
+	transform: translateY(calc(-6 * var(--px)));
+	box-shadow: 0 0 calc(20 * var(--px)) rgba(255, 214, 120, 1);
+}
+
+/* Scorching Embers on a row (The Red King): glowing crimson-orange border and a small turn-count flame badge. */
+.row-cards.embers {
+	border-radius: calc(8 * var(--px));
+	box-shadow:
+		inset 0 0 calc(18 * var(--px)) rgba(255, 70, 20, 0.45),
+		0 0 calc(12 * var(--px)) rgba(255, 80, 20, 0.65);
+}
+
+.row-cards.embers::after {
+	content: "🔥 " attr(data-embers);
+	position: absolute;
+	right: calc(8 * var(--px));
+	top: calc(6 * var(--px));
+	padding: calc(2 * var(--px)) calc(8 * var(--px));
+	border-radius: calc(10 * var(--px));
+	background: rgba(90, 18, 8, 0.85);
+	border: calc(1 * var(--px)) solid rgba(255, 130, 60, 0.8);
+	color: #ffd6a0;
+	font-size: calc(16 * var(--px));
+	font-weight: bold;
+	pointer-events: none;
 }
 
 /* Pass and Give up, right of your leader. Give up has a red edge: it ends the match. */

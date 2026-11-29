@@ -59,12 +59,17 @@ export const ABILITIES = {
 		name: "Summon",
 		description: "Also plays every card with the same group from your hand and your deck.",
 		onPlay(match, card, seat) {
-			if (!card.group) return;
-			const player = match[seat];
-			for (const pile of [player.hand, player.deck]) {
-				const related = pile.filter((c) => c.group === card.group && c.row);
-				for (const c of related) move(c, pile, player.rows[c.row]);
-			}
+			summonGroup(match, card, seat);
+		},
+	},
+
+	// PACK (the Ghouls): calls every card with the same group from your hand and deck, and doubles every member's
+	// power only while the ENTIRE group from cards.js is on your board together (miss even one, and none get buffed).
+	pack: {
+		name: "Pack",
+		description: "Calls every card with the same group from your hand and your deck. If the whole group is on your board together, each counts double.",
+		onPlay(match, card, seat) {
+			summonGroup(match, card, seat);
 		},
 	},
 
@@ -80,7 +85,7 @@ export const ABILITIES = {
 		name: "Resurrection",
 		description: "Choose a unit card from your discard pile: it is played at once, and its ability happens too.",
 		onPlay(match, card, seat) {
-			const units = match[seat].discard.filter((c) => c.type === "unit");
+			const units = match[seat].discard.filter(isTargetableUnit);
 			if (units.length > 0) {
 				match.choice = { seat: seat, ability: "resurrection", from: "discard", cards: units.map((c) => c.uid) };
 			}
@@ -88,6 +93,31 @@ export const ABILITIES = {
 		onChoose(match, chosen, seat) {
 			const discard = match[seat].discard;
 			discard.splice(discard.indexOf(chosen), 1);
+			comeIntoPlay(match, chosen, seat);
+		},
+	},
+
+	// GRAVEROBBER (Al-Sa'luwa): like Resurrection, but steals a unit from your OPPONENT'S discard pile and plays
+	// it onto your side at once (its ability happens for you too). Legendary units can't be stolen.
+	graverobber: {
+		name: "Graverobber",
+		description: "Choose a unit card from your opponent's discard pile: it is played on your side at once, and its ability happens too.",
+		onPlay(match, card, seat) {
+			const units = match[other(seat)].discard.filter(isTargetableUnit);
+			if (units.length > 0) {
+				match.choice = {
+					seat: seat,
+					owner: other(seat),
+					ability: "graverobber",
+					from: "discard",
+					cards: units.map((c) => c.uid),
+				};
+			}
+		},
+		onChoose(match, chosen, seat) {
+			const discard = match[other(seat)].discard;
+			discard.splice(discard.indexOf(chosen), 1);
+			chosen.owner = seat;
 			comeIntoPlay(match, chosen, seat);
 		},
 	},
@@ -423,6 +453,39 @@ export const ABILITIES = {
 		weatherRow: "siege",
 		onPlay: weather,
 	},
+
+	// CRIMSON FLAME (The Red King, leader): choose one of two modes on an enemy row:
+	//   spread  deal 6 spread fire damage (1 at a time to random targetable units on that row)
+	//   embers  ignite that enemy row for 3 turns (1 fire damage to each targetable unit at the start of their turns)
+	// Whenever a unit is destroyed by fire (power drops to 0), your strongest unit on the board gains +1 boost.
+	crimson_flame: {
+		name: "Crimson Flame",
+		description: "Choose one: deal 6 spread fire damage across an enemy row, or ignite it with Scorching Embers for 3 turns (1 damage per turn). Your strongest unit gains +1 boost for each unit destroyed by fire.",
+		leaderOnly: true,
+		modes: {
+			spread: {
+				name: "Crimson Barrage",
+				description: "Deal 6 spread fire damage across one enemy row. Your strongest unit gains +1 boost for every unit destroyed.",
+			},
+			embers: {
+				name: "Scorching Embers",
+				description: "Ignite one enemy row for 3 turns: each unit there takes 1 damage at the start of their turn. Your strongest unit gains +1 boost for every unit destroyed.",
+			},
+		},
+		onPlay(match, card, seat, row, target, wish, mode) {
+			const enemy = other(seat);
+			if (mode === "spread") {
+				for (let i = 0; i < 6; i++) {
+					const alive = match[enemy].rows[row].filter(isTargetableUnit);
+					if (alive.length === 0) break;
+					const victim = alive[randomInt(match, alive.length)];
+					dealFireDamage(match, victim, enemy, 1, seat);
+				}
+			} else if (mode === "embers") {
+				match[enemy].embers[row] = { turns: 3, by: seat };
+			}
+		},
+	},
 };
 
 // THE GENIE'S WISHES. Each one has a name, what it does, its cost (the power you must sacrifice), its picture and the
@@ -482,11 +545,11 @@ export function seeCards(match, seat, count) {
 // "Strongest" is the power a card counts with right now (weather, bonds, buffs and horns included), and it can
 // be your own card: the fire doesn't take sides. Gives back the cards it destroyed.
 export function scorch(match) {
-	const units = []; // every unit on the board: { card, seat, power }
+	const units = []; // every targetable unit on the board: { card, seat, power }
 	for (const seat of ["p1", "p2"]) {
 		for (const row of Object.values(match[seat].rows)) {
 			for (const card of row) {
-				if (card.type === "unit") units.push({ card: card, seat: seat, power: powerOf(match, card, seat) });
+				if (isTargetableUnit(card)) units.push({ card: card, seat: seat, power: powerOf(match, card, seat) });
 			}
 		}
 	}
@@ -539,6 +602,15 @@ function leaveBoard(match, card) {
 	if (ability && ability.rows && CARDS[card.id]) card.row = CARDS[card.id].row;
 }
 
+// A unit STAYS on the board for the next round (the Monsters' perk, core/perks.js): like leaving the board, what it
+// got this round is taken away (boosts, losses, the Old Man's ride), but it stays on the row it's on.
+export function stayOnBoard(match, card) {
+	letGo(match, card);
+	delete card.boost;
+	delete card.ridesOn;
+	delete card.squeezed;
+}
+
 // The Old Man lets go: the card he rides gets back every point he squeezed out of it, if it's still on the board.
 // (Not what Possessed took from it: that's a separate amount, and stays.)
 function letGo(match, card) {
@@ -551,10 +623,25 @@ function letGo(match, card) {
 	}
 }
 
+// The pile a pending match.choice picks from (usually the chooser's own, or the opponent's for Graverobber).
+export function choicePile(match, choice) {
+	return match[choice.owner || choice.seat][choice.from];
+}
+
+// A normal unit that abilities, weather, Scorch, Decoy, and sacrifices can affect (not a decoy or a legendary hero).
+export function isTargetableUnit(card) {
+	return Boolean(card) && card.type === "unit" && !card.legendary;
+}
+
 // A new card for the match, from its id in cards.js, numbered like every other card (match.nextUid).
 // The same as createCard in create-card.js: that file can't be imported here, because it imports this one.
 function makeCard(match, id, owner) {
-	return { ...CARDS[id], id: id, uid: match.nextUid++, owner: owner };
+	const data = CARDS[id];
+	const card = { ...data, id: id, uid: match.nextUid++, owner: owner };
+	if (Array.isArray(data.images) && data.images.length > 0) {
+		card.image = data.images[randomInt(match, data.images.length)];
+	}
+	return card;
 }
 
 // A card turns into another card from cards.js (Transformation). It keeps who it is in the match (its uid, its
@@ -566,12 +653,12 @@ function becomeCard(card, id, row) {
 }
 
 // The strongest unit on `side`'s rows (only these rows), by the power it counts with now, leaving out the uids in
-// `skip`. null when there's none.
+// `skip`. null when there's none. Legendary units are immune to enemy targeting abilities.
 function strongestUnit(match, side, rows, skip = []) {
 	let best = null;
 	for (const row of rows) {
 		for (const card of match[side].rows[row]) {
-			if (card.type !== "unit" || skip.includes(card.uid)) continue;
+			if (!isTargetableUnit(card) || skip.includes(card.uid)) continue;
 			if (!best || powerOf(match, card, side) > powerOf(match, best, side)) best = card;
 		}
 	}
@@ -597,7 +684,7 @@ function activateUnit(match, unit, row) {
 // The weakest units on `side`'s rows, by the power they count with now: all the ones that share the lowest power
 // (several when they tie), in row order. [] when there's no unit. (Lured Away, the screen and the AI use it.)
 export function weakestUnits(match, side) {
-	const units = ROWS.flatMap((row) => match[side].rows[row].filter((c) => c.type === "unit"));
+	const units = ROWS.flatMap((row) => match[side].rows[row].filter(isTargetableUnit));
 	if (units.length === 0) return [];
 	const lowest = Math.min(...units.map((c) => powerOf(match, c, side)));
 	return units.filter((c) => powerOf(match, c, side) === lowest);
@@ -628,7 +715,7 @@ export function isRidden(match, card) {
 }
 
 // THE START OF A TURN (core/game.js calls this when `turn` gets the turn): every card on the board whose ability
-// does something then (onTurnStart) does it.
+// does something then (onTurnStart) does it, and any Scorching Embers on `turn`'s rows burn for 1 damage.
 export function startOfTurn(match, turn) {
 	for (const side of ["p1", "p2"]) {
 		for (const row of ROWS) {
@@ -638,6 +725,32 @@ export function startOfTurn(match, turn) {
 			}
 		}
 	}
+	for (const row of ROWS) {
+		const ember = match[turn].embers && match[turn].embers[row];
+		if (!ember) continue;
+		for (const unit of [...match[turn].rows[row]]) {
+			dealFireDamage(match, unit, turn, 1, ember.by);
+		}
+		ember.turns--;
+		if (ember.turns <= 0) match[turn].embers[row] = null;
+	}
+}
+
+// Fire damage from Crimson Flame: lowers boost by `amount`. If the unit's power drops to 0, it is destroyed and
+// `attackerSeat`'s strongest targetable unit gains +1 boost.
+function dealFireDamage(match, unit, side, amount, attackerSeat) {
+	if (!isTargetableUnit(unit)) return false;
+	unit.boost = (unit.boost || 0) - amount;
+	if (powerOf(match, unit, side) <= 0) {
+		const cards = match[side].rows[unit.row];
+		const idx = cards.indexOf(unit);
+		if (idx !== -1) cards.splice(idx, 1);
+		destroy(match, unit, side);
+		const champ = strongestUnit(match, attackerSeat, ROWS);
+		if (champ) champ.boost = (champ.boost || 0) + 1;
+		return true;
+	}
+	return false;
 }
 
 // A CARD COMES INTO PLAY for `seat`: a unit goes on its row (a spy: on the opponent's row), then its ability
@@ -645,7 +758,7 @@ export function startOfTurn(match, turn) {
 // Used when a card is played from the hand (core/game.js), and when one comes back from the discard pile
 // (Resurrection, above). row, target and wish: only for cards that need them (the horn's row, the decoy's unit,
 // the Genie's wish as { id, sacrifice: the units that pay for it }).
-export function comeIntoPlay(match, card, seat, row, target, wish) {
+export function comeIntoPlay(match, card, seat, row, target, wish, mode) {
 	const ability = ABILITIES[card.ability];
 	// Agile: it goes on the row the player chose, and from now on that's its row.
 	if (card.type === "unit" && ability && ability.rows && ability.rows.includes(row)) card.row = row;
@@ -653,7 +766,7 @@ export function comeIntoPlay(match, card, seat, row, target, wish) {
 		const side = ability && ability.goesToOpponent ? other(seat) : seat;
 		match[side].rows[card.row].push(card);
 	}
-	if (ability) ability.onPlay(match, card, seat, row, target, wish);
+	if (ability) ability.onPlay(match, card, seat, row, target, wish, mode);
 }
 
 // Shared by every weather ability: the card goes in the weather box. Its effect is in powerOf (below),
@@ -677,6 +790,7 @@ export function weatherOn(match, row) {
 // Steps 1 to 4 are Gwent's order. Step 5 comes last so a stolen amount stays the same whatever happens later.
 export function powerOf(match, card, seat) {
 	if (card.type !== "unit") return 0; // a decoy on a row counts nothing
+	if (card.legendary) return card.power; // legendary units are immune to weather, buffs, horns, and boosts
 	const row = match[seat].rows[card.row];
 	// Hanging Gardens in this row: the weather doesn't hurt it (step 1 is skipped).
 	const sheltered = row.some((c) => c.ability === "gardens");
@@ -684,11 +798,33 @@ export function powerOf(match, card, seat) {
 	if (card.ability === "bond") {
 		power *= row.filter((c) => c.ability === "bond" && c.group === card.group).length;
 	}
+	if (card.ability === "pack" && hasFullGroup(match, seat, card.group)) {
+		power *= 2;
+	}
 	for (const c of row) {
 		if (c.ability === "buff" && c !== card) power++;
 	}
 	if (match[seat].horns[card.row]) power *= 2;
 	return Math.max(0, power + (card.boost || 0));
+}
+
+// Calls every card with the same `group` out of `seat`'s hand and deck onto its row.
+function summonGroup(match, card, seat) {
+	if (!card.group) return;
+	const player = match[seat];
+	for (const pile of [player.hand, player.deck]) {
+		const related = pile.filter((c) => c.group === card.group && c.row);
+		for (const c of related) move(c, pile, player.rows[c.row]);
+	}
+}
+
+// True when every card in cards.js belonging to `group` is currently on `seat`'s side of the board.
+function hasFullGroup(match, seat, group) {
+	if (!group) return false;
+	const needed = Object.entries(CARDS).filter(([, c]) => c.group === group).map(([id]) => id);
+	if (needed.length === 0) return false;
+	const onBoard = new Set(ROWS.flatMap((r) => match[seat].rows[r].map((c) => c.id)));
+	return needed.every((id) => onBoard.has(id));
 }
 
 // The other seat: "p2" for "p1", "p1" for "p2".

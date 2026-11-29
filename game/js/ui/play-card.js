@@ -6,7 +6,7 @@
 // The engine decides which places are allowed, so when it isn't your turn nothing glows and the card stays put.
 import { getCardData } from "./card-factory.js";
 import { ROWS } from "../core/cards.js";
-import { ABILITIES, weakestUnits, sleepers } from "../core/abilities.js";
+import { ABILITIES, weakestUnits, sleepers, isTargetableUnit } from "../core/abilities.js";
 import { isAllowed } from "../core/game.js";
 import { playSound, setupHoverSound } from "./audio.js";
 import { openWish, isWishing } from "./wish.js";
@@ -15,17 +15,25 @@ let picked = null; // the card you picked up, or null
 // Where it can go: [{ selector: "#me-close", move: { type: "play", ... } }, ...]. A selector is a CSS selector:
 // a zone ("#me-close"), or one card on the board for the decoy ('#me-close .card[data-uid="17"]').
 let places = [];
+const leaderOverlay = document.getElementById("leader-mode");
+const leaderList = document.getElementById("leader-mode-list");
 
 // main.js calls this once. game = the match on screen ({ match, view }, see match-flow.js),
 // onMove(move) sends a move to the engine.
 export function setupPlayCard(game, onMove) {
 	setupHoverSound(document.getElementById("me-hand"));
+	document.getElementById("leader-mode-cancel").addEventListener("click", closeLeaderModal);
 	document.addEventListener("click", (event) => {
-		if (isWishing()) return; // the Genie's wish is being made: its clicks belong to js/ui/wish.js
+		if (isWishing() || !leaderOverlay.hidden) return; // overlays handle their own clicks
 		const place = places.find((p) => event.target.closest(p.selector));
 		if (place) {
 			putBack();
 			onMove(place.move);
+			return;
+		}
+		if (event.target.closest("#me-leader")) {
+			putBack();
+			openLeaderChoice(game, onMove);
 			return;
 		}
 		const el = event.target.closest("#me-hand .card");
@@ -41,8 +49,80 @@ export function setupPlayCard(game, onMove) {
 		else putBack();
 	});
 	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && !isWishing()) putBack();
+		if (event.key !== "Escape") return;
+		if (!leaderOverlay.hidden) closeLeaderModal();
+		else if (!isWishing()) putBack();
 	});
+}
+
+function closeLeaderModal() {
+	leaderOverlay.hidden = true;
+}
+
+function openLeaderChoice(game, onMove) {
+	const match = game.match;
+	const seat = game.view.me;
+	if (!match || game.busy || match.phase !== "play" || match.turn !== seat || match.choice) return;
+	const player = match[seat];
+	if (!player.leaderReady || !player.leader) return;
+	const leader = player.leader;
+	const ability = ABILITIES[leader.ability];
+	if (!ability) return;
+
+	document.getElementById("leader-mode-title").textContent = `${leader.name} · ${ability.name}`;
+	document.getElementById("leader-mode-text").textContent = ability.description;
+	leaderList.replaceChildren();
+
+	if (ability.modes) {
+		for (const [modeId, mode] of Object.entries(ability.modes)) {
+			const moves = ROWS
+				.map((row) => ({ selector: `#op-${row}`, move: { type: "leader", seat: seat, mode: modeId, row: row } }))
+				.filter((p) => isAllowed(match, p.move));
+			const btn = document.createElement("button");
+			btn.className = "wish-option";
+			btn.disabled = moves.length === 0;
+			const h3 = document.createElement("h3");
+			h3.textContent = mode.name;
+			const p = document.createElement("p");
+			p.textContent = mode.description;
+			const span = document.createElement("span");
+			span.textContent = "Choose enemy row";
+			btn.append(h3, p, span);
+			btn.addEventListener("click", (event) => {
+				// The click must stop here: on the page (setupPlayCard) it would find no row under it and put the
+				// leader back, which takes the rows' highlight off again before you can pick one.
+				event.stopPropagation();
+				closeLeaderModal();
+				picked = leader;
+				places = moves;
+				for (const place of places) {
+					const zone = document.querySelector(place.selector);
+					zone.classList.add("target", "affected");
+				}
+				playSound("card");
+			});
+			leaderList.append(btn);
+		}
+	} else {
+		const move = { type: "leader", seat: seat };
+		const btn = document.createElement("button");
+		btn.className = "wish-option";
+		btn.disabled = !isAllowed(match, move);
+		const h3 = document.createElement("h3");
+		h3.textContent = ability.name;
+		const p = document.createElement("p");
+		p.textContent = ability.description;
+		const span = document.createElement("span");
+		span.textContent = "Use once per match";
+		btn.append(h3, p, span);
+		btn.addEventListener("click", () => {
+			closeLeaderModal();
+			onMove(move);
+		});
+		leaderList.append(btn);
+	}
+	leaderOverlay.hidden = false;
+	playSound("explaining");
 }
 
 function pickUp(game, card, el) {
@@ -61,7 +141,7 @@ function pickUp(game, card, el) {
 function putBack() {
 	const el = document.querySelector("#me-hand .picked");
 	if (el) el.classList.remove("picked");
-	for (const place of places) document.querySelector(place.selector)?.classList.remove("target");
+	for (const place of places) document.querySelector(place.selector)?.classList.remove("target", "affected");
 	for (const row of document.querySelectorAll(".zone.affected")) row.classList.remove("affected", "clears");
 	picked = null;
 	places = [];
@@ -99,22 +179,21 @@ function placesFor(match, card, seat) {
 		return (ability.rows || ROWS).map((row) => ({ selector: `#me-${row}`, move: { ...move, row: row } }));
 	}
 	if (ability && ability.targetsOwnUnit) {
-		// The decoy: every card on your rows. The move says which one (the engine says no to another decoy, and to
-		// a unit the Old Man rides).
+		// The decoy: every targetable unit on your rows (not another decoy, not a legendary hero, and not one the Old Man rides).
 		return ROWS.flatMap((row) =>
-			match[seat].rows[row].map((c) => ({
+			match[seat].rows[row].filter(isTargetableUnit).map((c) => ({
 				selector: `#me-${row} .card[data-uid="${c.uid}"]`,
 				move: { ...move, target: c.uid },
 			})),
 		);
 	}
 	if (ability && ability.targetsEnemyUnit) {
-		// Possessed, the Old Man: every unit on your opponent's allowed rows glows; click one. With none there, your
+		// Possessed, the Old Man: every targetable unit on your opponent's allowed rows glows; click one. With none there, your
 		// own row glows, and the card is played with nothing to pick.
 		const enemy = match[seat === "p1" ? "p2" : "p1"];
 		const targets = (ability.enemyRows || ROWS).flatMap((row) =>
 			enemy.rows[row]
-				.filter((c) => c.type === "unit" && (!ability.canTarget || ability.canTarget(card, c)))
+				.filter((c) => isTargetableUnit(c) && (!ability.canTarget || ability.canTarget(card, c)))
 				.map((c) => ({ selector: `#op-${row} .card[data-uid="${c.uid}"]`, move: { ...move, target: c.uid } })),
 		);
 		return targets.length > 0 ? targets : [{ selector: `#me-${card.row}`, move: move }];

@@ -1,5 +1,5 @@
 // AN ONLINE MATCH (2026-11-22): index.html?match=<id> plays that match against the other player, on the SAME board
-// as single player. The lobby (lobby-demo.html) opens it once both players are in.
+// as single player. The lobby (ui/lobby.js) opens it once both players are in.
 // This file connects: it checks who's signed in, loads the match from the database (both decks and the seed), finds
 // your seat (the host plays p1, the guest p2), then hands the match to ui/match-flow.js (startOnlineMatch) and feeds
 // it every move of the log as it comes (receiveMove). Your own moves are sent with js/net/online.js (sendMove).
@@ -10,7 +10,7 @@ import { showWarning } from "./warning.js";
 import { showScreen } from "./screens.js";
 
 const statusBox = document.getElementById("online-status");
-export const LOBBY_PAGE = "lobby-demo.html";
+export const LOBBY_PAGE = "index.html?lobby"; // the end screen's "Back to the lobby" (main.js)
 
 export async function startOnline(id) {
 	showScreen("board-screen");
@@ -54,6 +54,19 @@ export async function startOnline(id) {
 	const seat = data.host.uid === player.uid ? "p1" : data.guest && data.guest.uid === player.uid ? "p2" : null;
 	if (!seat) return stop("This isn't your match", "Only its two players can play it. (Watch it from the lobby.)");
 	if (data.status === "waiting") return stop("Nobody has joined yet", "Go back to the lobby and wait there.");
+
+	// Both players must run the same version of the game (js/net/online.js, gameVersion): otherwise the two screens
+	// would play two different matches. Checked before the first move, so the match doesn't start at all.
+	let mine;
+	try {
+		mine = await net.gameVersion();
+	} catch (error) {
+		return stop("The match couldn't be loaded", `${error.message} Reload the page to try again.`);
+	}
+	if (data.host.deck.version !== mine || data.guest.deck.version !== mine) {
+		console.error("Different versions. Mine:", mine, "host:", data.host.deck.version, "guest:", data.guest.deck.version);
+		return stop("Different versions of the game", net.OTHER_VERSION);
+	}
 
 	// The Game Master marks change what the engine allows, so both screens MUST have the same ones: if they can't be
 	// read, the match doesn't start (guessing "no GM" on one computer only would split the two matches apart).

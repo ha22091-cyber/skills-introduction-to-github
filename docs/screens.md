@@ -32,32 +32,81 @@ The **Leaderboard** is not on the main menu any more: it lives in the lobby.
 
 ## Current state (2026-11-21): the menu is in the game
 `index.html` now opens on the **Title screen and Main menu** (`#menu-screen`; `js/ui/main-menu.js`,
-`css/menu.css`), moved in from `menu-demo.html`:
+`css/menu.css`), moved in from `menu-demo.html` (deleted 2026-11-27):
 - "Click to start" → fullscreen → the game's name and the buttons.
 - **Single player** and **Deck builder** → the deck builder screen (same page, fullscreen stays on). Its new
   "‹ Main menu" (top left) goes back. **Start game** → the board. The end screen has a new **Main menu** button.
-- **Multiplayer** → Sign in (inside the menu screen) → `lobby-demo.html` (another page: fullscreen ends).
-- **Codex** → `codex-demo.html` (another page). **How to play** → "coming soon".
-- **Back from another page** (2026-11-24): the lobby's and the codex's "‹ Back to the menu" open `index.html?menu`,
-  which skips "Click to start" (`openWithoutTitle` in `main-menu.js`); the first click turns fullscreen back on.
-  Before, the lobby's opened the Title (looked broken to the user) and the codex's had no click handler at all.
+- **Multiplayer** → Sign in (inside the menu screen) → the lobby screen. **Codex** → the codex screen. **How to
+  play** → "coming soon". (Since 2026-11-27 both are screens of `index.html`: see "Every screen in one page" below.)
+- `index.html?menu` (and `?lobby`) skips "Click to start" (`openWithoutTitle` in `main-menu.js`); the first click
+  turns fullscreen back on (`fullscreenAtFirstClick`, also used by `?match`).
 - **Top right corner** (2026-11-24, user's request): ONE framed plate (`#menu-corner`, gems at both ends) with the
   ♫/speaker medallions, a gold line, then the account: "Signed in as X · Sign out", or **Sign in** when signed
   out. The corner's Sign in opens the same window as Multiplayer (kicker "Your account" instead of "Multiplayer");
-  after it the window closes and you stay on the menu (`lobbyPage` = ""). The account part stays hidden until
+  after it the window closes and you stay on the menu (`toLobby` = false). The account part stays hidden until
   Firebase has answered (`known`), so a signed-in player never sees "Sign in" flash. So there are two ways to sign
   in: Multiplayer, or the corner.
 - Every rule in `css/menu.css` starts with `#menu-screen` and its animations are called `menu-...`, so it can't
   change the board (the board has its own `.gem`). `?hotseat` / `?sandstorm` / `?abilities` still skip the menu.
-- `menu-demo.html` stays as it was (a demo page); the game's copy is the one to change from now on.
-- Still to merge later: the lobby and the codex as screens of `index.html` (then fullscreen never breaks).
+## Every screen in one page (2026-11-27, user: "index.html is the main thing, no demos anymore")
+The user's rule from now on: **`index.html` is the game; there are no demo pages.** New screens go into
+`index.html` as `<section class="screen">` with their own `css/x.css` and `js/ui/x.js`. The three demo pages
+(`menu-demo.html`, `lobby-demo.html`, `codex-demo.html`) were deleted; git history has them.
+| Screen | Files | Opened by |
+|---|---|---|
+| `#codex-screen` | `css/codex.css`, `js/ui/codex.js` (`setupCodex(back)`, `openCodex()`) | menu's Codex |
+| `#lobby-screen` | `css/lobby.css`, `js/ui/lobby.js` (`setupLobby(back)`, `openLobby()`) | menu's Multiplayer (after Sign in), `index.html?lobby` |
 
-## Demo pages (standalone, fake data)
-| Page | What it shows |
-|---|---|
-| `game/menu-demo.html` | The old copy of the Title + Main menu (v2). **Superseded** by `#menu-screen` in `index.html` (2026-11-21); kept only as a demo. History of the design: `history.md` (2026-11-17) |
-| `game/lobby-demo.html` | The lobby (open games, leaderboard, host/join), the deck screen before a match, and "Watch a game" (key W): live games and a viewer's screen with both hands face up (real engine matches, AI on both sides). Details: `multiplayer-plan.md` |
-| `game/codex-demo.html` | The codex layout |
+How it fits together:
+- **Opening:** `main-menu.js` has `OPENERS` (screen id → its open function); any other screen is just `showScreen`.
+  `main.js` passes `showMenu` into `setupCodex` / `setupLobby` as their Back (no import cycle menu ↔ codex/lobby).
+- **The lobby has three VIEWS** inside `#lobby-screen` (`.lobby-view`, not `.screen`, or `showScreen` would hide
+  them): `#lobby`, `#decks` (the deck screen), `#watch` (the watch screen). Its script toggles them as before.
+- **A lobby VISIT** (`visit` in `lobby.js`): `openLobby()` starts the sign-in gate, `watchLobby`, presence and the
+  refresh timers; leaving (Back, the gate's Back, Sign out) cancels a waiting game, stops the watch, unsubscribes
+  everything, clears the timers, says `gone()`, and empties the lists. Before, closing the page did that. Late
+  answers check `visit !== v`. `pagehide` still cancels/says gone if the tab closes while in the lobby.
+- **Online match:** still a reload: the lobby goes to `index.html?match=<id>`, the end screen's "Back to the lobby" to
+  `index.html?lobby` (`LOBBY_PAGE` in `online-match.js`). The first click in the match turns fullscreen on again.
+- **CSS scoping:** the lobby's CSS uses generic names (`.avatar`, `.faction`, `.tag`, `.lane`...), so all of
+  `lobby.css` sits inside `#lobby-screen { ... }` (native CSS nesting); its `@keyframes` are outside (not allowed
+  inside). Nesting adds an id's weight to every rule, so the one rule meant to be weak (`:where(...) button
+  { font: inherit }`) is outside the block too: inside, it shrank the ♫ button. `codex.css` needs no wrapper (every
+  rule starts with `#codex` or `.codex-`). Renamed on the move: lobby ids `me-avatar/me-name/me-record` →
+  `lobby-me-*` (the board has `me-avatar`/`me-name`), `toast` → `lobby-toast`, `sign-out` → `lobby-sign-out`;
+  classes `.deck` → `.deck-size` (the board's `.deck::before` draws a card back) and the leaderboard's `.leader` →
+  `.leader-row` (leader CARDS have class `leader`: on the old page the leaderboard row's grid/padding leaked onto
+  the leader cards of the deck and watch screens; fixed by the rename).
+- **Keys:** the codex's and lobby's keydown handlers run only while their screen shows, and skip
+  `event.defaultPrevented` (the card view, `picker.js`, marks the keys it uses: ← → in the card view no longer
+  change the codex's faction). Right-click on any card in the codex/lobby now opens the card view (it's global).
+- **Sounds/music:** the pages used to call `setupSoundSettings()` themselves; now only `main.js` does (twice would
+  toggle twice per click). Lobby music = the menu's (`SCREEN_MUSIC["lobby-screen"]`). The codex calls
+  `stopMusic()` (new in `audio.js`) and starts "codex" after `MUSIC_DELAY` (cancelled if you leave first). The
+  "play `menu_opening` again at the first click" trick is gone: the codex always opens from a click now.
+- **Tested 2026-11-27** (muted headless Chrome, fake `net/` modules): the whole flow with no errors; computed styles
+  of ~1,150 elements old page vs new screen in 12 states identical except the two renames above and the removed
+  "Layout demo." label; leaving the lobby leaves 0 database listeners.
+- The codex still shows its SAMPLE cards (marked "sample"; list in `codex.js`) and placeholder texts.
+
+## Codex: two-sided cards (2026-11-28, user's request)
+A card that becomes another card has that card on its BACK: an Avenger's `summons` (Fish → Kulullû) or a
+Shapeshifter's `transformsInto` (Desert Stranger → Ghoul Unveiled). In the right panel, a ↻ button hangs from the
+big card's bottom edge ("↻ What takes its place" / "↻ Its true form", then "↺ Back to Fish"); it or the **F** key
+turns the card over.
+- **How** (`js/ui/codex.js` `flipCard`, `flip`, `aboutCard`; `css/codex.css` `.codex-flip`): both sides are real
+  cards (`createCardElement`) back to back in `.codex-flip-inner` (`transform-style: preserve-3d`, each side
+  `backface-visibility: hidden`, the back one pre-turned `rotateY(180deg)`); the `flipped` class turns the box
+  `rotateY(180deg)` in 0.8 s. The text under it is rebuilt for the side showing (fades in), with "How it comes" on
+  the back and "None: only Fish brings it into a match" as its collection line. The panel scrolls back to the top
+  so the turn is seen. Sound: `card`. The button glows slowly until used.
+- **Remembered** while the same card stays chosen (`flippedId`; switching tabs keeps it); another card starts on
+  its front. F does nothing on other cards, on the Abilities/Story tabs, or while the card view is open.
+- **Grid:** a back side nobody owns (count 0) is left out of the grid and the faction's numbers (`onlyABackSide`):
+  you meet it by flipping. A back side that is also a normal card (count > 0) would still show. To show them all
+  again: drop `&& !onlyABackSide(ALL[id])` in `cardsOf`.
+- Tested (muted headless Chrome): flip by button and F, mid-turn screenshot, tab switch, other card, card view
+  open, the neutral Desert Stranger; no errors.
 
 ## UI systems (how the screens work)
 **Screens.** One page; `showScreen(id)` (`ui/screens.js`) shows one `.screen` section and hides the rest. Overlays

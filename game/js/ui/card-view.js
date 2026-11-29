@@ -5,7 +5,7 @@
 // Any click, a right-click or Esc closes it.
 // It's the picker (js/ui/picker.js) with nothing to choose: one carousel for choosing and for looking, like the
 // reference's. This file only decides WHICH cards to show; the picker does the showing, the keys and the wheel.
-import { createCardElement, getCardData } from "./card-factory.js";
+import { createCardElement, getCardData, abilityIconFile } from "./card-factory.js";
 import { ABILITIES } from "../core/abilities.js";
 import { openPicker } from "./picker.js";
 
@@ -75,13 +75,18 @@ function bigCard(card) {
 
 // The words under the card: its row and power, then its ability's name and what it does.
 function describeCard(card) {
-	let meta = `${ROW_NAMES[card.row]} · Power ${card.power}`;
+	let meta = `${card.legendary ? "Legendary · " : ""}${ROW_NAMES[card.row]} · Power ${card.power}`;
 	if (card.type === "leader") meta = "Leader";
 	if (card.type === "special") meta = "Special card";
 	const ability = ABILITIES[card.ability];
+	const legendaryNote = "Immune to weather, Scorch, buffs, horns, and card abilities.";
+	let name = ability ? ability.name : card.legendary ? "Legendary" : "No special ability";
+	let text = ability ? ability.description : card.legendary ? legendaryNote : "This card simply adds its power to its row.";
+	if (ability && card.legendary) text = `${legendaryNote} ${text}`;
 	return {
 		meta: `${card.name} · ${meta}`,
-		name: ability ? ability.name : "No special ability",
-		text: ability ? ability.description : "This card simply adds its power to its row.",
+		name: name,
+		text: text,
+		icon: ability && card.type !== "leader" ? abilityIconFile(card.ability) : null, // its icon (leaders have none)
 	};
 }

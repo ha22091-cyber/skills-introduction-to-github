@@ -11,6 +11,8 @@ import { getCardData } from "./card-factory.js";
 
 const POP_MS = 420; // how long a number's pop lasts
 const GEM_MS = 800; // how long a life gem takes to break
+const GEM_ON = "assets/icons/icon_gem_on.png"; // the lit gem's picture (the broken one is in css/board.css, .gem.lost)
+const SHARDS = 8; // how many little pieces fly off a breaking gem
 const UP = "#0b6b1f"; // a number that went up flashes green...
 const DOWN = "#b3121f"; // ...and one that went down, red (the same colors as a card's power badge, css/card.css)
 
@@ -117,12 +119,14 @@ function colorOf(value, own) {
 export function loseLife(place, index) {
 	const gem = document.querySelectorAll(`#${place}-profile .gem`)[index];
 	if (!gem) return;
+	// The lit picture is in the first two steps only. After them the gem's real picture (the cracked one) comes
+	// back, halfway between the 2nd and the last step: right when the gem has shrunk, as if it just cracked.
 	const animation = gem.animate(
 		[
-			{ background: "radial-gradient(circle at 35% 35%, #ff9a9a, #b3121f 70%)", boxShadow: "0 0 8px #ff3b3b", transform: "scale(1)", filter: "brightness(1)" },
-			{ transform: "scale(2)", filter: "brightness(2.6)", offset: 0.3 },
+			{ backgroundImage: `url("${GEM_ON}")`, transform: "scale(1)", filter: "brightness(1)" },
+			{ backgroundImage: `url("${GEM_ON}")`, transform: "scale(2)", filter: "brightness(2.6)", offset: 0.3 },
 			{ transform: "scale(0.5)", filter: "brightness(1)", offset: 0.65 },
-			{ transform: "scale(1)" }, // no colors here: it ends at the gem's real look now, dark
+			{ transform: "scale(1)" }, // no picture here: it ends at the gem's real look now, cracked
 		],
 		{ duration: GEM_MS, easing: "ease-out", fill: "backwards" },
 	);
@@ -131,8 +135,33 @@ export function loseLife(place, index) {
 }
 
 export function breakGems() {
-	for (const animation of brokenGems) animation.play();
+	for (const animation of brokenGems) {
+		animation.play();
+		setTimeout(() => shatter(animation.effect.target), GEM_MS * 0.3); // the pieces fly when the gem is biggest
+	}
 	brokenGems = [];
+}
+
+// Little red pieces fly out of a breaking gem in every direction and fade away.
+function shatter(gem) {
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; // a player who asked for less movement
+	const size = gem.offsetWidth; // the pieces fly about one gem away, whatever size the screen gives the gem
+	for (let i = 0; i < SHARDS; i++) {
+		const shard = document.createElement("span");
+		shard.className = "gem-shard";
+		gem.append(shard);
+		const angle = (i / SHARDS) * 2 * Math.PI + Math.random() * 0.5; // around the circle, a little random
+		const distance = size * (0.8 + Math.random() * 0.6);
+		const x = Math.cos(angle) * distance;
+		const y = Math.sin(angle) * distance;
+		shard.animate(
+			[
+				{ transform: "translate(-50%, -50%) rotate(0deg)", opacity: 1 },
+				{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${Math.random() * 360}deg)`, opacity: 0 },
+			],
+			{ duration: 600, easing: "ease-out", fill: "forwards" },
+		).onfinish = () => shard.remove();
+	}
 }
 
 // Runs `action` after `ms` milliseconds, or right away when there's nothing to wait for.

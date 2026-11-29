@@ -14,7 +14,7 @@ import { CARDS } from "../core/cards.js";
 import { ABILITIES } from "../core/abilities.js";
 import { FACTIONS } from "../core/factions.js";
 import { starterDeck, checkDeck, MIN_UNITS, MAX_SPECIALS } from "../core/deck.js";
-import { createCardElement } from "./card-factory.js";
+import { createCardElement, pickCardForm } from "./card-factory.js";
 import { showScreen } from "./screens.js";
 import { startMatch } from "./match-flow.js";
 import { hideEndScreen } from "./end-screen.js";
@@ -83,8 +83,10 @@ function leaderChoices() {
 	return Object.keys(CARDS).filter((id) => CARDS[id].type === "leader" && fits(id));
 }
 
+const formCache = new Map();
+
 function cardElement(id) {
-	return createCardElement({ ...CARDS[id], id: id, uid: id });
+	return createCardElement(pickCardForm({ ...CARDS[id], id: id, uid: id }, formCache));
 }
 
 // ---------- The faction ----------

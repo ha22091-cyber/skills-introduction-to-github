@@ -27,7 +27,13 @@
 //                                       sacrifice = the uids of the units on your rows that pay for it
 //   { type: "choose", seat, uid }       picks a card when an ability asks for one (Resurrection: a unit in your
 //                                       discard pile). match.choice says who must choose, and from which cards.
-//                                       Until then nobody can play or pass: the turn waits
+//                                       Until then nobody can play or pass: the turn waits.
+//                                       Also the Code of Hammurabi (Mesopotamia's perk): one of the top 3 cards
+//                                       of the deck, before a round's first turn (core/perks.js)
+//   { type: "shapeshift", seat, uid }   MONSTERS' PERK (2026-11-29, core/perks.js), once per match: the unit that
+//                                       stayed from the last round changes shape, and the hand card `uid` is
+//                                       swapped for a random card of the deck (no uid when the hand or the deck
+//                                       is empty). A free action: it does NOT end the turn
 //   { type: "pass", seat }
 //   { type: "giveUp", seat }            loses the match right away
 //   { type: "timeout", seat }           ONLINE (2026-11-25): seat wins, because the other player took too long to
@@ -47,10 +53,14 @@
 // They're moves like any other, so online both computers can carry them out the same way (each one checks, from
 // Firebase, that the other player really is a Game Master before marking his seat).
 import { ROWS, CARDS } from "./cards.js";
-import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay, toDiscard, startOfTurn, isRidden, weakestUnits, sleepers } from "./abilities.js";
+import { ABILITIES, WISHES, other, powerOf, weatherOn, comeIntoPlay, toDiscard, startOfTurn, isRidden, weakestUnits, sleepers, isTargetableUnit, choicePile } from "./abilities.js";
 import { createCard } from "./create-card.js";
 import { buildDeck, checkDeck, shuffle, draw, returnToDeck } from "./deck.js";
 import { newSeed, random } from "./random.js";
+import {
+	tieWinner, pickUnitsToKeep, settleKeptUnits, roundEndDraws, hammurabiChoice, keepChosenCard,
+	canShapeshift, shapeshiftSwapOk, shapeshift,
+} from "./perks.js";
 
 export const SEATS = ["p1", "p2"];
 const HAND_SIZE = 10;
@@ -75,7 +85,8 @@ export function newMatch(players, seed = newSeed()) {
 		round: 1,
 		roundStarter: null, // the seat that started the current round
 		turn: null, // whose turn it is, in the "play" phase
-		rounds: [], // every finished round: { p1: score, p2: score, winner: a seat, or null for a tie }
+		rounds: [], // every finished round: { p1: score, p2: score, winner: a seat, or null for a tie } (+ perk: "hammurabi")
+		perkNotes: [], // what the faction perks did at the last change of round, for the screen (core/perks.js)
 		winner: null,
 		gaveUp: null, // the seat that gave up, if one did
 		timedOut: null, // online: the seat that ran out of time, if one did (the "timeout" move)
@@ -99,13 +110,16 @@ function newPlayer(match, seat, name, deckList) {
 		hand: [],
 		rows: { close: [], ranged: [], siege: [] },
 		horns: { close: null, ranged: null, siege: null }, // the horn in the slot beside each row, or null
+		embers: { close: null, ranged: null, siege: null }, // Scorching Embers on each row: { turns, by }, or null
 		discard: [],
 		leader: createCard(match, deckList.leader),
-		leaderReady: true, // the crown stays lit until the leader's ability is used (milestone 2)
+		leaderReady: true, // the crown stays lit until the leader's ability is used once per match
 		seenCards: [], // uids of single cards in the opponent's hand this player has been shown (Reveal, the wish for sight)
 		lives: LIVES,
 		passed: false,
 		redrawsLeft: REDRAWS, // 0 once the player is done redrawing
+		kept: null, // Monsters' perk: the uid of the unit that stayed on the board from the last round (core/perks.js)
+		shapeshiftUsed: false, // Monsters' perk: the once-per-match shapeshift has been used
 	};
 	// Every card remembers whose deck it came from, so a weather card goes back to the right discard pile.
 	for (const card of player.deck) card.owner = seat;
@@ -134,8 +148,18 @@ export function isAllowed(match, action) {
 		// While a card must be chosen (match.choice), nobody can play or pass: only the choice can be made.
 		case "play":
 			return match.phase === "play" && !match.choice && match.turn === action.seat && canPlayCard(match, player, action);
+		case "leader":
+			return match.phase === "play" && !match.choice && match.turn === action.seat && canUseLeader(match, player, action);
 		case "pass":
 			return match.phase === "play" && !match.choice && match.turn === action.seat;
+		case "shapeshift":
+			return (
+				match.phase === "play" &&
+				!match.choice &&
+				match.turn === action.seat &&
+				canShapeshift(match, action.seat) &&
+				shapeshiftSwapOk(player, action.uid)
+			);
 		case "choose":
 			// Only the player who was asked, and only one of the cards on offer.
 			return (
@@ -236,10 +260,21 @@ export function applyAction(match, action) {
 			// A card that asks for a choice (Resurrection) keeps the turn until the choice is made.
 			if (!match.choice) giveTurn(match, other(action.seat));
 			break;
-		case "choose":
-			chooseCard(match, action);
-			// The chosen card may ask for a choice of its own (a Resurrection brought back by a Resurrection).
+		case "leader":
+			useLeader(match, action);
 			if (!match.choice) giveTurn(match, other(action.seat));
+			break;
+		case "choose": {
+			const perk = match.choice.perk;
+			chooseCard(match, action);
+			// The Code of Hammurabi's choice comes before the round's first turn: now the round starts.
+			if (perk) startRound(match, match.roundStarter);
+			// The chosen card may ask for a choice of its own (a Resurrection brought back by a Resurrection).
+			else if (!match.choice) giveTurn(match, other(action.seat));
+			break;
+		}
+		case "shapeshift":
+			shapeshift(match, action); // a free action: the turn stays
 			break;
 		case "pass":
 			player.passed = true;
@@ -329,7 +364,7 @@ function canPlayCard(match, player, action) {
 function enemyTarget(match, action, ability) {
 	const rows = ability.enemyRows || ROWS;
 	for (const row of rows) {
-		const card = match[other(action.seat)].rows[row].find((c) => c.uid === action.target && c.type === "unit");
+		const card = match[other(action.seat)].rows[row].find((c) => c.uid === action.target && isTargetableUnit(c));
 		if (card) return card;
 	}
 }
@@ -349,12 +384,29 @@ function wishOf(match, action) {
 }
 
 // A unit on one of the player's own rows (a spy the opponent put there counts too), or undefined.
-// Another decoy on a row isn't a unit, so it can't be picked.
+// Decoys and legendary units can't be picked by Decoy or sacrificed for a wish.
 function findOnRows(player, uid) {
 	for (const row of ROWS) {
-		const card = player.rows[row].find((c) => c.uid === uid && c.type === "unit");
+		const card = player.rows[row].find((c) => c.uid === uid && isTargetableUnit(c));
 		if (card) return card;
 	}
+}
+
+function canUseLeader(match, player, action) {
+	if (!player.leaderReady || !player.leader) return false;
+	const ability = ABILITIES[player.leader.ability];
+	if (!ability) return false;
+	if (ability.modes) {
+		if (!ability.modes[action.mode] || !ROWS.includes(action.row)) return false;
+		if (action.mode === "spread") return match[other(action.seat)].rows[action.row].some(isTargetableUnit);
+	}
+	return true;
+}
+
+function useLeader(match, action) {
+	const player = match[action.seat];
+	player.leaderReady = false;
+	comeIntoPlay(match, player.leader, action.seat, action.row, undefined, undefined, action.mode);
 }
 
 function playCard(match, action) {
@@ -378,8 +430,10 @@ function playCard(match, action) {
 function chooseCard(match, action) {
 	const choice = match.choice;
 	match.choice = null;
-	const chosen = match[action.seat][choice.from].find((c) => c.uid === action.uid);
-	ABILITIES[choice.ability].onChoose(match, chosen, action.seat);
+	const chosen = choicePile(match, choice).find((c) => c.uid === action.uid);
+	// A faction perk's choice (the Code of Hammurabi) isn't a card's ability: core/perks.js.
+	if (choice.perk) keepChosenCard(match, choice, chosen);
+	else ABILITIES[choice.ability].onChoose(match, chosen, action.seat);
 }
 
 // The new card comes off the top of the deck first, then the old one goes back in at a random spot,
@@ -415,16 +469,25 @@ function giveTurn(match, seat) {
 	startOfTurn(match, seat); // cards that act at the start of a turn (the Old Man squeezes): abilities.js
 }
 
-// Both have passed: the higher total wins the round. The loser loses a life; on a tie, both do.
+// Both have passed: the higher total wins the round. The loser loses a life; on a tie, both do, unless one of
+// them is Old Mesopotamia: the Code of Hammurabi gives them the tie (core/perks.js). The round's entry then says
+// perk: "hammurabi", so the screen can tell why, and the next round starts with their look at the deck.
 // forcedWinner: a Game Master ended the round, won by this seat whatever the scores (the scores are still recorded).
 function endRound(match, forcedWinner) {
 	const p1 = totalScore(match, "p1");
 	const p2 = totalScore(match, "p2");
 	let winner = null;
+	let perk = null;
 	if (p1 > p2) winner = "p1";
 	if (p2 > p1) winner = "p2";
+	if (!winner && !forcedWinner) {
+		winner = tieWinner(match);
+		if (winner) perk = "hammurabi";
+	}
 	if (forcedWinner) winner = forcedWinner;
-	match.rounds.push({ p1: p1, p2: p2, winner: winner });
+	const result = { p1: p1, p2: p2, winner: winner };
+	if (perk) result.perk = perk;
+	match.rounds.push(result);
 	for (const seat of SEATS) {
 		if (seat !== winner) match[seat].lives--;
 	}
@@ -456,26 +519,44 @@ function endMatch(match, winner) {
 }
 
 // After the screen has shown the round's result: every card on a row (and every horn) goes to the discard pile on
-// that side, weather to the discard pile of whoever played it. No new cards are drawn.
+// that side, weather to the discard pile of whoever played it. No new cards are drawn, except by a perk.
 // The round's winner starts the next round; after a tie, whoever didn't start the last one.
+// THE PERKS (core/perks.js) happen here, in this order: a Monsters player's random unit stays on the board, then
+// the Arabs' and Scheherazade's cards are drawn, then the Code of Hammurabi's look at the deck (a choice that comes
+// before the round's first turn). What they did is in match.perkNotes, for the screen's banners.
 function nextRound(match) {
+	const last = match.rounds[match.rounds.length - 1];
+	const kept = pickUnitsToKeep(match); // the Monsters' unit that stays, per seat
 	for (const seat of SEATS) {
 		const player = match[seat];
 		// Every row is emptied first, then its cards go to the discard pile one by one (toDiscard, abilities.js).
 		// In that order, a card an Avenger calls lands on an empty row and stays for the next round.
-		const leaving = ROWS.flatMap((row) => player.rows[row]);
+		const stays = kept[seat];
+		const leaving = ROWS.flatMap((row) => player.rows[row]).filter((c) => c !== stays);
 		for (const row of ROWS) player.rows[row] = [];
+		if (stays) player.rows[stays.row].push(stays);
 		for (const card of leaving) toDiscard(match, card, seat);
 		for (const row of ROWS) {
 			if (player.horns[row]) player.discard.push(player.horns[row]);
 			player.horns[row] = null;
+			player.embers[row] = null;
 		}
 		player.passed = false;
 	}
 	for (const card of match.weather) match[card.owner].discard.push(card);
 	match.weather = [];
+	match.perkNotes = [...settleKeptUnits(match, kept), ...roundEndDraws(match, last)];
 
-	const last = match.rounds[match.rounds.length - 1];
 	match.round++;
-	startRound(match, last.winner || other(match.roundStarter));
+	const starter = last.winner || other(match.roundStarter);
+	const choice = hammurabiChoice(match, last);
+	if (choice) {
+		// The round is on, but its first turn waits for the choice (the "choose" move starts it, see applyAction).
+		match.phase = "play";
+		match.turn = null;
+		match.roundStarter = starter;
+		match.choice = choice;
+	} else {
+		startRound(match, starter);
+	}
 }

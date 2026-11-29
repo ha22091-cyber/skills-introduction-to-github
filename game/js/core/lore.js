@@ -1,4 +1,4 @@
-// THE CARDS' STORIES, for the codex (codex-demo.html). Click a card in the codex and its story shows in the right panel.
+// THE CARDS' STORIES, for the codex (js/ui/codex.js). Click a card in the codex and its story shows in the right panel.
 // The game itself doesn't need this file: it's only for reading, like a small encyclopedia.
 //
 // Every story is a block, found by the CARD'S ID (the name on the left in cards.js, like old_man_of_the_sea).
@@ -80,11 +80,11 @@ export const LORE = {
 		source: "The Quran 55:15; 'Aladdin', added to the Nights by the Frenchman Antoine Galland, who heard it in 1709 from a Syrian storyteller, Hanna Diyab.",
 	},
 	majnoon: {
-		who: "Qays, the poet who went mad for love: 'Majnun Layla', the one maddened by Layla.",
-		from: "Arabian history and legend · 7th century",
-		story: "Qays fell in love with his cousin Layla and wrote poems about her for everyone to hear. Her father found this shameful and married her to another man. Qays left his people and wandered the desert, living among wild animals, writing verses in the sand. People called him majnun, 'possessed by a jinn', which means mad.",
-		fact: "The Persian poet Nizami retold the story in 1188, and it became one of the most famous love stories of the East, older than Romeo and Juliet.",
-		source: "Nizami Ganjavi, 'Layla and Majnun' (1188).",
+		who: "The madman: in Arabic, majnun, 'touched by the jinn'.",
+		from: "Arabic language and belief · Mesopotamian medicine",
+		story: "In Arabic, the word for a madman is majnun, which means 'touched by the jinn'. It comes from the same root as jinn, the hidden spirits of fire and smokeless flame. People believed madness was not an illness of the mind but a jinn living inside a person, speaking through them and laughing with them. The idea is far older than Arabic. In ancient Mesopotamia, healers blamed sudden madness on 'the hand of a ghost' or on demons called utukku, and drove them out with chants and spells written on clay tablets.",
+		fact: "Even poets were thought to be guided by jinn from the valley of Abqar. That's where the word abqari (genius) comes from, because the line between genius and madness was a jinn.",
+		source: "Lane's Arabic-English Lexicon (the roots j-n-n and 'abqar); the Babylonian Diagnostic Handbook and the Udug-hul incantations against the utukku.",
 	},
 	water_of_life: {
 		who: "The water that brings the dead back to life.",
@@ -207,6 +207,21 @@ export const LORE = {
 		fact: "Soldiers poured water on the front of the tower to stop the defenders' burning torches from setting it on fire.",
 		source: "Reliefs of Ashurnasirpal II (Nimrud) and the Lachish reliefs, British Museum.",
 	},
+	// The Fish and its other side, the Kulullû (2026-11-28). Flip the Fish in the codex to read the Kulullû's story.
+	fish: {
+		who: "A carp of the two great rivers, the Tigris and the Euphrates. Or so it seems.",
+		from: "Mesopotamian religion · Eridu, the city of Ea",
+		story: "For the people of Mesopotamia, the sweet water under the earth was the home of a god: the Apsu, where Ea, the wise god of water and magic, lived. His city was Eridu, at the edge of the southern marshes, and fish were his creatures. Under Ea's temple at Eridu, archaeologists found thick layers of fish bones: offerings brought to him for centuries. A fish in Ea's river was never only a fish.",
+		fact: "On Assyrian palace walls there are figures wearing a whole fish as a cloak, its head over their own: the apkallu, the wise fish-sages of Ea.",
+		source: "The excavations of Eridu (Fuad Safar and Seton Lloyd, 1946–1949); Jeremy Black and Anthony Green, 'Gods, Demons and Symbols of Ancient Mesopotamia' (1992).",
+	},
+	kulullu: {
+		who: "The Kulullû, the 'Fish-Man': the head, arms and body of a man, the lower body and tail of a fish.",
+		from: "Babylonian myth · Enûma Eliš",
+		story: "When Tiamat, the goddess of the salt sea, went to war against the young gods, she gave birth to eleven monsters to fight for her, and the Fish-Man was one of them. The god Marduk defeated her, and he set up images of her eleven monsters at the gate of the Apsu, the deep waters, so that no one would forget. The monster became a guardian: the Kulullû's image watched over the gate of Marduk's own chamber in Babylon, and clay Fish-Men smeared with bitumen were kept in houses to bring good fortune.",
+		fact: "On the walls of King Sargon II's palace at Khorsabad, a Fish-Man swims in the sea beside the ships carrying cedar logs from Lebanon.",
+		source: "Enûma Eliš, tablets I and V; F. A. M. Wiggermann, 'Mesopotamian Protective Spirits: The Ritual Texts' (1992); Black and Green, 'Gods, Demons and Symbols of Ancient Mesopotamia' (1992).",
+	},
 
 	// ---------- ARABS ----------
 	tribal_sheikh: {
@@ -260,6 +275,13 @@ export const LORE = {
 		fact: "The 14th-century 'Book of Wonders' (Kitab al-Bulhan), made in Baghdad, has paintings of these jinn kings. Some of this game's monster art comes from it.",
 		source: "Kitab al-Bulhan, Bodleian Library, Oxford.",
 	},
+	red_king: {
+		who: "Al-Ahmar, the Red King of the Jinn—lord of Tuesday, Mars, and smokeless fire.",
+		from: "Arabic magic books and folklore · Kitab al-Bulhan",
+		story: "Among the seven spirit-kings who rule the days of the week, Al-Ahmar is the fiercest: painted in crimson and flame, riding with weapons of fire and commanding legions of fiery jinn. Even sorcerers spoke his name carefully, lest his embers burn the summoner too.",
+		fact: "In the 14th-century Baghdad manuscript 'Kitab al-Bulhan' (Book of Wonders), the Red King sits enthroned in scarlet, holding a severed head and a sword.",
+		source: "Kitab al-Bulhan (Bodleian Library, Oxford); medieval Arabic occult treatises.",
+	},
 	ghoul: {
 		who: "A ghul: a shape-shifting devourer of travellers.",
 		from: "Pre-Islamic Arabian folklore",
@@ -294,6 +316,55 @@ export const LORE = {
 		story: "Medieval Arab writers described the world as a stack: the earth rests on an angel, the angel on a rock of ruby, the rock on a great bull called Kuyuta, and the bull on Bahamut, a fish so big that all the seas of the earth would be like a grain of mustard in its nose.",
 		fact: "The name probably comes from Behemoth, a giant beast of the Hebrew Bible, which travelled into Arabic stories and turned into a fish.",
 		source: "Al-Qazwini, 'Wonders of Creation'; Jorge Luis Borges, 'Book of Imaginary Beings'.",
+	},
+	tantal_of_the_marshes: {
+		who: "Al-Tantal, the tall shapeshifting spirit of the southern Iraqi marshes and palm groves.",
+		from: "Iraqi and Mesopotamian folklore",
+		story: "Stories from the Ahwar marshes tell of the Tantal, a towering phantom that stalks the reedbeds and narrow waterways after dark. No traveller sees the same creature twice: it stretches taller than the date palms, wears horns of tangled reeds, or mimics a beast or stranger to lure people off the safe path.",
+		fact: "Across southern Iraq, elders still say a Tantal changes shape the moment you blink—only by keeping your eyes steady and never answering its call do you make it home.",
+		source: "Iraqi marsh folklore (al-Ahwar oral tales); Abd al-Razzaq al-Hasani's accounts of Iraqi popular beliefs.",
+	},
+	al_saluwa: {
+		who: "Al-Sa'luwa (السعلوة), a shapeshifting she-demon of deserts, ruins, and riverbanks.",
+		from: "Arabian and Iraqi folklore",
+		story: "Older Arabic writers described the sa'luwa as a cunning female ghoul that haunts desolate places and graveyards, changing her shape to lure lone travellers off the road. In Iraqi tales she appears at night near abandoned camps and burial grounds, calling the dead and the lost alike.",
+		fact: "In classic Arabic bestiaries such as al-Jahiz's 'Book of Animals', the sa'luwa is grouped alongside the ghul and the si'la as the most feared spirits of the wilderness.",
+		source: "Al-Jahiz, 'Book of Animals' (9th century); al-Qazwini, 'Wonders of Creation'; Iraqi oral folklore.",
+	},
+	humbaba: {
+		who: "Humbaba (Huwawa), the monstrous guardian of the Cedar Forest.",
+		from: "Mesopotamian myth · Epic of Gilgamesh",
+		story: "The storm god Enlil appointed Humbaba to terrify mortals and keep them out of the sacred Cedar Forest. When Gilgamesh and Enkidu marched into the woods to fell the great cedars, Humbaba met them with seven terrifying radiances. Only with the sun god Shamash sending thirteen winds to blind the monster could the heroes defeat him.",
+		fact: "In Babylonian temples, clay models of sheep intestines with wrinkled lines were compared to 'the face of Humbaba' and used by priests to read omens.",
+		source: "The Epic of Gilgamesh, Tablets III–V; clay 'Humbaba masks' in the British Museum.",
+	},
+	ghoul_scavenger: {
+		who: "Ghoul - Scavenger, a bone-gnawing feeder of burial grounds and old battlefields.",
+		from: "Pre-Islamic Arabian folklore",
+		story: "In desert folklore, ghuls haunt burial grounds and ruins, gnawing bones in the dark. Though dangerous alone, a lone ghul stays low to the ground until the rest of its pack gathers.",
+		fact: "Classical Arab poets described meeting ghuls in the wasteland as a test of courage—and warned they rarely hunt alone.",
+		source: "Arabian folklore; al-Jahiz, 'Book of Animals' (9th century).",
+	},
+	ghoul_stalker: {
+		who: "Ghoul - Stalker, a silent watcher that follows caravans from the trees and shadows.",
+		from: "Pre-Islamic Arabian folklore",
+		story: "Drawn by the scent of battlefields, this ghul answers the call whenever one of its pack strikes. Only when every member of the pack closes in together do they reach their full ferocity.",
+		fact: "The English word 'ghoul' comes directly from the Arabic ghul.",
+		source: "Arabian folklore; the Thousand and One Nights.",
+	},
+	ghoul_ravager: {
+		who: "Ghoul - Ravager, the leaping killer that drops on stragglers from above.",
+		from: "Pre-Islamic Arabian folklore",
+		story: "Quick to leap from high walls and rocky ledges, this ghul joins the ambush as soon as any member of its pack reveals itself.",
+		fact: "Old traveller tales claimed ghuls could imitate human voices to split up a caravan before pouncing.",
+		source: "Arabian folklore; al-Qazwini, 'Wonders of Creation'.",
+	},
+	ghoul_hunter: {
+		who: "Ghoul - Hunter, the tireless pursuer that runs down prey across the wasteland.",
+		from: "Pre-Islamic Arabian folklore",
+		story: "The fourth member of the pack: if even one ghul has fallen or stayed behind, the pack fights cautiously; when all four stand together, every one of them doubles in strength.",
+		fact: "Pre-Islamic proverb: 'A ghul without its pack is only half a shadow.'",
+		source: "Arabian folklore.",
 	},
 
 	// ---------- KURDS ----------

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="goldGlow" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#fff8dc"/>
+      <stop offset="55%" stop-color="#f0c45c"/>
+      <stop offset="100%" stop-color="#9e6d1c"/>
+    </radialGradient>
+    <radialGradient id="coreDisc" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fff6d6"/>
+      <stop offset="65%" stop-color="#f3d488"/>
+      <stop offset="100%" stop-color="#c99536"/>
+    </radialGradient>
+  </defs>
+  <!-- 12-point Gwent-inspired golden sunburst medallion -->
+  <polygon fill="url(#goldGlow)" stroke="#5c3a0b" stroke-width="2.5" stroke-linejoin="round"
+    points="50,3 57.8,20.9 73.5,9.3 71.3,28.7 90.7,26.5 79.1,42.2 97,50 79.1,57.8 90.7,73.5 71.3,71.3 73.5,90.7 57.8,79.1 50,97 42.2,79.1 26.5,90.7 28.7,71.3 9.3,73.5 20.9,57.8 3,50 20.9,42.2 9.3,26.5 28.7,28.7 26.5,9.3 42.2,20.9"/>
+  <circle cx="50" cy="50" r="31" fill="url(#coreDisc)" stroke="#6b440d" stroke-width="3"/>
+  <circle cx="50" cy="50" r="26" fill="none" stroke="#fff4cc" stroke-width="1.4" opacity="0.7"/>
+</svg>

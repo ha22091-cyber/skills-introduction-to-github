@@ -140,7 +140,8 @@
 /* ---------- The Genie's wish (js/ui/wish.js) ---------- */
 
 /* Step 1, the window: the wishes side by side, each a big button with its name, what it does and its cost. */
-#wish-list {
+#wish-list,
+#leader-mode-list {
 	display: flex;
 	gap: calc(24 * var(--px));
 }

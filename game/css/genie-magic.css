@@ -1,0 +1,176 @@
+/*
+  THE GENIE'S MAGIC (js/ui/genie-magic.js makes the pieces and switches the classes on #genie-magic).
+  #genie-magic lies over the whole screen: over the wish window (z-index 70), under the banners (80). Clicks go
+  through it (pointer-events: none).
+    .smoke            while you make a wish: smoke rolls into the corners and swirls there, the edges glow violet
+    .smoke.sacrifice  picking the units: the same, lighter and smaller, so you can see the board
+    .leaving          the smoke drifts back out of the corners (.fast: the pulse blows it out)
+    .granted          a wish is granted: the pulse (.genie-pulse) bursts out of the middle of the rows
+  The smoke and the pulse were simulated in Blender and rendered as flipbooks: tall pictures with one frame under
+  the other, that the animations below step through (like the rain, the sun and the Red King's fire). Frames of
+  288 x 288 (the corners) and 384 x 384 (the pulse), blown up: smoke is soft, so it doesn't show.
+    assets/effects/genie-corner-in.webp    a corner's smoke rolling in: 16 frames, played once (1.33 s)
+    assets/effects/genie-corner-loop.webp  then swirling: 26 frames, over and over (2.17 s; the end flows into
+                                           the start). Both show the bottom-left corner; the others are mirrored.
+    assets/effects/genie-pulse.webp        the pulse: 13 frames, played once (0.72 s)
+  They are only downloaded the first time a Genie is used in a match (0.34 MB together).
+  BIGGER OR SMALLER SMOKE: --size on .genie-corner (1 = 760 px on the 1920 board). A BIGGER PULSE: the sizes of
+  .genie-pulse AND PULSE_W / PULSE_H in genie-magic.js (the cards shake when the ring reaches them).
+*/
+#genie-magic {
+	position: absolute;
+	inset: 0;
+	z-index: 72;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* A soft violet glow at the edges of the screen. */
+.genie-glow {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transition: opacity 1.2s ease;
+	background: radial-gradient(ellipse 72% 68% at 50% 50%, transparent 60%, rgb(80 20 150 / 0.3) 84%, rgb(30 6 64 / 0.7) 100%);
+}
+
+#genie-magic.smoke .genie-glow {
+	opacity: 1;
+}
+
+#genie-magic.smoke.sacrifice .genie-glow {
+	opacity: 0.45;
+}
+
+#genie-magic.leaving .genie-glow {
+	opacity: 0;
+	transition-duration: 0.8s;
+}
+
+/* ---------- The smoke in the corners ---------- */
+
+/* A corner's smoke. It rests a little out of the screen (--out-x, --out-y): it comes in from there as the smoke
+   rolls in, and drifts back out to there. */
+.genie-corner {
+	--size: 1;
+	--s: calc(760 * var(--px) * var(--size));
+	--out-x: -12%;
+	--out-y: 12%;
+	position: absolute;
+	width: var(--s);
+	height: var(--s);
+	opacity: 0;
+	translate: var(--out-x) var(--out-y);
+}
+
+.genie-corner[data-corner="bl"] { left: 0; bottom: 0; transform-origin: 0 100%; }
+.genie-corner[data-corner="br"] { right: 0; bottom: 0; transform-origin: 100% 100%; --out-x: 12%; }
+.genie-corner[data-corner="tl"] { left: 0; top: 0; transform-origin: 0 0; --out-y: -12%; --size: 0.88; }
+.genie-corner[data-corner="tr"] { right: 0; top: 0; transform-origin: 100% 0; --out-x: 12%; --out-y: -12%; --size: 0.88; }
+
+/* Coming in: it slides in slowly while the smoke rolls in (the flipbook). */
+#genie-magic.smoke .genie-corner {
+	opacity: 1;
+	translate: 0 0;
+	scale: 1;
+	transition: opacity 0.4s ease var(--delay), translate 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay), scale 1s ease;
+}
+
+/* Picking the units: lighter and smaller. */
+#genie-magic.smoke.sacrifice .genie-corner {
+	opacity: 0.7;
+	scale: 0.82;
+}
+
+/* Leaving: it drifts back out and fades... */
+#genie-magic.smoke.leaving .genie-corner {
+	opacity: 0;
+	translate: var(--out-x) var(--out-y);
+	scale: 0.9;
+	transition: opacity 1.2s ease-in, translate 1.4s ease-in, scale 1.4s ease-in;
+}
+
+/* ...or the pulse blows it out: further, faster. */
+#genie-magic.smoke.leaving.fast .genie-corner {
+	translate: calc(var(--out-x) * 2.2) calc(var(--out-y) * 2.2);
+	scale: 1.1;
+	transition: opacity 0.8s ease-out, translate 0.9s cubic-bezier(0.1, 0.7, 0.3, 1), scale 0.9s ease-out;
+}
+
+/* The two flipbooks of a corner, one on the other. Mirrored for the other corners. Until its animation runs, each
+   one shows nothing (its picture is pushed out of the box). */
+.genie-cloud {
+	position: absolute;
+	inset: 0;
+	background: 0 calc(var(--s) * 2) / var(--s) auto no-repeat;
+}
+
+.genie-cloud.in { background-image: url("../assets/effects/genie-corner-in.webp"); }
+.genie-cloud.loop { background-image: url("../assets/effects/genie-corner-loop.webp"); }
+
+.genie-corner[data-corner="br"] .genie-cloud { transform: scaleX(-1); }
+.genie-corner[data-corner="tl"] .genie-cloud { transform: scaleY(-1); }
+.genie-corner[data-corner="tr"] .genie-cloud { transform: scale(-1, -1); }
+
+/* It rolls in (16 frames at 12 a second, once; the last step lands past the last frame, so it ends empty)... */
+#genie-magic.smoke .genie-cloud.in {
+	animation: genie-corner-in 1.333s steps(16) var(--delay) forwards;
+}
+
+/* ...and right then the swirl starts (26 frames, over and over). The smoke keeps moving while it leaves. */
+#genie-magic.smoke .genie-cloud.loop {
+	animation: genie-corner-loop 2.167s steps(26) calc(var(--delay) + 1.333s) infinite;
+}
+
+@keyframes genie-corner-in {
+	from { background-position: 0 0; }
+	to { background-position: 0 calc(var(--s) * -16); }
+}
+
+@keyframes genie-corner-loop {
+	from { background-position: 0 0; }
+	to { background-position: 0 calc(var(--s) * -26); }
+}
+
+/* ---------- The pulse ---------- */
+
+/* Its middle is on the middle of the rows (genie-magic.js puts it there). A little wider than high, like the
+   board. Until it starts (the code sets the delay), it shows nothing. */
+.genie-pulse {
+	--w: calc(1500 * var(--px));
+	--h: calc(1150 * var(--px));
+	position: absolute;
+	width: var(--w);
+	height: var(--h);
+	margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
+	background: url("../assets/effects/genie-pulse.webp") 0 calc(var(--h) * 2) / 100% calc(var(--h) * 13) no-repeat;
+	animation: genie-pulse 0.722s steps(13) forwards;
+}
+
+/* The last step lands past the last frame: nothing is left when it ends. */
+@keyframes genie-pulse {
+	from { background-position: 0 0; }
+	to { background-position: 0 calc(var(--h) * -13); }
+}
+
+/* A sacrificed unit has faded out (genie-magic.js): it stays hidden, and so does the copy of it that goes to the
+   discard pile (js/ui/animate.js copies the card as it is, classes and all). */
+.card.genie-gone {
+	visibility: hidden;
+}
+
+/* Players who asked their computer for less motion: the smoke stands still, and there is no pulse. */
+@media (prefers-reduced-motion: reduce) {
+	#genie-magic.smoke .genie-cloud.in {
+		animation: none;
+	}
+
+	#genie-magic.smoke .genie-cloud.loop {
+		animation: none;
+		background-position: 0 0;
+	}
+
+	.genie-pulse {
+		display: none;
+	}
+}

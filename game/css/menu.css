@@ -1,6 +1,6 @@
 /*
-  THE TITLE SCREEN AND THE MAIN MENU (index.html #menu-screen, js/ui/main-menu.js). Moved here from the demo page
-  menu-demo.html on 2026-11-21. Every rule starts with #menu-screen, so names like .gem, .star or .label here never
+  THE TITLE SCREEN AND THE MAIN MENU (index.html #menu-screen, js/ui/main-menu.js). Moved here from its own page
+  on 2026-11-21 (that page is gone). Every rule starts with #menu-screen, so names like .gem, .star or .label here never
   touch the board's own (the board has its own .gem). The animations are called menu-... for the same reason.
   The look: a plain dark background for now, drifting embers, the game's name, and gold-framed buttons that catch
   fire when chosen. Sign in (Multiplayer) is the card inside it, #sign-in.
@@ -883,7 +883,7 @@
 	color: #a9a294;
 }
 
-#menu-screen .sign-in-demo {
+#menu-screen .sign-in-note {
 	display: block;
 	margin-top: calc(14 * var(--px));
 	font-size: calc(14 * var(--px));
@@ -1012,4 +1012,18 @@
 #menu-screen #menu-sign-in:hover {
 	color: #fff3c4;
 	text-decoration: underline;
+}
+
+/* THE GAME'S VERSION, in the bottom left corner (index.html #menu-version, js/ui/main-menu.js showVersion).
+   Small and quiet: it's there to compare two screens, not to be read every time. */
+#menu-screen #menu-version {
+	position: absolute;
+	left: calc(36 * var(--px));
+	bottom: calc(26 * var(--px));
+	z-index: 5;
+	font-size: calc(18 * var(--px));
+	letter-spacing: 0.06em;
+	color: rgba(232, 214, 170, 0.6);
+	text-shadow: 0 0 calc(6 * var(--px)) rgba(0, 0, 0, 0.9);
+	pointer-events: none;
 }
